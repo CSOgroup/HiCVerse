@@ -7,9 +7,6 @@ from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from config import MAX_REGION_SIZE, SUB_PQ
-# HARDCODE for dev
-
-#SUB_PQ = '/mnt/ndata/karol/hicVerse/data/parquet_database/subcomps'
 
 def _get_files(base_path, chrom, samples=None):
     if samples:

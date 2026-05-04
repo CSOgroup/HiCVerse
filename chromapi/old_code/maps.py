@@ -21,11 +21,11 @@ from services.maps_service import list_maps_service
 
 router = APIRouter()
 
-@router.get("/maps")
+@router.get("")
 def list_maps():
     return list_maps_service()
 
-@router.get("/maps/filter")
+@router.get("/filter")
 def filter_maps(
     cell_type: str = Query(None),
     organ: str = Query(None),
@@ -45,7 +45,7 @@ def filter_maps(
 
     return JSONResponse(df.to_dict(orient='records'))
 
-@router.get("/maps/{atlas_id}/mcool")
+@router.get("/{atlas_id}/mcool")
 def download_mcool(atlas_id: str):
     path = os.path.join(MCOOL_ROOT, f"{atlas_id}.mcool")
     if not os.path.isfile(path):
@@ -57,26 +57,12 @@ def download_mcool(atlas_id: str):
         filename=f"{atlas_id}.mcool"
     )
 
-# @router.get("/maps"/cis/fetch")
-# async def fetch_cis_interactions(
-#     chrom: str,
-#     start: int,
-#     end: int,
-#     samples: str,
-#     resolution: Literal["10kbp", "100kbp", "1Mbp"] = "1Mbp",
-#     format : Literal["long", "wide"] = "long"
-# ):
-#     r = await contacts_service.query_region_vs_chr(
-#         chrom, start, end, samples, resolution, format
-#     )
-#     return JSONResponse(r.to_dict(as_series=False))
-
-@router.get("/maps/fetch_meta")
+@router.get("/fetch_meta")
 def fetch_metadata():
     return maps_service.fetch_maps_metadata()
 
 
-@router.get("/maps/cis/fetch_chr_by_sample")
+@router.get("/cis/fetch_chr_by_sample")
 def query_chr_sample_endpoint(
     chrom: str,
     sample: str,
@@ -93,7 +79,7 @@ def query_chr_sample_endpoint(
     finally:
         heavy_semaphore.release()
         
-@router.get("/maps/cis/query_pixel")
+@router.get("/cis/query_pixel")
 async def query_cis_pixel(
     chrom1: str,
     start1: int,
@@ -109,7 +95,7 @@ async def query_cis_pixel(
     )
     return JSONResponse(r.to_dict(as_series=False))
 
-@router.get("/maps/cis/query_region")
+@router.get("/cis/query_region")
 async def query_region(
     chrom: str,
     start: int,
@@ -124,7 +110,7 @@ async def query_region(
     return JSONResponse(r.to_dict(as_series=False))
 
 ## endpoint for promoter query
-@router.get("/maps/cis/query_promoter")
+@router.get("/cis/query_promoter")
 async def query_promoter(
     gene_id: str,
     samples: str,
@@ -136,7 +122,7 @@ async def query_promoter(
     )
     return JSONResponse(r.to_dict(as_series=False))
 
-# @router.get("/maps"/{atlas_id}/hic")
+# @router.get(""/{atlas_id}/hic")
 # def download_hic(atlas_id: str):
 #     path = os.path.join(HIC_ROOT, f"{atlas_id}.hic")
 #     if not os.path.isfile(path):

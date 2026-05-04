@@ -1,20 +1,19 @@
+import os
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
-import os
 
 from config import MCOOL_ROOT
-from services import service_metadata as srvmeta
+from services import metadata as srvmeta
 
-router = APIRouter()
+router = APIRouter(tags=["metadata"])
 
-
-@router.get("/maps")
+@router.get("")
 async def list_maps():
     return await run_in_threadpool(srvmeta.list_maps_service)
 
 
-@router.get("/maps/filter")
+@router.get("/filter")
 async def filter_maps(
     cell_type: str | None = Query(None),
     organ: str | None = Query(None),
@@ -30,23 +29,10 @@ async def filter_maps(
     )
     return JSONResponse(result)
 
-
-@router.get("/maps/fetch_meta")
+@router.get("/fetch_meta",
+            summary="Fetch master metadata table.",
+            description="Fetch the master metadata table containing information about all available maps. This includes details such as Atlas ID, cell type, organ, assay, and disease status. The metadata is returned as a JSON array of objects, where each object represents a map and its associated metadata fields."
+)
 async def fetch_metadata():
     return await run_in_threadpool(srvmeta.fetch_maps_metadata)
 
-@router.get("/maps/{atlas_id}/mcool")
-async def download_mcool(atlas_id: str):
-    path = os.path.join(MCOOL_ROOT, f"{atlas_id}.mcool")
-
-    if not os.path.isfile(path):
-        raise HTTPException(
-            status_code=404,
-            detail=f".mcool file for {atlas_id} not found",
-        )
-
-    return FileResponse(
-        path,
-        media_type="application/octet-stream",
-        filename=f"{atlas_id}.mcool",
-    )

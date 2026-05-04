@@ -1,25 +1,45 @@
+"""
+chromAPI: A FastAPI application for querying cis contacts across hicVerse samples. Built with FastAPI and Parquet databases.
+"""
 from fastapi import FastAPI
+
 from routers import (
-    metadata_endpoints,
+    metadata,
+    files,
     compartments,
-    promoter_endpoints,
-    region_endpoints,
-    loop_ann_endpoints
-)    
+    promoters,
+    regions,
+    loops,
+)
 
 app = FastAPI(
-    title="Hi-C Atlas API",
+    title="chromAPI",
+    description="API for querying cis contacts across hicVerse samples.",
+    version="1.0.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
+    openapi_tags=[
+        {"name": "metadata", "description": "Dataset metadata and filtering"},
+        {"name": "files", "description": "Download Hi-C files (.mcool, .hic)"},
+        {"name": "loops", "description": "Loop-level queries and annotation"},
+        {"name": "promoters", "description": "Promoter contact queries"},
+        {"name": "regions", "description": "Generic genomic region queries"},
+        {"name": "compartments", "description": "A/B compartment analysis"},
+    ],
 )
+API_PREFIX = "/api/v1"
 
-app.include_router(metadata_endpoints.router, prefix="/api")
-app.include_router(compartments.router, prefix="/api")
-app.include_router(promoter_endpoints.router, prefix="/api")
-app.include_router(region_endpoints.router, prefix="/api/v1/contacts")
-app.include_router(loop_ann_endpoints.router, prefix="/api/v1/loops")
+app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])
+app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"])
+## what tags are ?
 
-@app.get("/api")
+app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])
+
+app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
+app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
+app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
+
+@app.get("/api/v1")
 def api_root():
-    return {"status": "ok", "service": "chromapi"}
+    return {"status": "ok", "service": "chromAPI", "version": "1.0.0"}

@@ -1,0 +1,5 @@
+#+TITLE: Atlas API comments
+* TODO:
+** - Add statistics about the number of maps, cell types, etc.
+** - Add autocomplete for filtering fields
+** - D3 library for plotting statistics about the maps (e.g. number of maps per cell type, assay, etc.)
