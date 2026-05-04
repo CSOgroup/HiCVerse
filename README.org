@@ -1,0 +1,66 @@
+#+TITLE: hicVerse
+#+AUTHOR: Karol Piera
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+
+*hicVerse* is a large-scale platform for the harmonization, storage, querying, and analysis of Hi-C data.
+
+It integrates ~1000 publicly available Hi-C datasets from ENCODE, 4DN, and NCBI, standardized to a common genome build (hg38) and unified schema. The platform 
+
+---
+
+* Highlights
+
+** Data Harmonization
+- Integration of datasets from multiple public consortia
+- Standardized genome assembly (hg38)
+- Unified chromosome naming (autosomes + chrX, chrY)
+- Multi-format support: *.hic*, *.mcool*
+- Novel *.parquet* architecture for fastAPI
+
+** chromAPI (Query Engine)
+- FastAPI-based backend for cohort-scale Hi-C queries
+- Parquet-based storage for efficient columnar access
+- Supports:
+  - region queries
+  - loop annotation
+  - promoter-centric queries 
+- Scales across hundreds to thousands of Hi-C maps
+
+** Web Platform
+- Angular-based frontend
+- Metadata exploration and dataset browsing
+- Direct file download
+- Integration with HiGlass for interactive visualization
+
+---
+
+* Data Model
+
+hicVerse combines multiple representations of Hi-C data:
+
+- *.hic* / *.mcool*: visualization and matrix access
+- *parquet*: scalable analytical queries
+
+---
+
+* Motivation
+
+hicVerse addresses key challenges in large-scale 3D genomics:
+
+- heterogeneous public datasets
+- lack of unified data models
+- slow cohort-scale queries
+- limited integration between analysis and visualization
+
+By combining data engineering principles with genomics workflows, hicVerse enables scalable and reproducible exploration of chromatin architecture.
+
+---
+
+* Author
+
+Karol Piera  
+PhD Candidate, University of Lausanne (UNIL)
+
+---
