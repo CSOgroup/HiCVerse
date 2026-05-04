@@ -1,0 +1,18 @@
+<header class="topbar">
+  <div class="brand">Hi-C Verse</div>
+
+  <nav class="nav">
+    <a routerLink="/">Home</a>
+    <a routerLink="/about">About</a>
+    <a routerLink="/browse">Browse</a>
+    <a routerLink="/stats">Statistics</a>
+    <a routerLink="/chromapi">chromAPI</a>
+    <a [href]="higlassUrl" target="_blank" rel="noopener">
+      View in HiGlass
+    </a>
+  </nav>
+</header>
+
+<main class="page-shell">
+  <router-outlet></router-outlet>
+</main>

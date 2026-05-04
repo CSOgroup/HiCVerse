@@ -1,0 +1,171 @@
+<div class="chromapi-page">
+  <section class="hero">
+    <h1>chromAPI </h1>
+    <h2>fastAPI for 3D genomic intra-chromosmal contact queries</h2>
+    <p>
+      Upload a BEDPE-like loop file and annotate candidate chromatin loops across
+      the Hi-C atlas without downloading raw Hi-C files.
+    </p>
+    <p class="muted">
+      Current demo limits: chr1 only, 10kbp resolution, up to 1000 loops.
+    </p>
+  </section>
+
+  <div class="content">
+    <section class="section">
+      <h2>How it works <span class="muted">[In Dev]</span></h2>
+      <p>
+        chromAPI is primarily designed for programmatic access, but this demo allows
+        users to upload a BEDPE-like file and submit an annotation job. The backend
+        processes the file, annotates loops with cis contacts from the Hi-C atlas,
+        and provides downloadable results in TSV.gz and Parquet formats.
+      </p>
+      <p>
+        Required input columns:
+        <code>chrom1</code>, <code>start1</code>, <code>end1</code>,
+        <code>chrom2</code>, <code>start2</code>, <code>end2</code>.
+        An optional <code>loopID</code> column can be included for easier tracking.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Upload loops</h2>
+
+      <div class="field">
+        <label for="chrom">Chromosome</label>
+        <select id="chrom" [(ngModel)]="chrom">
+          <option value="chr1">chr1</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="resolution">Resolution</label>
+        <select id="resolution" [(ngModel)]="resolution">
+          <option value="10kbp">10kbp</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="file">BEDPE / TSV file</label>
+        <input id="file" type="file" (change)="onFileSelected($event)" />
+
+        <p class="hint">
+          Required columns: chrom1, start1, end1, chrom2, start2, end2.
+          loopID is optional.
+        </p>
+
+        <p *ngIf="selectedFile">
+          Selected file: {{ selectedFile.name }}
+        </p>
+      </div>
+
+      <div class="actions">
+        <button type="button" (click)="submit()" [disabled]="isSubmitting">
+          {{ isSubmitting ? 'Submitting...' : 'Run annotation' }}
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          (click)="reset()"
+          [disabled]="isSubmitting"
+        >
+          Reset
+        </button>
+      </div>
+
+      <p class="error" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </p>
+    </section>
+
+    <section class="card" *ngIf="response">
+      <h2>Results</h2>
+
+      <p><strong>Job ID:</strong> {{ response.job_id }}</p>
+      <p><strong>Chromosome:</strong> {{ response.chrom }}</p>
+      <p><strong>Resolution:</strong> {{ response.resolution }}</p>
+      <p><strong>Chunks:</strong> {{ response.n_chunks }}</p>
+      <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p>
+
+      <div class="downloads">
+        <a [href]="'/api/v1' + response.download_tsv_gz" download>
+          Download TSV.gz
+        </a>
+
+        <a [href]="'/api/v1' + response.download_parquet" download>
+          Download Parquet
+        </a>
+
+        <a [href]="'/api/v1' + response.summary_url" download>
+          Download summary JSON
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+<!-- <div class="chromapi-page"> -->
+<!--   <section class="hero" -->
+<!--     <h1>chromAPI</h1> -->
+<!--     <p> -->
+<!--       Upload a BEDPE-like loop file and annotate candidate chromatin loops across -->
+<!--       the Hi-C atlas without downloading raw Hi-C files. -->
+<!--     </p> -->
+<!--     <p class="muted"> -->
+<!--       Current demo limits: chr1 only, 10kbp resolution, up to 1000 loops. -->
+<!--     </p -->
+<!-- </section> -->
+<!-- <div class="content"> -->
+<!--   <section class="card"> -->
+<!--     <h2>Upload loops</h2> -->
+
+<!--     <div class="field"> -->
+<!--       <label for="chrom">Chromosome</label> -->
+<!--       <select id="chrom" [(ngModel)]="chrom"> -->
+<!--         <option value="chr1">chr1</option> -->
+<!--       </select> -->
+<!--     </div> -->
+<!--     <div class="field"> -->
+<!--       <label for="resolution">Resolution</label> -->
+<!--       <select id="resolution" [(ngModel)]="resolution"> -->
+<!--         <option value="10kbp">10kbp</option> -->
+<!--       </select> -->
+<!--     </div> -->
+
+<!--     <div class="field"> -->
+<!--       <label for="file">BEDPE / TSV file</label> -->
+<!--       <input id="file" type="file" (change)="onFileSelected($event)" /> -->
+<!--       <p class="hint"> -->
+<!--         Required columns: chrom1, start1, end1, chrom2, start2, end2. loopID is optional. -->
+<!--       </p> -->
+<!--       <p *ngIf="selectedFile">Selected file: {{ selectedFile.name }}</p> -->
+<!--     </div> -->
+
+<!--     <div class="actions"> -->
+<!--       <button type="button" (click)="submit()" [disabled]="isSubmitting"> -->
+<!--         {{ isSubmitting ? 'Submitting...' : 'Run annotation' }} -->
+<!--       </button> -->
+
+<!--       <button type="button" class="secondary" (click)="reset()" [disabled]="isSubmitting"> -->
+<!--         Reset -->
+<!--       </button> -->
+<!--     </div> -->
+
+<!--     <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p> -->
+<!--   </section> -->
+
+<!--   <section class="card" *ngIf="response"> -->
+<!--     <h2>Results</h2> -->
+<!--     <p><strong>Job ID:</strong> {{ response.job_id }}</p> -->
+<!--     <p><strong>Chromosome:</strong> {{ response.chrom }}</p> -->
+<!--     <p><strong>Resolution:</strong> {{ response.resolution }}</p> -->
+<!--     <p><strong>Chunks:</strong> {{ response.n_chunks }}</p> -->
+<!--     <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p> -->
+
+<!--     <div class="downloads"> -->
+<!--       <a [href]="'/api/v1' + response.download_tsv_gz" download>Download TSV.gz</a> -->
+<!--       <a [href]="'/api/v1' + response.download_parquet" download>Download parquet</a> -->
+<!--       <a [href]="'/api/v1' + response.summary_url" download>Download summary JSON</a> -->
+<!--     </div> -->
+<!--   </section> -->
+<!-- </div> -->

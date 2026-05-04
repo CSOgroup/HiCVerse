@@ -1,0 +1,28 @@
+.stats-header {
+  margin-bottom: 1.5rem;
+}
+
+.stats-header h1 {
+  margin: 0 0 0.5rem;
+}
+
+.stats-header p {
+  margin: 0;
+  color: #555;
+}
+
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+  gap: 1rem;
+}
+
+.chart-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  overflow-x: auto;
+}

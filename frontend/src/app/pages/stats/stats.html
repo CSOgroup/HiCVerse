@@ -1,0 +1,28 @@
+<section class="stats-header">
+  <h1>Atlas Statistics</h1>
+  <p>Interactive summaries of metadata across the atlas.</p>
+</section>
+
+<div *ngIf="loading">Loading statistics...</div>
+<div *ngIf="error">{{ error }}</div>
+
+<section class="stats-grid" *ngIf="!loading && !error">
+  <div class="chart-card">
+    <div id="chart-source"></div>
+  </div>
+
+  <div class="chart-card">
+    <div id="chart-assay"></div>
+  </div>
+
+  <div class="chart-card">
+    <div id="chart-organ"></div>
+  </div>
+
+  <div class="chart-card">
+    <div id="chart-lineage"></div>
+  </div>
+</section>
+
+<div id="chart-qc-scatter"></div>
+
