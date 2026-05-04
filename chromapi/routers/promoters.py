@@ -10,9 +10,14 @@ from services import (
     promoters,
 )
 
-router = APIRouter()
+router = APIRouter(tags=["promoters"])
 
-@router.get("/promoters/query")
+@router.get("/query_promoter",
+            summary="Query promoter contacts at high resolution",
+            description=(
+                "Query promoter contacts at high resolution. This endpoint is designed for querying promoter interactions with a focus on high-resolution data. It allows users to specify a gene of interest and retrieve contacts involving the promoter region of that gene across specified samples. The query can be constrained by a maximum bin distance to limit the scope of interactions returned."
+            )
+)
 async def query_promoters_high_res(
     gene_id: str = Query(...),
     samples: str = Query(...),
@@ -38,38 +43,3 @@ async def query_promoters_high_res(
     finally:
         light_semaphore.release()
 
-# @router.get("/query_promoters_fast")
-# def query_promoters_high_res(
-#     gene_id: str = Query(..., description="Gene ID to query promoter contacts for"),
-#     samples: str = Query(..., description="Comma-separated list of sample IDs to query"),
-#     max_bin_distance: int = 10
-# ):
-#     # Parse samples
-
-#     # Validate distance
-#     MAX_BIN_DISTANCE = 1000000
-#     if max_bin_distance > MAX_BIN_DISTANCE:
-#         raise HTTPException(
-#             status_code=400,
-#             detail=f"max_bin_distance too large (max {MAX_BIN_DISTANCE})"
-#         )
-
-#     # Concurrency control
-#     if not light_semaphore.acquire(blocking=False):
-#         raise HTTPException(
-#             status_code=503,
-#             detail="Too many concurrent light queries. Try again later."
-#         )
-#     try:
-#         r = high_res_query.query_promoter_contacts(
-#             gene_id=gene_id,
-#             samples=samples,
-#             max_bin_distance=max_bin_distance
-#         )
-
-#         return JSONResponse(r.to_dicts())
-#     finally:
-#         light_semaphore.release()
-
-## my server send now response 1042]: 'Too many concurrent light queries. Try again later.'
-## need to test if semaphore is released properly after query completes or if it can get stuck in a way that it never releases and causes all subsequent queries to fail with 503. Also need to test if the concurrency control is working as intended (i.e. allowing up to the max number of concurrent queries and then returning 503 for additional ones).

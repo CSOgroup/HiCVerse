@@ -6,7 +6,7 @@
 
 *hicVerse* is a large-scale platform for the harmonization, storage, querying, and analysis of Hi-C data.
 
-It integrates ~1000 publicly available Hi-C datasets from ENCODE, 4DN, and NCBI, standardized to a common genome build (hg38) and unified schema. The platform 
+It integrates ~1000 publicly available Hi-C datasets from ENCODE, 4DN, and NCBI, standardized to a common genome build (hg38) and unified schema. 
 
 ---
 
