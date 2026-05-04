@@ -1,0 +1,19 @@
+# Node
+node_modules/
+dist/
+
+# Python (if chromAPI uses it)
+__pycache__/
+*.pyc
+.venv/
+
+# Env
+.env
+
+# Data
+data/
+dump/
+bak/
+
+# OS
+.DS_Store
