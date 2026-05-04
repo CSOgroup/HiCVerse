@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+polars
+pyarrow
+pandas
+numpy
+python-multipart
+requests

@@ -1,0 +1,41 @@
+# Ignore large data
+data
+../data
+
+# Ignore frontend
+frontend
+../frontend
+
+# Ignore higlass
+higlass
+../higlass
+
+# Ignore git
+.git
+.gitignore
+
+# Python cache
+__pycache__
+*.pyc
+
+# Node stuff
+node_modules
+
+# Large scientific files
+*.parquet
+*.mcool
+*.hic
+
+# Jupyter
+*.ipynb
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+tests
+api.html
+api.org
+.git
+.gitignore
+# OS junk
+.DS_Store

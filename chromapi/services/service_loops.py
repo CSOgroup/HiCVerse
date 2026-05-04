@@ -1,0 +1,495 @@
+from pathlib import Path
+import gc
+import gzip
+import shutil
+import json
+import polars as pl
+from fastapi import HTTPException
+from typing import Literal
+
+from config import (
+    METADATA_FILE,
+    CIS_NEW,
+    BIN_TABLES_PATHS,
+)
+CIS_NEW = Path(CIS_NEW)  # ensure it's a Path object
+SUPPORTED_RESOLUTIONS = {"10kbp"}
+BIN_SIZE_BP = {"10kbp": 10_000}
+GROUP_SIZE = 50
+
+EMPTY_CHUNK_SUMMARY = pl.DataFrame(
+    {
+        "chrom": [],
+        "chunk_id": [],
+        "band_id": [],
+        "n_loops": [],
+        "n_rows_written": [],
+        "path": [],
+    }
+)
+
+BIN_TABLES: dict[str, pl.DataFrame] = {
+    "10kbp": pl.read_csv(
+        BIN_TABLES_PATHS["10kbp"],
+        separator="\t",
+        has_header=False,
+        new_columns=["BinID", "chrom", "start", "end"],
+    ).with_columns(
+        pl.col("chrom").cast(pl.Utf8),
+        pl.col("BinID").cast(pl.Int32),
+        pl.col("start").cast(pl.Int64),
+        pl.col("end").cast(pl.Int64),
+    )
+}
+
+M_DF = pl.read_csv(METADATA_FILE, has_header=True)
+
+ID_TO_ATLAS = dict(
+    zip(
+        M_DF["ChromAPI_ID"].cast(pl.Int64).to_list(),
+        M_DF["AtlasID"].to_list(),
+    )
+)
+
+
+def validate_resolution(resolution: str) -> None:
+    if resolution not in SUPPORTED_RESOLUTIONS:
+        raise HTTPException(400, f"Unsupported resolution: {resolution}")
+
+
+def resolution_dir(resolution: str) -> Path:
+    validate_resolution(resolution)
+    return Path(CIS_NEW) / resolution
+
+
+def group_num_from_id(chromapi_id: int, group_size: int = GROUP_SIZE) -> int:
+    return chromapi_id // group_size
+
+
+def group_path(chrom: str, chromapi_id: int, resolution: str = "10kbp") -> Path:
+    group_num = group_num_from_id(chromapi_id)
+    return resolution_dir(resolution) / chrom / f"group_{group_num:03d}.parquet"
+
+
+def chrom_group_paths(chrom: str, resolution: str = "10kbp") -> list[str]:
+    chrom_dir = resolution_dir(resolution) / chrom
+    if not chrom_dir.exists():
+        return []
+    return sorted(str(p) for p in chrom_dir.glob("group_*.parquet"))
+
+
+def normalize_loop_table(
+    loops_df: pl.DataFrame,
+    chrom: str,
+) -> pl.DataFrame:
+    required_cols = {"loopID", "chrom1", "start1", "end1", "chrom2", "start2", "end2"}
+    missing_cols = required_cols - set(loops_df.columns)
+    if missing_cols:
+        raise HTTPException(
+            400,
+            f"Missing required columns: {', '.join(sorted(missing_cols))}",
+        )
+
+    loops_df = (
+        loops_df.select(
+            [
+                pl.col("loopID"),
+                pl.col("chrom1").cast(pl.Utf8),
+                pl.col("start1").cast(pl.Int64),
+                pl.col("end1").cast(pl.Int64),
+                pl.col("chrom2").cast(pl.Utf8),
+                pl.col("start2").cast(pl.Int64),
+                pl.col("end2").cast(pl.Int64),
+            ]
+        )
+        .filter(
+            (pl.col("chrom1") == chrom)
+            & (pl.col("chrom2") == chrom)
+            & (pl.col("start1") < pl.col("end1"))
+            & (pl.col("start2") < pl.col("end2"))
+        )
+    )
+
+    return loops_df.unique()
+
+
+def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int]:
+    bins = BIN_TABLES[resolution].filter(pl.col("chrom") == chrom).sort("start")
+    if bins.is_empty():
+        raise HTTPException(404, f"No bins found for {chrom} at {resolution}")
+
+    first_bin = int(bins[0, "BinID"])
+    chrom_start = int(bins[0, "start"])
+    bin_size = BIN_SIZE_BP[resolution]
+    return first_bin, chrom_start, bin_size
+
+
+def _resolve_intervals_to_bins_arithmetic(
+    loops_df: pl.DataFrame,
+    chrom: str,
+    resolution: str,
+) -> pl.DataFrame:
+    first_bin, chrom_start, bin_size = _get_chrom_bin_info(chrom, resolution)
+
+    resolved = loops_df.with_columns(
+        [
+            (((pl.col("start1") - chrom_start) // bin_size) + first_bin)
+            .cast(pl.Int32)
+            .alias("BinID1"),
+            ((((pl.col("end1") - 1) - chrom_start) // bin_size) + first_bin)
+            .cast(pl.Int32)
+            .alias("BinID1_end"),
+            (((pl.col("start2") - chrom_start) // bin_size) + first_bin)
+            .cast(pl.Int32)
+            .alias("BinID2"),
+            ((((pl.col("end2") - 1) - chrom_start) // bin_size) + first_bin)
+            .cast(pl.Int32)
+            .alias("BinID2_end"),
+        ]
+    )
+
+    bad = resolved.filter(
+        (pl.col("BinID1") != pl.col("BinID1_end"))
+        | (pl.col("BinID2") != pl.col("BinID2_end"))
+    )
+    if not bad.is_empty():
+        bad_ids = bad["loopID"].head(10).to_list()
+        raise HTTPException(
+            400,
+            f"Some loops span multiple bins at {resolution}. Example loopIDs: {bad_ids}"
+        )
+
+    return resolved.select(
+        [
+            "loopID",
+            pl.col("BinID1").cast(pl.Int32),
+            pl.col("BinID2").cast(pl.Int32),
+        ]
+    )
+
+
+def _prepare_loop_keys(
+    loops_df: pl.DataFrame,
+    chrom: str,
+    resolution: str,
+) -> pl.DataFrame:
+    resolved_bins = _resolve_intervals_to_bins_arithmetic(
+        loops_df=loops_df,
+        chrom=chrom,
+        resolution=resolution,
+    )
+
+    if resolved_bins.is_empty():
+        return resolved_bins
+
+    return (
+        resolved_bins.with_columns(
+            [
+                pl.min_horizontal("BinID1", "BinID2").cast(pl.Int32).alias("BinID1n"),
+                pl.max_horizontal("BinID1", "BinID2").cast(pl.Int32).alias("BinID2n"),
+            ]
+        )
+        .with_columns(
+            [
+                (pl.col("BinID2n") - pl.col("BinID1n")).cast(pl.Int32).alias("dist"),
+            ]
+        )
+        .with_columns(
+            [
+                (pl.col("dist") // 10).cast(pl.Int32).alias("band_id"),
+                (pl.col("dist") // 100).cast(pl.Int32).alias("band_bucket"),
+            ]
+        )
+        .select(
+            [
+                "loopID",
+                pl.col("BinID1n").alias("BinID1"),
+                pl.col("BinID2n").alias("BinID2"),
+                "dist",
+                "band_id",
+                "band_bucket",
+            ]
+        )
+        .unique()
+    )
+
+
+def _get_bin_coords_for_keys(
+    resolved_keys: pl.DataFrame,
+    resolution: str,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    bins = BIN_TABLES[resolution]
+    needed_bins = sorted(
+        set(resolved_keys["BinID1"].to_list()) | set(resolved_keys["BinID2"].to_list())
+    )
+
+    needed_bin_coords = (
+        bins.filter(pl.col("BinID").is_in(needed_bins))
+        .select(
+            [
+                pl.col("BinID").cast(pl.Int32),
+                pl.col("chrom").cast(pl.Utf8),
+                pl.col("start").cast(pl.Int64),
+                pl.col("end").cast(pl.Int64),
+            ]
+        )
+    )
+
+    bin1_coords = needed_bin_coords.rename(
+        {
+            "BinID": "BinID1",
+            "chrom": "chrom1",
+            "start": "start1",
+            "end": "end1",
+        }
+    )
+
+    bin2_coords = needed_bin_coords.rename(
+        {
+            "BinID": "BinID2",
+            "chrom": "chrom2",
+            "start": "start2",
+            "end": "end2",
+        }
+    )
+
+    return bin1_coords, bin2_coords
+
+def _merge_loop_chunks_to_parquet(
+    chunk_dir: str | Path,
+    out_path: str | Path,
+) -> Path:
+    chunk_dir = Path(chunk_dir)
+    out_path = Path(out_path)
+
+    files = sorted(chunk_dir.glob("*.parquet"))
+    if not files:
+        raise ValueError("No chunk parquet files found")
+
+    pl.scan_parquet([str(f) for f in files]).sink_parquet(str(out_path))
+    return out_path
+
+def _parquet_to_tsv_gz(
+    parquet_path: str | Path,
+    tsv_gz_path: str | Path,
+) -> Path:
+    parquet_path = Path(parquet_path)
+    tsv_gz_path = Path(tsv_gz_path)
+
+    tmp_tsv = tsv_gz_path.with_suffix("")  # removes .gz
+    pl.scan_parquet(str(parquet_path)).sink_csv(str(tmp_tsv), separator="\t")
+
+    with open(tmp_tsv, "rb") as f_in, gzip.open(tsv_gz_path, "wb") as f_out:
+        shutil.copyfileobj(f_in, f_out)
+
+    tmp_tsv.unlink()
+    return tsv_gz_path
+
+def _summary_df_to_json(summary_df: pl.DataFrame) -> dict:
+    return {
+        "n_chunks": summary_df.height,
+        "n_rows_total": int(summary_df["n_rows_written"].sum()) if summary_df.height > 0 else 0,
+        "chunks": summary_df.to_dicts(),
+    }
+
+# -------------- Main query function --------------
+def query_loops_bedpe_chr_to_chunks(
+    loops_df: pl.DataFrame,
+    chrom: str,
+    out_dir: str | Path,
+    resolution: Literal["10kbp"] = "10kbp",
+    max_keys_per_chunk: int = 4000,
+) -> pl.DataFrame:
+    validate_resolution(resolution)
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    loops_df = normalize_loop_table(loops_df=loops_df, chrom=chrom)
+    if loops_df.is_empty():
+        return EMPTY_CHUNK_SUMMARY.clone()
+
+    resolved = _prepare_loop_keys(
+        loops_df=loops_df,
+        chrom=chrom,
+        resolution=resolution,
+    )
+    if resolved.is_empty():
+        return EMPTY_CHUNK_SUMMARY.clone()
+
+    paths = chrom_group_paths(chrom=chrom, resolution=resolution)
+    if not paths:
+        return EMPTY_CHUNK_SUMMARY.clone()
+
+    bin1_coords, bin2_coords = _get_bin_coords_for_keys(
+        resolved_keys=resolved,
+        resolution=resolution,
+    )
+
+    summaries: list[dict] = []
+    chunk_id = 0
+
+    for band_id_value in resolved["band_id"].unique().sort().to_list():
+        subloops = resolved.filter(pl.col("band_id") == band_id_value)
+        if subloops.is_empty():
+            continue
+
+        for start_idx in range(0, subloops.height, max_keys_per_chunk):
+            loop_keys = subloops.slice(start_idx, max_keys_per_chunk)
+            if loop_keys.is_empty():
+                continue
+
+            part = (
+                pl.scan_parquet(paths)
+                .select(
+                    [
+                        pl.col("BinID1").cast(pl.Int32),
+                        pl.col("BinID2").cast(pl.Int32),
+                        pl.col("dist").cast(pl.Int32),
+                        pl.col("band_id").cast(pl.Int32),
+                        pl.col("band_bucket").cast(pl.Int32),
+                        pl.col("RawCount"),
+                        pl.col("BalancedCount"),
+                        pl.col("KR_OE"),
+                        pl.col("ChromAPI_ID").cast(pl.Int32),
+                    ]
+                )
+                .filter(pl.col("band_id") == int(band_id_value))
+                .join(
+                    loop_keys.lazy(),
+                    on=["BinID1", "BinID2", "dist", "band_id", "band_bucket"],
+                    how="inner",
+                )
+                .collect()
+            )
+
+            if part.is_empty():
+                del part
+                gc.collect()
+                continue
+
+            part = (
+                part.with_columns(
+                    [
+                        pl.col("ChromAPI_ID")
+                        .replace_strict(ID_TO_ATLAS, return_dtype=pl.Utf8)
+                        .alias("AtlasID"),
+                    ]
+                )
+                .join(bin1_coords, on="BinID1", how="left")
+                .join(bin2_coords, on="BinID2", how="left")
+                .select(
+                    [
+                        "chrom1",
+                        "start1",
+                        "end1",
+                        "chrom2",
+                        "start2",
+                        "end2",
+                        "AtlasID",
+                        "RawCount",
+                        "BalancedCount",
+                        "KR_OE",
+                    ]
+                )
+            )
+
+            chunk_path = out_dir / f"{chrom}_band_id{int(band_id_value):04d}_chunk{chunk_id:05d}.parquet"
+            part.write_parquet(chunk_path)
+
+            summaries.append(
+                {
+                    "chrom": chrom,
+                    "chunk_id": chunk_id,
+                    "band_id": int(band_id_value),
+                    "n_loops": loop_keys.height,
+                    "n_rows_written": part.height,
+                    "path": str(chunk_path),
+                }
+            )
+
+            chunk_id += 1
+            del part
+            del loop_keys
+            gc.collect()
+
+        del subloops
+        gc.collect()
+
+    if not summaries:
+        return EMPTY_CHUNK_SUMMARY.clone()
+
+    return pl.DataFrame(summaries)
+
+def finalize_loop_annotation_job(
+    chunk_dir: str | Path,
+    output_dir: str | Path,
+    summary_df: pl.DataFrame | None = None,
+) -> dict:
+    chunk_dir = Path(chunk_dir)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    merged_parquet = output_dir / "annotated_loops.parquet"
+    merged_tsv_gz = output_dir / "annotated_loops.tsv.gz"
+
+    merge_loop_chunks_to_parquet(chunk_dir, merged_parquet)
+    parquet_to_tsv_gz(merged_parquet, merged_tsv_gz)
+
+    if summary_df is not None:
+        summary_df.write_parquet(output_dir / "summary.parquet")
+
+    return {
+        "merged_parquet": str(merged_parquet),
+        "merged_tsv_gz": str(merged_tsv_gz),
+        "summary_path": str(output_dir / "summary.parquet") if summary_df is not None else None,
+    }
+
+def finalize_loop_annotation_job(
+    chunk_dir: str | Path,
+    output_dir: str | Path,
+    summary_df: pl.DataFrame | None = None,
+    job_id: str | None = None,
+    chrom: str | None = None,
+    resolution: str | None = None,
+) -> dict:
+    chunk_dir = Path(chunk_dir)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    merged_parquet = output_dir / "annotated_loops.parquet"
+    merged_tsv_gz = output_dir / "annotated_loops.tsv.gz"
+    summary_json = output_dir / "summary.json"
+
+    _merge_loop_chunks_to_parquet(chunk_dir, merged_parquet)
+    _parquet_to_tsv_gz(merged_parquet, merged_tsv_gz)
+
+    if summary_df is not None:
+        summary_payload = _summary_df_to_json(summary_df)
+        if job_id is not None:
+            summary_payload["job_id"] = job_id
+        if chrom is not None:
+            summary_payload["chrom"] = chrom
+        if resolution is not None:
+            summary_payload["resolution"] = resolution
+
+        with open(summary_json, "w") as f:
+            json.dump(summary_payload, f, indent=2)
+
+    return {
+        "merged_parquet": str(merged_parquet),
+        "merged_tsv_gz": str(merged_tsv_gz),
+        "summary_json": str(summary_json) if summary_df is not None else None,
+    }
+
+# qucik test
+# loops = '/mnt/ndata/karol/atlas_hic_public/master_loops/loops_autoX_loopID.tsv'
+# loops_df = pl.read_csv(loops, separator='\t').filter(pl.col("chrom1") == "chr22")
+    
+# ## can you write a test for query_loops_bedpe_chr_to_chunks that uses a small synthetic loops_df and checks that the output chunk files are correct?
+# t = query_loops_bedpe_chr_to_chunks(
+#     loops_df=loops_df,
+#     chrom="chr22",
+#     out_dir="/mnt/ndata/karol/atlas_hic_public/master_loops/test_chr22_loops/",
+#     resolution="10kbp",
+# )
