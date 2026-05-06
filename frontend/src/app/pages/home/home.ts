@@ -78,7 +78,7 @@ export class Home implements OnInit {
 	this.loadingUniverse = true;
 	this.universeError = '';
 
-	this.http.get<any[]>('/api/maps').subscribe({
+	this.http.get<any[]>('/api/v1/metadata').subscribe({
 	    next: (data) => {
 		this.buildStats(data);
 

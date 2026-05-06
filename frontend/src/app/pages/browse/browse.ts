@@ -134,7 +134,7 @@ export class Browse implements OnInit {
     this.loading = true;
     this.error = '';
 
-    this.http.get<any[]>('/api/maps').subscribe({
+    this.http.get<any[]>('/api/v1/metadata').subscribe({
       next: (data) => {
         this.allData = data.map((row): BrowseRow => ({
           AtlasID: row.AtlasID ?? '',
