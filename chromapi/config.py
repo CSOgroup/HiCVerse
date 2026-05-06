@@ -9,14 +9,10 @@ Configuration file for the HiC-Atlas API.
 import os
 from pathlib import Path
 
-# hard for dev
-#CIS_NEW = "/mnt/ndata/karol/hicVerse/data/parquet_database"
-
 DATA_ROOT = os.environ.get("DATA_ROOT")
 HIC_PUBLIC_ROOT = os.environ.get("HIC_PUBLIC_ROOT")
 JOBS_DIR = os.environ.get("JOBS_DIR")
 
-CIS_DATABASE = os.path.join(DATA_ROOT, "pq_database") # OLD PATH, should be removed eventually 
 CIS_NEW = os.path.join(DATA_ROOT, "parquet_database")
 
 SUB_PQ = os.path.join(CIS_NEW, "subcomps")
@@ -40,3 +36,37 @@ BIN_TABLES_PATHS = {
     "50kbp": os.path.join(CIS_NEW, "bin_tables", "bins_50kbp.tsv"),
     "100kbp": os.path.join(CIS_NEW, "bin_tables", "bins_100kbp.tsv")
 }
+
+CHR_EXPORT_LIMITS = {
+    "100kbp": 500,
+    "50kbp": 250,
+    "10kbp": 50,
+}
+
+EXPORT_ROW_GROUP_SIZE = {
+    "100kbp": 100_000,
+    "50kbp": 100_000,
+    "10kbp": 500_000,
+}
+
+PARQUET_GROUP_SIZE = {
+    "100kbp": 100,
+    "50kbp": 100,
+    "10kbp": 500,
+}
+EXPORT_COMPRESSION = "zstd"
+
+BASE_COLUMNS = [
+    "ChromAPI_ID",
+    "BinID1",
+    "BinID2",
+    "dist",
+    "band_id",
+    "band_bucket",
+]
+
+VALUE_COLUMNS = [
+    "RawCount",
+    "BalancedCount",
+    "KR_OE",
+]

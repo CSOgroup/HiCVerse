@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from routers import (
     metadata,
     files,
+    exports,
     compartments,
     promoters,
     regions,
@@ -22,6 +23,7 @@ app = FastAPI(
     openapi_tags=[
         {"name": "metadata", "description": "Dataset metadata and filtering"},
         {"name": "files", "description": "Download Hi-C files (.mcool, .hic)"},
+        {"name": "exports", "description": "Export custom chromosome contact maps"},
         {"name": "loops", "description": "Loop-level queries and annotation"},
         {"name": "promoters", "description": "Promoter contact queries"},
         {"name": "regions", "description": "Generic genomic region queries"},
@@ -34,8 +36,11 @@ app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["meta
 app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"])
 ## what tags are ?
 
+# Compartments 
 app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])
 
+# HiC endpoints
+app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"])
 app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
 app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
