@@ -17,3 +17,6 @@ bak/
 
 # OS
 .DS_Store
+
+# Dev scripts
+**/test*.py

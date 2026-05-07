@@ -9,16 +9,16 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import CIS_NEW, METADATA_FILE
+from config import PQ_DB, METADATA_FILE
 
 # --------------------------------------------------
 # CONFIG
 # --------------------------------------------------
 # HARDCOSE FOR DEV
-# CIS_NEW = '/mnt/ndata/karol/hicVerse/data/parquet_database'
+# PQ_DB = '/mnt/ndata/karol/hicVerse/data/parquet_database'
 # CIS_10KBP = '/mnt/ndata/karol/hicVerse/data/parquet_database/10kbp'
 # METADATA_FILE = '/mnt/ndata/karol/atlas_hic_public/metadata/metadata_freeze_2026-01-19.csv'
-CIS_10KBP = Path(CIS_NEW) / "10kbp"
+CIS_10KBP = Path(PQ_DB) / "10kbp"
 GROUP_SIZE = 50
 MAX_CONCURRENT_SCANS = 20
 
@@ -28,7 +28,7 @@ MAX_CONCURRENT_SCANS = 20
 # Bin table
 BINS = (
     pl.read_csv(
-        Path(CIS_NEW) / "bin_tables" / "bins_10kbp.tsv",
+        Path(PQ_DB) / "bin_tables" / "bins_10kbp.tsv",
         separator="\t",
         has_header=False,
         new_columns=["BinID", "chrom", "start", "end"],
@@ -44,13 +44,13 @@ M = (
 )
 
 # Lookup tables
-with open(Path(CIS_NEW) / "lookup_tables" / "chr_to_prom.json") as f:
+with open(Path(PQ_DB) / "lookup_tables" / "chr_to_prom.json") as f:
     PROM_TO_CHROM = json.load(f)  # gene -> chrom
 
-with open(Path(CIS_NEW) / "lookup_tables" / "promoter_lookup_10kbp.json") as f:
+with open(Path(PQ_DB) / "lookup_tables" / "promoter_lookup_10kbp.json") as f:
     PROM_LOOKUP = json.load(f)
 
-with open(Path(CIS_NEW) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
+with open(Path(PQ_DB) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
     SAMPLE_TO_ID = json.load(f)
 
 ID_TO_SAMPLE = {v: k for k, v in SAMPLE_TO_ID.items()}

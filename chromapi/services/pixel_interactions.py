@@ -17,7 +17,7 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import CIS_NEW, METADATA_FILE
+from config import PQ_DB, METADATA_FILE
 from models.common import Resolution
 from models.pixels import PixelAnchor
 
@@ -47,7 +47,7 @@ M = (
     .lazy()
 )
 
-with open(Path(CIS_NEW) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
+with open(Path(PQ_DB) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
     SAMPLE_TO_ID = {k: int(v) for k, v in json.load(f).items()}
 
 
@@ -62,11 +62,11 @@ def parse_samples(samples: str | Iterable[str]) -> list[str]:
 
 
 def resolution_path(resolution: Resolution) -> Path:
-    return Path(CIS_NEW) / resolution
+    return Path(PQ_DB) / resolution
 
 
 def load_bins(resolution: Resolution) -> pl.DataFrame:
-    path = Path(CIS_NEW) / "bin_tables" / f"bins_{resolution}.tsv"
+    path = Path(PQ_DB) / "bin_tables" / f"bins_{resolution}.tsv"
 
     if not path.exists():
         raise HTTPException(404, f"Bin table not found for resolution {resolution}")

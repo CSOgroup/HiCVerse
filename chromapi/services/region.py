@@ -9,13 +9,13 @@ from typing import Iterable, Literal
 import polars as pl
 from fastapi import HTTPException
 
-from config import MAX_REGION_SIZE, CIS_NEW, METADATA_FILE
+from config import MAX_REGION_SIZE, PQ_DB, METADATA_FILE
 
 
 # --------------------------------------------------
 # CONFIG
 # --------------------------------------------------
-CIS_NEW = Path(CIS_NEW)
+PQ_DB = Path(PQ_DB)
 
 SUPPORTED_RESOLUTIONS = {"10kbp", "50kbp", "100kbp"}
 
@@ -38,7 +38,7 @@ BIN_TABLE_FILES = {
 BIN_TABLES: dict[str, pl.DataFrame] = {
     res: (
         pl.read_csv(
-            CIS_NEW / "bin_tables" / fname,
+            PQ_DB / "bin_tables" / fname,
             separator="\t",
             has_header=False,
             new_columns=["BinID", "chrom", "start", "end"],
@@ -64,7 +64,7 @@ META_SMALL = M.select([
     "AtlasCellLineage",
 ])
 
-with open(CIS_NEW / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
+with open(PQ_DB / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
     SAMPLE_TO_ID = {str(k): int(v) for k, v in json.load(f).items()}
 
 ID_TO_SAMPLE = {v: k for k, v in SAMPLE_TO_ID.items()}
@@ -99,11 +99,11 @@ def get_group_files(
 ) -> list[str]:
     """
     Expected layout:
-    CIS_NEW / resolution / chrom / group_XXX.parquet
+    PQ_DB / resolution / chrom / group_XXX.parquet
     """
     validate_resolution(resolution)
 
-    base = CIS_NEW / resolution / chrom
+    base = PQ_DB / resolution / chrom
 
     group_ids = sorted({
         group_num_from_id(cid, resolution)

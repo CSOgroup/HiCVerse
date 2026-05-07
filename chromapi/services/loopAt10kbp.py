@@ -17,7 +17,7 @@ from typing import Literal, Iterable
 from config import (
     METADATA_FILE,
     MAX_REGION_SIZE,
-    CIS_NEW,
+    PQ_DB,
     BIN_TABLES_PATHS,
 )
 

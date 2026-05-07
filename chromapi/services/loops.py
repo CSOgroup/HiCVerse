@@ -9,10 +9,10 @@ from typing import Literal
 
 from config import (
     METADATA_FILE,
-    CIS_NEW,
+    PQ_DB,
     BIN_TABLES_PATHS,
 )
-CIS_NEW = Path(CIS_NEW)  # ensure it's a Path object
+PQ_DB = Path(PQ_DB)  # ensure it's a Path object
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
 GROUP_SIZE = 50
@@ -59,7 +59,7 @@ def validate_resolution(resolution: str) -> None:
 
 def resolution_dir(resolution: str) -> Path:
     validate_resolution(resolution)
-    return Path(CIS_NEW) / resolution
+    return Path(PQ_DB) / resolution
 
 
 def group_num_from_id(chromapi_id: int, group_size: int = GROUP_SIZE) -> int:

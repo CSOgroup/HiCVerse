@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from models.chrom import ChromosomeExportRequest
 from config import (
-    CIS_NEW,
+    PQ_DB,
     BIN_TABLES_PATHS,
     JOBS_DIR,
     METADATA_FILE,
@@ -20,12 +20,12 @@ from config import (
     BASE_COLUMNS,
 )
 METADATA_FILE = Path(METADATA_FILE)
-CIS_NEW = Path(CIS_NEW)
+PQ_DB = Path(PQ_DB)
 JOBS_DIR = Path(JOBS_DIR)
 BIN_TABLES_PATH = Path(BIN_TABLES_PATHS["10kbp"]).parent
 
 def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
-    chrom_dir = CIS_NEW / resolution / chrom
+    chrom_dir = PQ_DB / resolution / chrom
 
     if not chrom_dir.exists():
         raise HTTPException(
