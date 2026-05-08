@@ -14,6 +14,26 @@ type ChromApiResponse = {
   summary_url: string;
 };
 
+type ValueColumn = 'RawCount' | 'BalancedCount' | 'KR_OE';
+
+type ChromosomeExportRequest = {
+  chrom: string;
+  resolution: string;
+  atlas_ids: string[];
+  values: ValueColumn[];
+  resolve_loci?: boolean;
+};
+
+
+type ChromosomeExportResponse = {
+  export_id: string;
+  status: string;
+  n_rows: number;
+  n_samples: number;
+  file_name: string;
+  download_url: string;
+};
+
 @Component({
   selector: 'app-chromapi',
   standalone: true,
@@ -21,14 +41,24 @@ type ChromApiResponse = {
   templateUrl: './chromapi.html',
   styleUrl: './chromapi.css',
 })
+
 export class ChromapiComponent {
+    // loop annotation state
   selectedFile: File | null = null;
   chrom = 'chr1';
   resolution = '10kbp';
 
+  // chromosome export state
   isSubmitting = false;
   errorMessage = '';
   response: ChromApiResponse | null = null;
+  exportResponse: ChromosomeExportResponse | null = null;
+
+  isExporting = false;
+  exportError = '';
+
+  sampleText = '';
+  selectedValues = 'all';
 
   constructor(private http: HttpClient) {}
 
@@ -72,6 +102,49 @@ export class ChromapiComponent {
     });
   }
 
+    exportChromosome(): void {
+	const atlas_ids = this.sampleText
+	    .split(',')
+	    .map(s => s.trim())
+	    .filter(Boolean);
+	
+	const values: ValueColumn[] =
+	    this.selectedValues === 'all'
+	    ? ['RawCount', 'BalancedCount', 'KR_OE'] 
+	    : [this.selectedValues as ValueColumn];
+
+	const payload: ChromosomeExportRequest = {
+	    chrom: this.chrom,
+	    resolution: this.resolution,
+	    atlas_ids: atlas_ids,
+	    values: values,
+	    resolve_loci: true,
+	};
+
+	this.isExporting = true;
+	this.exportError = '';
+	this.exportResponse = null;
+
+	this.http.post<ChromosomeExportResponse>(
+	    '/api/v1/exports/chromosome',
+	    payload
+	).subscribe({
+	    next: (res) => {
+		this.exportResponse = res;
+		this.isExporting = false;
+	    },
+	    error: (err) => {
+		this.exportError =
+		    err?.error?.detail ?? 'Chromosome export failed.';
+
+		this.isExporting = false;
+	    },
+	});
+    }
+    downloadChromosomeExport(): void {
+	if (!this.exportResponse) return;
+	window.open('/api/v1' + this.exportResponse.download_url, '_blank');
+    }
   reset(): void {
     this.selectedFile = null;
     this.response = null;
@@ -79,4 +152,12 @@ export class ChromapiComponent {
     this.chrom = 'chr1';
     this.resolution = '10kbp';
   }
+    resetExport(): void {
+	this.chrom = 'chr1';
+	this.resolution = '100kbp';
+	this.sampleText = '';
+	this.selectedValues = 'all';
+	this.exportResponse = null;
+	this.exportError = '';
+    }	
 }

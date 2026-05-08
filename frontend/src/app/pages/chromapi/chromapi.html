@@ -1,46 +1,75 @@
 <div class="chromapi-page">
+
   <section class="hero">
-    <h1>chromAPI </h1>
-    <h2>fastAPI for 3D genomic intra-chromosmal contact queries</h2>
+    <h1>chromAPI</h1>
+    <h2>FastAPI for 3D genomic intra-chromosomal contact queries</h2>
+
     <p>
-      Upload a BEDPE-like loop file and annotate candidate chromatin loops across
-      the Hi-C atlas without downloading raw Hi-C files.
+      chromAPI provides programmatic and web-based access to harmonized Hi-C contact
+      data across the hicVerse atlas.
     </p>
+
     <p class="muted">
-      Current demo limits: chr1 only, 10kbp resolution, up to 1000 loops.
+      Current demo supports loop annotation and chromosome-level parquet exports.
     </p>
   </section>
 
   <div class="content">
+
     <section class="section">
       <h2>How it works <span class="muted">[In Dev]</span></h2>
+
       <p>
-        chromAPI is primarily designed for programmatic access, but this demo allows
-        users to upload a BEDPE-like file and submit an annotation job. The backend
-        processes the file, annotates loops with cis contacts from the Hi-C atlas,
-        and provides downloadable results in TSV.gz and Parquet formats.
+        Upload a BEDPE-like loop file to annotate candidate chromatin loops across
+        the Hi-C atlas, or export chromosome-level contact tables directly as
+        parquet files.
       </p>
+
       <p>
-        Required input columns:
+        Required loop input columns:
         <code>chrom1</code>, <code>start1</code>, <code>end1</code>,
         <code>chrom2</code>, <code>start2</code>, <code>end2</code>.
-        An optional <code>loopID</code> column can be included for easier tracking.
+        Optional: <code>loopID</code>.
       </p>
     </section>
 
+    <!-- LOOP ANNOTATION -->
     <section class="card">
-      <h2>Upload loops</h2>
+      <h2>Loop annotation</h2>
 
       <div class="field">
-        <label for="chrom">Chromosome</label>
-        <select id="chrom" [(ngModel)]="chrom">
+        <label for="loop-chrom">Chromosome</label>
+        <select id="loop-chrom" [(ngModel)]="chrom">
           <option value="chr1">chr1</option>
+          <option value="chr2">chr2</option>
+          <option value="chr3">chr3</option>
+          <option value="chr4">chr4</option>
+          <option value="chr5">chr5</option>
+          <option value="chr6">chr6</option>
+          <option value="chr7">chr7</option>
+          <option value="chr8">chr8</option>
+          <option value="chr9">chr9</option>
+          <option value="chr10">chr10</option>
+          <option value="chr11">chr11</option>
+          <option value="chr12">chr12</option>
+          <option value="chr13">chr13</option>
+          <option value="chr14">chr14</option>
+          <option value="chr15">chr15</option>
+          <option value="chr16">chr16</option>
+          <option value="chr17">chr17</option>
+          <option value="chr18">chr18</option>
+          <option value="chr19">chr19</option>
+          <option value="chr20">chr20</option>
+          <option value="chr21">chr21</option>
+          <option value="chr22">chr22</option>
+          <option value="chrX">chrX</option>
+          <option value="chrY">chrY</option>
         </select>
       </div>
 
       <div class="field">
-        <label for="resolution">Resolution</label>
-        <select id="resolution" [(ngModel)]="resolution">
+        <label for="loop-resolution">Resolution</label>
+        <select id="loop-resolution" [(ngModel)]="resolution">
           <option value="10kbp">10kbp</option>
         </select>
       </div>
@@ -80,7 +109,7 @@
     </section>
 
     <section class="card" *ngIf="response">
-      <h2>Results</h2>
+      <h2>Loop annotation results</h2>
 
       <p><strong>Job ID:</strong> {{ response.job_id }}</p>
       <p><strong>Chromosome:</strong> {{ response.chrom }}</p>
@@ -102,70 +131,277 @@
         </a>
       </div>
     </section>
+
+    <!-- CHROMOSOME EXPORT -->
+    <section class="card">
+      <h2>Chromosome export</h2>
+
+      <p class="muted">
+        Export cis contacts (raw, balacned, balanced O/E) for a given chromosome across samples. Since at low resolutions queries can get very large, we imposed limit on samples for every supported resolution: 10kbp - up to 20 samples, 50kbp - up to 100 samples, 100kbp - up to 200 samples.
+	
+      </p>
+
+      <div class="field">
+        <label for="export-chrom">Chromosome</label>
+        <select id="export-chrom" [(ngModel)]="chrom">
+          <option value="chr1">chr1</option>
+          <option value="chr2">chr2</option>
+          <option value="chr3">chr3</option>
+          <option value="chr4">chr4</option>
+          <option value="chr5">chr5</option>
+          <option value="chr6">chr6</option>
+          <option value="chr7">chr7</option>
+          <option value="chr8">chr8</option>
+          <option value="chr9">chr9</option>
+          <option value="chr10">chr10</option>
+          <option value="chr11">chr11</option>
+          <option value="chr12">chr12</option>
+          <option value="chr13">chr13</option>
+          <option value="chr14">chr14</option>
+          <option value="chr15">chr15</option>
+          <option value="chr16">chr16</option>
+          <option value="chr17">chr17</option>
+          <option value="chr18">chr18</option>
+          <option value="chr19">chr19</option>
+          <option value="chr20">chr20</option>
+          <option value="chr21">chr21</option>
+          <option value="chr22">chr22</option>
+          <option value="chrX">chrX</option>
+          <option value="chrY">chrY</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="export-resolution">Resolution</label>
+        <select id="export-resolution" [(ngModel)]="resolution">
+          <option value="10kbp">10kbp</option>
+          <option value="50kbp">50kbp</option>
+          <option value="100kbp">100kbp</option>
+        </select>
+      </div>
+      <div class="field">
+	<label for="export-values">Values to export</label>
+	<select [(ngModel)]="selectedValues">
+	  <option value="all">All values</option>
+	  <option value="RawCount">RawCount only</option>
+	  <option value="balancedCount">balancedCount only</option>
+	  <option value="KR_OE">KR_OE only</option>
+	</select>
+      </div>
+
+      <div class="field">
+        <label for="samples">Samples optional</label>
+        <input
+          id="samples"
+          [(ngModel)]="sampleText"
+          placeholder="SCA00001,SCA00002"
+        />
+
+        <p class="hint">
+          Leave empty to export all available samples for the selected chromosome.
+        </p>
+      </div>
+
+      <div class="actions">
+        <button
+          type="button"
+          (click)="exportChromosome()"
+          [disabled]="isExporting"
+        >
+          {{ isExporting ? 'Exporting...' : 'Export chromosome parquet' }}
+        </button>
+	<button
+					type="button"
+					class="secondary"
+					(click)="resetExport()"
+					[disabled]="isExporting"
+				>
+					Reset
+				</button>
+	
+      </div>
+
+      <p class="error" *ngIf="exportError">
+        {{ exportError }}
+      </p>
+    </section>
+
+    <section class="card" *ngIf="exportResponse">
+      <h2>Chromosome export ready</h2>
+
+      <p><strong>File:</strong> {{ exportResponse.file_name }}</p>
+      <p><strong>Status:</strong> {{ exportResponse.status }}</p>
+      <p><strong>Rows:</strong> {{ exportResponse.n_rows }}</p>
+      <p><strong>Samples:</strong> {{ exportResponse.n_samples }}</p>
+
+      <div class="downloads">
+        <button type="button" (click)="downloadChromosomeExport()">
+          Download parquet
+        </button>
+      </div>
+    </section>
+
   </div>
 </div>
 <!-- <div class="chromapi-page"> -->
-<!--   <section class="hero" -->
-<!--     <h1>chromAPI</h1> -->
+<!--   <section class="hero"> -->
+<!--     <h1>chromAPI </h1> -->
+<!--     <h2>fastAPI for 3D genomic intra-chromosmal contact queries</h2> -->
 <!--     <p> -->
 <!--       Upload a BEDPE-like loop file and annotate candidate chromatin loops across -->
 <!--       the Hi-C atlas without downloading raw Hi-C files. -->
 <!--     </p> -->
 <!--     <p class="muted"> -->
 <!--       Current demo limits: chr1 only, 10kbp resolution, up to 1000 loops. -->
-<!--     </p -->
-<!-- </section> -->
-<!-- <div class="content"> -->
-<!--   <section class="card"> -->
-<!--     <h2>Upload loops</h2> -->
+<!--     </p> -->
+<!--   </section> -->
 
-<!--     <div class="field"> -->
-<!--       <label for="chrom">Chromosome</label> -->
-<!--       <select id="chrom" [(ngModel)]="chrom"> -->
-<!--         <option value="chr1">chr1</option> -->
-<!--       </select> -->
-<!--     </div> -->
-<!--     <div class="field"> -->
-<!--       <label for="resolution">Resolution</label> -->
-<!--       <select id="resolution" [(ngModel)]="resolution"> -->
-<!--         <option value="10kbp">10kbp</option> -->
-<!--       </select> -->
-<!--     </div> -->
-
-<!--     <div class="field"> -->
-<!--       <label for="file">BEDPE / TSV file</label> -->
-<!--       <input id="file" type="file" (change)="onFileSelected($event)" /> -->
-<!--       <p class="hint"> -->
-<!--         Required columns: chrom1, start1, end1, chrom2, start2, end2. loopID is optional. -->
+<!--   <div class="content"> -->
+<!--     <section class="section"> -->
+<!--       <h2>How it works <span class="muted">[In Dev]</span></h2> -->
+<!--       <p> -->
+<!--         chromAPI is primarily designed for programmatic access, but this demo allows -->
+<!--         users to upload a BEDPE-like file and submit an annotation job. The backend -->
+<!--         processes the file, annotates loops with cis contacts from the Hi-C atlas, -->
+<!--         and provides downloadable results in TSV.gz and Parquet formats. -->
 <!--       </p> -->
-<!--       <p *ngIf="selectedFile">Selected file: {{ selectedFile.name }}</p> -->
-<!--     </div> -->
+<!--       <p> -->
+<!--         Required input columns: -->
+<!--         <code>chrom1</code>, <code>start1</code>, <code>end1</code>, -->
+<!--         <code>chrom2</code>, <code>start2</code>, <code>end2</code>. -->
+<!--         An optional <code>loopID</code> column can be included for easier tracking. -->
+<!--       </p> -->
+<!--     </section> -->
 
-<!--     <div class="actions"> -->
-<!--       <button type="button" (click)="submit()" [disabled]="isSubmitting"> -->
-<!--         {{ isSubmitting ? 'Submitting...' : 'Run annotation' }} -->
-<!--       </button> -->
+<!--     <section class="card"> -->
+<!--       <h2>Upload loops</h2> -->
 
-<!--       <button type="button" class="secondary" (click)="reset()" [disabled]="isSubmitting"> -->
-<!--         Reset -->
-<!--       </button> -->
-<!--     </div> -->
+<!--       <div class="field"> -->
+<!--         <label for="chrom">Chromosome</label> -->
+<!--         <select id="chrom" [(ngModel)]="chrom"> -->
+<!--           <option value="chr1">chr1</option> -->
+<!--         </select> -->
+<!--       </div> -->
 
-<!--     <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p> -->
-<!--   </section> -->
+<!--       <div class="field"> -->
+<!--         <label for="resolution">Resolution</label> -->
+<!--         <select id="resolution" [(ngModel)]="resolution"> -->
+<!--           <option value="10kbp">10kbp</option> -->
+<!--         </select> -->
+<!--       </div> -->
 
-<!--   <section class="card" *ngIf="response"> -->
-<!--     <h2>Results</h2> -->
-<!--     <p><strong>Job ID:</strong> {{ response.job_id }}</p> -->
-<!--     <p><strong>Chromosome:</strong> {{ response.chrom }}</p> -->
-<!--     <p><strong>Resolution:</strong> {{ response.resolution }}</p> -->
-<!--     <p><strong>Chunks:</strong> {{ response.n_chunks }}</p> -->
-<!--     <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p> -->
+<!--       <div class="field"> -->
+<!--         <label for="file">BEDPE / TSV file</label> -->
+<!--         <input id="file" type="file" (change)="onFileSelected($event)" /> -->
 
-<!--     <div class="downloads"> -->
-<!--       <a [href]="'/api/v1' + response.download_tsv_gz" download>Download TSV.gz</a> -->
-<!--       <a [href]="'/api/v1' + response.download_parquet" download>Download parquet</a> -->
-<!--       <a [href]="'/api/v1' + response.summary_url" download>Download summary JSON</a> -->
-<!--     </div> -->
-<!--   </section> -->
+<!--         <p class="hint"> -->
+<!--           Required columns: chrom1, start1, end1, chrom2, start2, end2. -->
+<!--           loopID is optional. -->
+<!--         </p> -->
+
+<!--         <p *ngIf="selectedFile"> -->
+<!--           Selected file: {{ selectedFile.name }} -->
+<!--         </p> -->
+<!--       </div> -->
+
+<!--       <div class="actions"> -->
+<!--         <button type="button" (click)="submit()" [disabled]="isSubmitting"> -->
+<!--           {{ isSubmitting ? 'Submitting...' : 'Run annotation' }} -->
+<!--         </button> -->
+
+<!--         <button -->
+<!--           type="button" -->
+<!--           class="secondary" -->
+<!--           (click)="reset()" -->
+<!--           [disabled]="isSubmitting" -->
+<!--         > -->
+<!--           Reset -->
+<!--         </button> -->
+<!--       </div> -->
+
+<!--       <p class="error" *ngIf="errorMessage"> -->
+<!--         {{ errorMessage }} -->
+<!--       </p> -->
+<!--     </section> -->
+
+<!--     <section class="card" *ngIf="response"> -->
+<!--       <h2>Results</h2> -->
+
+<!--       <p><strong>Job ID:</strong> {{ response.job_id }}</p> -->
+<!--       <p><strong>Chromosome:</strong> {{ response.chrom }}</p> -->
+<!--       <p><strong>Resolution:</strong> {{ response.resolution }}</p> -->
+<!--       <p><strong>Chunks:</strong> {{ response.n_chunks }}</p> -->
+<!--       <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p> -->
+
+<!--       <div class="downloads"> -->
+<!--         <a [href]="'/api/v1' + response.download_tsv_gz" download> -->
+<!--           Download TSV.gz -->
+<!--         </a> -->
+
+<!--         <a [href]="'/api/v1' + response.download_parquet" download> -->
+<!--           Download Parquet -->
+<!--         </a> -->
+
+<!--         <a [href]="'/api/v1' + response.summary_url" download> -->
+<!--           Download summary JSON -->
+<!--         </a> -->
+<!--       </div> -->
+      
+<!--     </section> -->
+<!--   </div> -->
+<!--   <hr /> -->
+
+<!-- <h2>Chromosome export</h2> -->
+
+<!-- <div class="export-box"> -->
+
+<!--   <label> -->
+<!--     Chromosome -->
+<!--     <input [(ngModel)]="chrom" /> -->
+<!--   </label> -->
+
+<!--   <label> -->
+<!--     Resolution -->
+<!--     <select [(ngModel)]="resolution"> -->
+<!--       <option value="10kbp">10kbp</option> -->
+<!--       <option value="50kbp">50kbp</option> -->
+<!--       <option value="100kbp">100kbp</option> -->
+<!--     </select> -->
+<!--   </label> -->
+
+<!--   <label> -->
+<!--     Samples optional -->
+<!--     <input -->
+<!--       [(ngModel)]="sampleText" -->
+<!--       placeholder="SCA00001,SCA00002" -->
+<!--     /> -->
+<!--   </label> -->
+
+<!--   <button -->
+<!--     (click)="exportChromosome()" -->
+<!--     [disabled]="isExporting" -->
+<!--   > -->
+<!--     {{ isExporting ? 'Exporting...' : 'Export chromosome parquet' }} -->
+<!--   </button> -->
+
+<!--   <p *ngIf="exportError"> -->
+<!--     {{ exportError }} -->
+<!--   </p> -->
+
+<!--   <div *ngIf="exportResponse"> -->
+
+<!--     <p> -->
+<!--       File: {{ exportResponse.file_name }} -->
+<!--     </p> -->
+
+<!--     <p> -->
+<!--       Rows: {{ exportResponse.n_rows }} -->
+<!--     </p> -->
+
+<!--     <button (click)="downloadChromosomeExport()"> -->
+<!--       Download parquet -->
+<!--     </button> -->
+
+<!--   </div> -->
+<!-- </div> -->
 <!-- </div> -->

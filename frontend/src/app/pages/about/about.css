@@ -1,11 +1,15 @@
 :host {
   display: block;
   min-height: 100%;
+
   background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 30%),
-    radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 28%),
-    linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
-  color: #0f172a;
+    radial-gradient(circle at top left, rgba(147, 51, 234, 0.13), transparent 30%),
+    radial-gradient(circle at top right, rgba(255, 143, 107, 0.12), transparent 28%),
+    radial-gradient(circle at bottom center, rgba(217, 70, 239, 0.08), transparent 34%),
+    #050507;
+
+  color: #f5f7ff;
+
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -15,40 +19,60 @@
   padding: 2.5rem 0 4rem;
 }
 
+/* MAIN PANELS */
+
 .about-hero,
 .content-section,
 .contact-section {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 30px;
-  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
   margin-bottom: 1.5rem;
+
+  border: 1px solid rgba(255,255,255,0.07);
+
+  box-shadow:
+    0 18px 45px rgba(0,0,0,0.42),
+    0 0 34px rgba(168,85,247,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.04);
 }
 
 .about-hero {
   padding: 3rem;
+
   background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94)),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.35), transparent 35%);
-  color: white;
+    radial-gradient(circle at top right, rgba(255, 143, 107, 0.16), transparent 36%),
+    radial-gradient(circle at bottom left, rgba(147, 51, 234, 0.18), transparent 35%),
+    linear-gradient(135deg, rgba(24,25,34,0.98), rgba(10,11,16,0.98));
+
+  color: #ffffff;
 }
 
 .content-section,
 .contact-section {
   padding: 2rem;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(24, 25, 34, 0.96),
+      rgba(14, 15, 21, 0.98)
+    );
 }
+
+/* TEXT */
 
 .eyebrow {
   margin: 0 0 0.6rem;
+
   font-size: 0.82rem;
   font-weight: 850;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #2563eb;
+
+  color: #ff9d6c;
 }
 
 .about-hero .eyebrow {
-  color: #93c5fd;
+  color: #ffb089;
 }
 
 h1,
@@ -60,15 +84,20 @@ p {
 
 .about-hero h1 {
   margin-bottom: 1rem;
+
   font-size: clamp(2.2rem, 5vw, 4.4rem);
   line-height: 0.98;
   letter-spacing: -0.06em;
+
+  color: #ffffff;
 }
 
 .hero-text {
   max-width: 880px;
   margin-bottom: 0;
-  color: #cbd5e1;
+
+  color: #cfd4e8;
+
   font-size: 1.18rem;
   line-height: 1.75;
 }
@@ -80,17 +109,24 @@ p {
 
 .section-header h2 {
   margin-bottom: 0.7rem;
+
   font-size: clamp(1.7rem, 3vw, 2.5rem);
   line-height: 1.08;
   letter-spacing: -0.05em;
+
+  color: #ffffff;
 }
 
 .section-header p {
   margin-bottom: 0;
-  color: #475569;
+
+  color: #b7bdd3;
+
   font-size: 1.08rem;
   line-height: 1.65;
 }
+
+/* INFO CARDS */
 
 .info-grid {
   display: grid;
@@ -100,22 +136,41 @@ p {
 
 .info-card {
   padding: 1.4rem;
+
   border-radius: 24px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(36, 38, 48, 0.96),
+      rgba(24, 26, 34, 0.98)
+    );
+
+  border: 1px solid rgba(255,255,255,0.07);
+
+  box-shadow:
+    0 10px 28px rgba(0,0,0,0.32),
+    inset 0 1px 0 rgba(255,255,255,0.035);
 }
 
 .info-card h3 {
   margin-bottom: 0.5rem;
+
   font-size: 1.2rem;
   letter-spacing: -0.03em;
+
+  color: #ffffff;
 }
 
 .info-card p {
   margin-bottom: 0;
-  color: #475569;
+
+  color: #b7bdd3;
+
   line-height: 1.65;
 }
+
+/* ROADMAP */
 
 .roadmap-chart {
   width: 100%;
@@ -129,7 +184,7 @@ p {
 }
 
 :host ::ng-deep .roadmap-kicker {
-  fill: #2563eb;
+  fill: #ff9d6c;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -137,20 +192,20 @@ p {
 }
 
 :host ::ng-deep .roadmap-title {
-  fill: #0f172a;
+  fill: #ffffff;
   font-size: 26px;
   font-weight: 850;
   letter-spacing: -0.03em;
 }
 
 :host ::ng-deep .roadmap-caption {
-  fill: #64748b;
+  fill: #b7bdd3;
   font-size: 15px;
 }
 
 :host ::ng-deep .roadmap-link {
   fill: none;
-  stroke: #94a3b8;
+  stroke: rgba(255,255,255,0.25);
   stroke-width: 2.2;
 }
 
@@ -159,32 +214,36 @@ p {
 }
 
 :host ::ng-deep .roadmap-node rect {
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.08));
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,0.35));
 }
 
 :host ::ng-deep .node-label {
-  fill: #0f172a;
+  fill: #ffffff;
   font-size: 15px;
   font-weight: 800;
 }
 
 :host ::ng-deep .node-subtitle {
-  fill: #64748b;
+  fill: #cfd4e8;
   font-size: 12px;
   font-weight: 700;
 }
 
 :host ::ng-deep .legend-label {
-  fill: #475569;
+  fill: #b7bdd3;
   font-size: 13px;
   font-weight: 700;
 }
 
 .roadmap-note {
   margin: 0.75rem 0 0;
-  color: #64748b;
+
+  color: #9aa3bc;
+
   font-size: 0.95rem;
 }
+
+/* CONTACT */
 
 .contact-grid {
   display: grid;
@@ -194,20 +253,47 @@ p {
 
 .contact-card {
   padding: 1.4rem;
+
   border-radius: 24px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(36, 38, 48, 0.96),
+      rgba(24, 26, 34, 0.98)
+    );
+
+  border: 1px solid rgba(255,255,255,0.07);
+
+  box-shadow:
+    0 10px 28px rgba(0,0,0,0.32),
+    inset 0 1px 0 rgba(255,255,255,0.035);
 }
 
 .contact-card.primary {
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
-  color: white;
-  border-color: transparent;
+  background: linear-gradient(
+    135deg,
+    #6d28d9 0%,
+    #9333ea 35%,
+    #d946ef 68%,
+    #ff8f6b 100%
+  );
+
+  color: #ffffff;
+
+  border-color: rgba(255,255,255,0.12);
+
+  box-shadow:
+    0 0 18px rgba(168, 85, 247, 0.36),
+    0 0 36px rgba(236, 72, 153, 0.18),
+    inset 0 1px 0 rgba(255,255,255,0.16);
 }
 
 .role {
   margin-bottom: 0.5rem;
-  color: #64748b;
+
+  color: #ff9d6c;
+
   font-size: 0.82rem;
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -215,18 +301,41 @@ p {
 }
 
 .contact-card.primary .role {
-  color: #bfdbfe;
+  color: #ffe0d1;
 }
 
 .contact-card h3 {
   margin-bottom: 0.25rem;
+
   font-size: 1.25rem;
   letter-spacing: -0.03em;
+
+  color: #ffffff;
 }
 
 .contributors h3 + h3 {
   margin-top: 0.4rem;
 }
+
+/* LINKS */
+
+.contact-card a,
+.content-section a,
+.about-hero a {
+  color: #ffb089;
+
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.contact-card a:hover,
+.content-section a:hover,
+.about-hero a:hover {
+  color: #e879f9;
+  text-decoration: underline;
+}
+
+/* RESPONSIVE */
 
 @media (max-width: 1000px) {
   .info-grid,
@@ -256,14 +365,273 @@ p {
     font-size: 1.05rem;
   }
 }
+/* :host { */
+/*   display: block; */
+/*   min-height: 100%; */
+/*   background: */
+/*     radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 30%), */
+/*     radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 28%), */
+/*     linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); */
+/*   color: #0f172a; */
+/*   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; */
+/* } */
 
-.contact-card a {
-  color: #facc15; /* pale yellow */
-  font-weight: 700;
-  text-decoration: none;
-}
+/* .about-page { */
+/*   width: min(1400px, calc(100% - 2rem)); */
+/*   margin: 0 auto; */
+/*   padding: 2.5rem 0 4rem; */
+/* } */
 
-.contact-card a:hover {
-  color: #fde68a; /* lighter on hover */
-  text-decoration: underline;
-}
+/* .about-hero, */
+/* .content-section, */
+/* .contact-section { */
+/*   background: rgba(255, 255, 255, 0.9); */
+/*   border: 1px solid rgba(148, 163, 184, 0.22); */
+/*   border-radius: 30px; */
+/*   box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08); */
+/*   margin-bottom: 1.5rem; */
+/* } */
+
+/* .about-hero { */
+/*   padding: 3rem; */
+/*   background: */
+/*     linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94)), */
+/*     radial-gradient(circle at top right, rgba(59, 130, 246, 0.35), transparent 35%); */
+/*   color: white; */
+/* } */
+
+/* .content-section, */
+/* .contact-section { */
+/*   padding: 2rem; */
+/* } */
+
+/* .eyebrow { */
+/*   margin: 0 0 0.6rem; */
+/*   font-size: 0.82rem; */
+/*   font-weight: 850; */
+/*   letter-spacing: 0.14em; */
+/*   text-transform: uppercase; */
+/*   color: #2563eb; */
+/* } */
+
+/* .about-hero .eyebrow { */
+/*   color: #93c5fd; */
+/* } */
+
+/* h1, */
+/* h2, */
+/* h3, */
+/* p { */
+/*   margin-top: 0; */
+/* } */
+
+/* .about-hero h1 { */
+/*   margin-bottom: 1rem; */
+/*   font-size: clamp(2.2rem, 5vw, 4.4rem); */
+/*   line-height: 0.98; */
+/*   letter-spacing: -0.06em; */
+/* } */
+
+/* .hero-text { */
+/*   max-width: 880px; */
+/*   margin-bottom: 0; */
+/*   color: #cbd5e1; */
+/*   font-size: 1.18rem; */
+/*   line-height: 1.75; */
+/* } */
+
+/* .section-header { */
+/*   max-width: 850px; */
+/*   margin-bottom: 1.5rem; */
+/* } */
+
+/* .section-header h2 { */
+/*   margin-bottom: 0.7rem; */
+/*   font-size: clamp(1.7rem, 3vw, 2.5rem); */
+/*   line-height: 1.08; */
+/*   letter-spacing: -0.05em; */
+/* } */
+
+/* .section-header p { */
+/*   margin-bottom: 0; */
+/*   color: #475569; */
+/*   font-size: 1.08rem; */
+/*   line-height: 1.65; */
+/* } */
+
+/* .info-grid { */
+/*   display: grid; */
+/*   grid-template-columns: repeat(3, 1fr); */
+/*   gap: 1rem; */
+/* } */
+
+/* .info-card { */
+/*   padding: 1.4rem; */
+/*   border-radius: 24px; */
+/*   background: #f8fafc; */
+/*   border: 1px solid #e2e8f0; */
+/* } */
+
+/* .info-card h3 { */
+/*   margin-bottom: 0.5rem; */
+/*   font-size: 1.2rem; */
+/*   letter-spacing: -0.03em; */
+/* } */
+
+/* .info-card p { */
+/*   margin-bottom: 0; */
+/*   color: #475569; */
+/*   line-height: 1.65; */
+/* } */
+
+/* .roadmap-chart { */
+/*   width: 100%; */
+/*   overflow-x: auto; */
+/* } */
+
+/* .roadmap-chart svg { */
+/*   display: block; */
+/*   width: 100%; */
+/*   min-width: 950px; */
+/* } */
+
+/* :host ::ng-deep .roadmap-kicker { */
+/*   fill: #2563eb; */
+/*   font-size: 13px; */
+/*   font-weight: 800; */
+/*   letter-spacing: 0.12em; */
+/*   text-transform: uppercase; */
+/* } */
+
+/* :host ::ng-deep .roadmap-title { */
+/*   fill: #0f172a; */
+/*   font-size: 26px; */
+/*   font-weight: 850; */
+/*   letter-spacing: -0.03em; */
+/* } */
+
+/* :host ::ng-deep .roadmap-caption { */
+/*   fill: #64748b; */
+/*   font-size: 15px; */
+/* } */
+
+/* :host ::ng-deep .roadmap-link { */
+/*   fill: none; */
+/*   stroke: #94a3b8; */
+/*   stroke-width: 2.2; */
+/* } */
+
+/* :host ::ng-deep .roadmap-link.dashed { */
+/*   stroke-dasharray: 6 6; */
+/* } */
+
+/* :host ::ng-deep .roadmap-node rect { */
+/*   filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.08)); */
+/* } */
+
+/* :host ::ng-deep .node-label { */
+/*   fill: #0f172a; */
+/*   font-size: 15px; */
+/*   font-weight: 800; */
+/* } */
+
+/* :host ::ng-deep .node-subtitle { */
+/*   fill: #64748b; */
+/*   font-size: 12px; */
+/*   font-weight: 700; */
+/* } */
+
+/* :host ::ng-deep .legend-label { */
+/*   fill: #475569; */
+/*   font-size: 13px; */
+/*   font-weight: 700; */
+/* } */
+
+/* .roadmap-note { */
+/*   margin: 0.75rem 0 0; */
+/*   color: #64748b; */
+/*   font-size: 0.95rem; */
+/* } */
+
+/* .contact-grid { */
+/*   display: grid; */
+/*   grid-template-columns: 1fr 1fr 1.4fr; */
+/*   gap: 1rem; */
+/* } */
+
+/* .contact-card { */
+/*   padding: 1.4rem; */
+/*   border-radius: 24px; */
+/*   background: #f8fafc; */
+/*   border: 1px solid #e2e8f0; */
+/* } */
+
+/* .contact-card.primary { */
+/*   background: linear-gradient(135deg, #2563eb, #4f46e5); */
+/*   color: white; */
+/*   border-color: transparent; */
+/* } */
+
+/* .role { */
+/*   margin-bottom: 0.5rem; */
+/*   color: #64748b; */
+/*   font-size: 0.82rem; */
+/*   font-weight: 850; */
+/*   letter-spacing: 0.12em; */
+/*   text-transform: uppercase; */
+/* } */
+
+/* .contact-card.primary .role { */
+/*   color: #bfdbfe; */
+/* } */
+
+/* .contact-card h3 { */
+/*   margin-bottom: 0.25rem; */
+/*   font-size: 1.25rem; */
+/*   letter-spacing: -0.03em; */
+/* } */
+
+/* .contributors h3 + h3 { */
+/*   margin-top: 0.4rem; */
+/* } */
+
+/* @media (max-width: 1000px) { */
+/*   .info-grid, */
+/*   .contact-grid { */
+/*     grid-template-columns: 1fr; */
+/*   } */
+
+/*   .about-hero { */
+/*     padding: 2rem; */
+/*   } */
+/* } */
+
+/* @media (max-width: 700px) { */
+/*   .about-page { */
+/*     width: min(100% - 1rem, 1400px); */
+/*     padding-top: 1rem; */
+/*   } */
+
+/*   .about-hero, */
+/*   .content-section, */
+/*   .contact-section { */
+/*     padding: 1.25rem; */
+/*     border-radius: 24px; */
+/*   } */
+
+/*   .hero-text { */
+/*     font-size: 1.05rem; */
+/*   } */
+/* } */
+
+/* .contact-card a { */
+/*   color: #facc15; /\* pale yellow *\/ */
+/*   font-weight: 700; */
+/*   text-decoration: none; */
+/* } */
+
+/* .contact-card a:hover { */
+/*   color: #fde68a; /\* lighter on hover *\/ */
+/*   text-decoration: underline; */
+/* } */
+
