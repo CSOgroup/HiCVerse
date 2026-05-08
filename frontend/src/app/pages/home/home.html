@@ -3,7 +3,7 @@
     <p class="eyebrow">Scientific Data Portal</p>
     <h1>Hi-C Verse</h1>
     <p class="subtitle">
-      A modular web platform for exploring, querying and downloading Hi-C data, subcompartment annotations and consenus TADs (<a href="https://tadshop.unil.ch" target="_blank" rel="noopener">see TADshop for more</a>) over a single <b>standardized and curated resource.</b> </p>
+      A modular web platform for exploring, querying and downloading Hi-C data. Integrated with subcompartment annotations and consenus TADs (<a href="https://tadshop.unil.ch" target="_blank" rel="noopener">see TADshop for more</a>) over a single <b>standardized and curated resource.</b> </p>
     <div class="hero-actions">
       <a routerLink="/about" class="btn btn-secondary">About</a>
       <a routerLink="/stats" class="btn btn-secondary">View Statistics</a>
@@ -29,25 +29,6 @@
     </div>
   }
 </section>
-<!-- How to add wword instead of hyper links in the list above? -->
-<!-- <a
-<!-- ngFor="let stat of stats" is hte problem -->
-<!-- track for changes in stats and update the view accordingly -->
-<!-- use @For -->
-<!-- mcp server for angualr -->
-<!--f use prompt to repalce v20 angualr -->
-<!-- use signal to track changes in stats and update the view accordingly -->
-
-<!-- <section class="stats-grid"> -->
-<!--   <div class="stat-card" *ngFor="let stat of stats"> -->
-<!--     <div class="stat-value">{{ stat.value }}</div> -->
-<!--     <div class="stat-label">{{ stat.label }}</div> -->
-<!--     <div *ngIf="stat.icon === 'chromapi'" class="stat-logos"> -->
-<!--       <img src="assets/logos/polars.png" alt="Polars logo" /> -->
-<!--       <img src="assets/logos/parquet-logo.png" alt="Apache Parquet logo" /> -->
-<!--     </div> -->
-<!--   </div> -->
-<!-- </section> -->
 
 <section class="section">
   <div class="section-header">
@@ -61,15 +42,15 @@
   </div>
 </section>
 <section class="section">
-  <div class="section-header">
-    <h2>Rationale behind the repository</h2>
-    <p>
-      Publicly available Hi-C datasets are distributed across multiple repositories with
-      metadata of variable quality, different genome assemblies, and competing file formats.
-      To support large-scale analysis of chromatin compartmentalization across human cell types,
-      this project harmonizes and integrates these datasets into one structured and queryable resource.
-    </p>
-  </div>
+  <!-- <div class="section-header"> -->
+  <!--   <h2>Rationale behind the repository</h2> -->
+  <!--   <p> -->
+  <!--     Publicly available Hi-C datasets are distributed across multiple repositories with -->
+  <!--     metadata of variable quality, different genome assemblies, and competing file formats. -->
+  <!--     To support large-scale analysis of chromatin compartmentalization across human cell types, -->
+  <!--     this project harmonizes and integrates these datasets into one structured and queryable resource. -->
+  <!--   </p> -->
+  <!-- </div> -->
 
   <div class="features-grid">
   @for (feature of features; track feature.title) {

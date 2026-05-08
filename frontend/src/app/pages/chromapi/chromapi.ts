@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
@@ -60,8 +60,9 @@ export class ChromapiComponent {
   sampleText = '';
   selectedValues = 'all';
 
-  constructor(private http: HttpClient) {}
-
+    constructor(private http: HttpClient,
+		private cdr: ChangeDetectorRef) {}
+    
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) {
@@ -124,7 +125,6 @@ export class ChromapiComponent {
 	this.isExporting = true;
 	this.exportError = '';
 	this.exportResponse = null;
-
 	this.http.post<ChromosomeExportResponse>(
 	    '/api/v1/exports/chromosome',
 	    payload
@@ -132,15 +132,17 @@ export class ChromapiComponent {
 	    next: (res) => {
 		this.exportResponse = res;
 		this.isExporting = false;
+		this.cdr.detectChanges();
 	    },
 	    error: (err) => {
 		this.exportError =
 		    err?.error?.detail ?? 'Chromosome export failed.';
 
 		this.isExporting = false;
+		this.cdr.detectChanges();
 	    },
 	});
-    }
+}
     downloadChromosomeExport(): void {
 	if (!this.exportResponse) return;
 	window.open('/api/v1' + this.exportResponse.download_url, '_blank');
@@ -150,7 +152,7 @@ export class ChromapiComponent {
     this.response = null;
     this.errorMessage = '';
     this.chrom = 'chr1';
-    this.resolution = '10kbp';
+    this.resolution = '100kbp';
   }
     resetExport(): void {
 	this.chrom = 'chr1';

@@ -171,31 +171,48 @@ p {
 }
 
 /* ROADMAP */
+/* ROADMAP */
 
 .roadmap-chart {
   width: 100%;
   overflow-x: auto;
+
+  padding: 0.25rem;
+  border-radius: 26px;
+
+  background:
+    radial-gradient(circle at top left, rgba(147, 51, 234, 0.16), transparent 32%),
+    radial-gradient(circle at bottom right, rgba(255, 143, 107, 0.10), transparent 34%),
+    linear-gradient(180deg, rgba(18,19,28,0.98), rgba(8,9,14,0.99));
+
+  border: 1px solid rgba(255,255,255,0.08);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    0 14px 36px rgba(0,0,0,0.38);
 }
 
 .roadmap-chart svg {
   display: block;
   width: 100%;
-  min-width: 950px;
+  min-width: 850px;
 }
 
+/* Roadmap text */
+
 :host ::ng-deep .roadmap-kicker {
-  fill: #ff9d6c;
+  fill: #ffb089;
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-weight: 850;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 :host ::ng-deep .roadmap-title {
   fill: #ffffff;
-  font-size: 26px;
-  font-weight: 850;
-  letter-spacing: -0.03em;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
 }
 
 :host ::ng-deep .roadmap-caption {
@@ -203,43 +220,67 @@ p {
   font-size: 15px;
 }
 
+/* Links */
+
 :host ::ng-deep .roadmap-link {
   fill: none;
-  stroke: rgba(255,255,255,0.25);
-  stroke-width: 2.2;
+  stroke: rgba(217, 70, 239, 0.38);
+  stroke-width: 2.4;
 }
 
 :host ::ng-deep .roadmap-link.dashed {
-  stroke-dasharray: 6 6;
+  stroke: rgba(255, 143, 107, 0.42);
+  stroke-dasharray: 7 7;
 }
+
+/* Nodes */
 
 :host ::ng-deep .roadmap-node rect {
-  filter: drop-shadow(0 10px 18px rgba(0,0,0,0.35));
+  rx: 18;
+  ry: 18;
+
+  filter:
+    drop-shadow(0 12px 22px rgba(0,0,0,0.42))
+    drop-shadow(0 0 14px rgba(168,85,247,0.12));
 }
 
-:host ::ng-deep .node-label {
-  fill: #ffffff;
+:host ::ng-deep .roadmap-node:hover rect {
+  filter:
+    drop-shadow(0 16px 28px rgba(0,0,0,0.52))
+    drop-shadow(0 0 22px rgba(217,70,239,0.24));
+}
+
+/* Node labels */
+
+/* ROADMAP NODE TEXT */
+
+:host ::ng-deep .roadmap-node .node-label {
+  fill: #111827 !important;
+  color: #111827 !important;
+
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 850;
 }
 
-:host ::ng-deep .node-subtitle {
-  fill: #cfd4e8;
+:host ::ng-deep .roadmap-node .node-subtitle {
+  fill: #4b5563 !important;
+  color: #4b5563 !important;
+
   font-size: 12px;
   font-weight: 700;
 }
 
+/* Legend */
+
 :host ::ng-deep .legend-label {
   fill: #b7bdd3;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
 }
 
 .roadmap-note {
-  margin: 0.75rem 0 0;
-
+  margin: 0.9rem 0 0;
   color: #9aa3bc;
-
   font-size: 0.95rem;
 }
 
@@ -365,273 +406,3 @@ p {
     font-size: 1.05rem;
   }
 }
-/* :host { */
-/*   display: block; */
-/*   min-height: 100%; */
-/*   background: */
-/*     radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 30%), */
-/*     radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 28%), */
-/*     linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); */
-/*   color: #0f172a; */
-/*   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; */
-/* } */
-
-/* .about-page { */
-/*   width: min(1400px, calc(100% - 2rem)); */
-/*   margin: 0 auto; */
-/*   padding: 2.5rem 0 4rem; */
-/* } */
-
-/* .about-hero, */
-/* .content-section, */
-/* .contact-section { */
-/*   background: rgba(255, 255, 255, 0.9); */
-/*   border: 1px solid rgba(148, 163, 184, 0.22); */
-/*   border-radius: 30px; */
-/*   box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08); */
-/*   margin-bottom: 1.5rem; */
-/* } */
-
-/* .about-hero { */
-/*   padding: 3rem; */
-/*   background: */
-/*     linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94)), */
-/*     radial-gradient(circle at top right, rgba(59, 130, 246, 0.35), transparent 35%); */
-/*   color: white; */
-/* } */
-
-/* .content-section, */
-/* .contact-section { */
-/*   padding: 2rem; */
-/* } */
-
-/* .eyebrow { */
-/*   margin: 0 0 0.6rem; */
-/*   font-size: 0.82rem; */
-/*   font-weight: 850; */
-/*   letter-spacing: 0.14em; */
-/*   text-transform: uppercase; */
-/*   color: #2563eb; */
-/* } */
-
-/* .about-hero .eyebrow { */
-/*   color: #93c5fd; */
-/* } */
-
-/* h1, */
-/* h2, */
-/* h3, */
-/* p { */
-/*   margin-top: 0; */
-/* } */
-
-/* .about-hero h1 { */
-/*   margin-bottom: 1rem; */
-/*   font-size: clamp(2.2rem, 5vw, 4.4rem); */
-/*   line-height: 0.98; */
-/*   letter-spacing: -0.06em; */
-/* } */
-
-/* .hero-text { */
-/*   max-width: 880px; */
-/*   margin-bottom: 0; */
-/*   color: #cbd5e1; */
-/*   font-size: 1.18rem; */
-/*   line-height: 1.75; */
-/* } */
-
-/* .section-header { */
-/*   max-width: 850px; */
-/*   margin-bottom: 1.5rem; */
-/* } */
-
-/* .section-header h2 { */
-/*   margin-bottom: 0.7rem; */
-/*   font-size: clamp(1.7rem, 3vw, 2.5rem); */
-/*   line-height: 1.08; */
-/*   letter-spacing: -0.05em; */
-/* } */
-
-/* .section-header p { */
-/*   margin-bottom: 0; */
-/*   color: #475569; */
-/*   font-size: 1.08rem; */
-/*   line-height: 1.65; */
-/* } */
-
-/* .info-grid { */
-/*   display: grid; */
-/*   grid-template-columns: repeat(3, 1fr); */
-/*   gap: 1rem; */
-/* } */
-
-/* .info-card { */
-/*   padding: 1.4rem; */
-/*   border-radius: 24px; */
-/*   background: #f8fafc; */
-/*   border: 1px solid #e2e8f0; */
-/* } */
-
-/* .info-card h3 { */
-/*   margin-bottom: 0.5rem; */
-/*   font-size: 1.2rem; */
-/*   letter-spacing: -0.03em; */
-/* } */
-
-/* .info-card p { */
-/*   margin-bottom: 0; */
-/*   color: #475569; */
-/*   line-height: 1.65; */
-/* } */
-
-/* .roadmap-chart { */
-/*   width: 100%; */
-/*   overflow-x: auto; */
-/* } */
-
-/* .roadmap-chart svg { */
-/*   display: block; */
-/*   width: 100%; */
-/*   min-width: 950px; */
-/* } */
-
-/* :host ::ng-deep .roadmap-kicker { */
-/*   fill: #2563eb; */
-/*   font-size: 13px; */
-/*   font-weight: 800; */
-/*   letter-spacing: 0.12em; */
-/*   text-transform: uppercase; */
-/* } */
-
-/* :host ::ng-deep .roadmap-title { */
-/*   fill: #0f172a; */
-/*   font-size: 26px; */
-/*   font-weight: 850; */
-/*   letter-spacing: -0.03em; */
-/* } */
-
-/* :host ::ng-deep .roadmap-caption { */
-/*   fill: #64748b; */
-/*   font-size: 15px; */
-/* } */
-
-/* :host ::ng-deep .roadmap-link { */
-/*   fill: none; */
-/*   stroke: #94a3b8; */
-/*   stroke-width: 2.2; */
-/* } */
-
-/* :host ::ng-deep .roadmap-link.dashed { */
-/*   stroke-dasharray: 6 6; */
-/* } */
-
-/* :host ::ng-deep .roadmap-node rect { */
-/*   filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.08)); */
-/* } */
-
-/* :host ::ng-deep .node-label { */
-/*   fill: #0f172a; */
-/*   font-size: 15px; */
-/*   font-weight: 800; */
-/* } */
-
-/* :host ::ng-deep .node-subtitle { */
-/*   fill: #64748b; */
-/*   font-size: 12px; */
-/*   font-weight: 700; */
-/* } */
-
-/* :host ::ng-deep .legend-label { */
-/*   fill: #475569; */
-/*   font-size: 13px; */
-/*   font-weight: 700; */
-/* } */
-
-/* .roadmap-note { */
-/*   margin: 0.75rem 0 0; */
-/*   color: #64748b; */
-/*   font-size: 0.95rem; */
-/* } */
-
-/* .contact-grid { */
-/*   display: grid; */
-/*   grid-template-columns: 1fr 1fr 1.4fr; */
-/*   gap: 1rem; */
-/* } */
-
-/* .contact-card { */
-/*   padding: 1.4rem; */
-/*   border-radius: 24px; */
-/*   background: #f8fafc; */
-/*   border: 1px solid #e2e8f0; */
-/* } */
-
-/* .contact-card.primary { */
-/*   background: linear-gradient(135deg, #2563eb, #4f46e5); */
-/*   color: white; */
-/*   border-color: transparent; */
-/* } */
-
-/* .role { */
-/*   margin-bottom: 0.5rem; */
-/*   color: #64748b; */
-/*   font-size: 0.82rem; */
-/*   font-weight: 850; */
-/*   letter-spacing: 0.12em; */
-/*   text-transform: uppercase; */
-/* } */
-
-/* .contact-card.primary .role { */
-/*   color: #bfdbfe; */
-/* } */
-
-/* .contact-card h3 { */
-/*   margin-bottom: 0.25rem; */
-/*   font-size: 1.25rem; */
-/*   letter-spacing: -0.03em; */
-/* } */
-
-/* .contributors h3 + h3 { */
-/*   margin-top: 0.4rem; */
-/* } */
-
-/* @media (max-width: 1000px) { */
-/*   .info-grid, */
-/*   .contact-grid { */
-/*     grid-template-columns: 1fr; */
-/*   } */
-
-/*   .about-hero { */
-/*     padding: 2rem; */
-/*   } */
-/* } */
-
-/* @media (max-width: 700px) { */
-/*   .about-page { */
-/*     width: min(100% - 1rem, 1400px); */
-/*     padding-top: 1rem; */
-/*   } */
-
-/*   .about-hero, */
-/*   .content-section, */
-/*   .contact-section { */
-/*     padding: 1.25rem; */
-/*     border-radius: 24px; */
-/*   } */
-
-/*   .hero-text { */
-/*     font-size: 1.05rem; */
-/*   } */
-/* } */
-
-/* .contact-card a { */
-/*   color: #facc15; /\* pale yellow *\/ */
-/*   font-weight: 700; */
-/*   text-decoration: none; */
-/* } */
-
-/* .contact-card a:hover { */
-/*   color: #fde68a; /\* lighter on hover *\/ */
-/*   text-decoration: underline; */
-/* } */
-

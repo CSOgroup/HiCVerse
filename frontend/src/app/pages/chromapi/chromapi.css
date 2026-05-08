@@ -337,3 +337,71 @@ input::placeholder,
 textarea::placeholder {
   color: #888888;
 }
+
+
+/* TOOL PANELS */
+.tool-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.tool-panel details {
+  width: 100%;
+}
+
+.tool-panel summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+
+  padding: 1.2rem 1.4rem;
+
+  cursor: pointer;
+  list-style: none;
+
+  color: #ffffff;
+  font-weight: 900;
+
+  border-radius: 22px;
+}
+
+.tool-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-panel summary span {
+  font-size: 1.15rem;
+}
+
+.tool-panel summary small {
+  color: #9aa3bc;
+  font-weight: 700;
+}
+
+.tool-panel summary::after {
+  content: "+";
+  width: 28px;
+  height: 28px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 999px;
+
+  background: rgba(217,70,239,0.16);
+  color: #f5d0fe;
+
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.tool-panel details[open] summary::after {
+  content: "−";
+}
+
+.tool-body {
+  padding: 0 1.4rem 1.4rem;
+  border-top: 1px solid rgba(255,255,255,0.07);
+}
