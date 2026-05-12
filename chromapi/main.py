@@ -1,19 +1,31 @@
 """
-chromAPI: A FastAPI application for querying cis contacts across hicVerse samples. Built with FastAPI and Parquet databases.
+chromAPI: A FastAPI application for querying cis contacts across hicVerse samples.
+
 """
 from fastapi import FastAPI
 
+from contextlib import asynccontextmanager
+from state import state
 from routers import (
     metadata,
     files,
+    bin_tables,
     exports,
-    compartments,
     promoters,
     regions,
     loops,
+    compartments,
 )
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    state.load()
+    yield
+
+## what is lifesapn?
+
 app = FastAPI(
+    lifespan=lifespan,
     title="chromAPI",
     description="API for querying cis contacts across hicVerse samples.",
     version="1.0.0",
@@ -32,9 +44,10 @@ app = FastAPI(
 )
 API_PREFIX = "/api/v1"
 
+# Metadata, bin tables, and file downloads
 app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])
 app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"])
-## what tags are ?
+app.include_router(bin_tables.router, prefix=f"{API_PREFIX}/bins", tags=["bins"])
 
 # Compartments 
 app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])

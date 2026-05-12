@@ -8,25 +8,22 @@ import polars as pl
 import pyarrow.parquet as pq
 from fastapi import HTTPException
 
+from state import get_app_state
 from models.chrom import ChromosomeExportRequest
 from config import (
     PQ_DB,
-    BIN_TABLES_PATHS,
     JOBS_DIR,
-    METADATA_FILE,
     CHR_EXPORT_LIMITS,
     EXPORT_ROW_GROUP_SIZE,
     EXPORT_COMPRESSION,
     BASE_COLUMNS,
 )
-METADATA_FILE = Path(METADATA_FILE)
+
 PQ_DB = Path(PQ_DB)
 JOBS_DIR = Path(JOBS_DIR)
-BIN_TABLES_PATH = Path(BIN_TABLES_PATHS["10kbp"]).parent
 
 def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
     chrom_dir = PQ_DB / resolution / chrom
-
     if not chrom_dir.exists():
         raise HTTPException(
             status_code=404,
@@ -44,40 +41,36 @@ def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
     return files
 
 
-def load_bin_table(resolution: str) -> pl.DataFrame:
-    path = BIN_TABLES_PATH / f"bins_{resolution}.tsv"
+def get_bin_table(resolution: str) -> pl.DataFrame:
+    state = get_app_state()
 
-    if not path.exists():
+    if resolution not in state.BIN_TABLES:
         raise HTTPException(
             status_code=404,
-            detail=f"Missing bin table: {path}",
+            detail=f"Missing bin table for resolution: {resolution}",
         )
 
-    return (
-        pl.read_csv(
-            path,
-            separator="\t",
-            has_header=False,
-            new_columns=["BinID", "chrom", "start", "end"],
-        ).with_columns(
-            [
-                pl.col("BinID").cast(pl.Int32),
-                pl.col("chrom").cast(pl.Utf8),
-                pl.col("start").cast(pl.Int64),
-                pl.col("end").cast(pl.Int64),
-            ]
-        )
+    return state.BIN_TABLES[resolution].with_columns(
+        [
+            pl.col("BinID").cast(pl.Int32),
+            pl.col("chrom").cast(pl.Utf8),
+            pl.col("start").cast(pl.Int64),
+            pl.col("end").cast(pl.Int64),
+        ]
     )
 
-def load_metadata_map() -> pl.DataFrame:
-    if not METADATA_FILE.exists():
+
+def get_metadata_map() -> pl.DataFrame:
+    state = get_app_state()
+
+    if state.M_main is None:
         raise HTTPException(
-            status_code=404,
-            detail=f"Missing metadata file: {METADATA_FILE}",
+            status_code=500,
+            detail="Application metadata state is not loaded.",
         )
 
     return (
-        pl.read_csv(METADATA_FILE)
+        state.M_main
         .select(["AtlasID", "ChromAPI_ID"])
         .with_columns(
             [
@@ -205,9 +198,7 @@ def order_export_columns(
 
     cols.extend(value_cols)
 
-    cols = [c for c in cols if c in df.columns]
-
-    return df.select(cols)
+    return df.select([c for c in cols if c in df.columns])
 
 
 def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
@@ -233,7 +224,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
             ),
         )
 
-    metadata = load_metadata_map()
+    metadata = get_metadata_map()
 
     chromapi_ids = resolve_atlas_ids_to_chromapi_ids(
         atlas_ids=atlas_ids,
@@ -244,7 +235,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     columns = BASE_COLUMNS + value_cols
 
     files = get_chrom_parquet_files(resolution, chrom)
-    bins = load_bin_table(resolution) if req.resolve_loci else None
+    bins = get_bin_table(resolution) if req.resolve_loci else None
 
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -263,15 +254,18 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
                 .select(columns)
                 .filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
                 .collect(engine="streaming")
-                )
+            )
+
             if df.is_empty():
                 continue
+
             df = add_atlas_id(df, metadata)
 
             if req.resolve_loci:
                 df = add_loci(df, bins)
 
             df = enforce_export_schema(df)
+
             df = order_export_columns(
                 df=df,
                 value_cols=value_cols,

@@ -4,25 +4,24 @@ Configuration file for the HiC-Atlas API.
 # TODO:
 - Hi-c maps moved to photon. We should update the paths.
 - consolidate os and pathlib usage, prefer pathlib
-- clean up after grup meeting 
+
 """
 import os
 from pathlib import Path
 
 DATA_ROOT = os.environ.get("DATA_ROOT")
-HIC_PUBLIC_ROOT = os.environ.get("HIC_PUBLIC_ROOT")
-JOBS_DIR = os.environ.get("JOBS_DIR")
+HIC_PUBLIC = os.environ.get("HIC_PUBLIC_ROOT")
+JOBS_DIR = Path(os.environ["JOBS_DIR"])
 
 PQ_DB = os.path.join(DATA_ROOT, "parquet_database")
-
 SUB_PQ = os.path.join(PQ_DB, "subcomps")
 
-MCOOL_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_mcoolMaps")
+MCOOL_ROOT = os.path.join(HIC_PUBLIC, "master_mcoolMaps")
 #HIC_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_hicMaps")
-
-SUBCOMP_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_subcomps", "domains_unmod_id")
+SUBCOMP_ROOT = os.path.join(HIC_PUBLIC, "master_subcomps", "domains_unmod_id")
 
 META_DIR = os.path.join(DATA_ROOT, "metadata")
+META_MASTER = Path(META_DIR) / "MasterTable_full_metadata.csv"
 
 MCOOL_FILE_ATT = os.path.join(META_DIR, "master_mcool_fileInfo_20260127.tsv")
 METADATA_FILE = os.path.join(META_DIR, "MasterTable_full_metadata.csv")
@@ -31,6 +30,8 @@ ATLAS_ID_FILE = os.path.join(META_DIR, "atlas_id.tsv")
 MAX_REGION_SIZE = 50_000_000
 DEFAULT_RESOLUTION = 50000
 
+SUPPORTED_RESOLUTIONS = ["10kbp", "50kbp", "100kbp"]
+
 BIN_TABLES_PATHS = {
     "10kbp": os.path.join(PQ_DB, "bin_tables", "bins_10kbp.tsv"),
     "50kbp": os.path.join(PQ_DB, "bin_tables", "bins_50kbp.tsv"),
@@ -38,7 +39,7 @@ BIN_TABLES_PATHS = {
 }
 
 CHR_EXPORT_LIMITS = {
-    "100kbp": 500,
+    "100kbp": 794,
     "50kbp": 250,
     "10kbp": 50,
 }
@@ -51,9 +52,10 @@ EXPORT_ROW_GROUP_SIZE = {
 
 PARQUET_GROUP_SIZE = {
     "100kbp": 100,
-    "50kbp": 100,
+    "50kbp": 200,
     "10kbp": 500,
 }
+
 EXPORT_COMPRESSION = "zstd"
 
 BASE_COLUMNS = [

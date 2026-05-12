@@ -1,3 +1,6 @@
+"""
+Chromosome export request and response models.
+"""
 from enum import Enum
 from typing import List
 from pydantic import BaseModel, Field
