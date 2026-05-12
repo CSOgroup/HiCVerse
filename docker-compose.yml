@@ -45,6 +45,7 @@ services:
       - DATA_ROOT=${DATA_ROOT}
       - JOBS_DIR=${JOBS_DIR}
       - HIC_PUBLIC_ROOT=/hic_public
+      - REDIS_URL=redis://redis:6379/0
     ports:
       - "${API_PORT}:12000"   # optional but very useful in dev
     restart: unless-stopped
@@ -52,7 +53,9 @@ services:
       - traefik.enable=true
       - traefik.http.routers.chromapi.rule=PathPrefix(`/api`)
       - traefik.http.services.chromapi.loadbalancer.server.port=12000
-
+    depends_on:
+      - redis
+    
   higlass:
     image: higlass/higlass-docker
     container_name: higlass-hicverse_dev
@@ -80,7 +83,7 @@ services:
     command: >
       celery -A worker.celery_app worker
       --loglevel=INFO
-      --concurrency=4
+      --concurrency=2
     volumes:
       - ./data:/data
       - ./chromapi:/app

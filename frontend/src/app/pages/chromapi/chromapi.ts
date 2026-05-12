@@ -34,19 +34,31 @@ type ChromosomeExportResponse = {
   download_url: string;
 };
 
+type ChromosomeExportStartResponse = {
+  task_id: string;
+  status: string;
+};
+
+type ChromosomeExportStatusResponse = {
+  task_id: string;
+  status: string;
+  result?: ChromosomeExportResponse;
+  error?: string;
+};
+
 @Component({
   selector: 'app-chromapi',
   standalone: true,
   imports: [CommonModule, FormsModule, HttpClientModule],
   templateUrl: './chromapi.html',
-  styleUrl: './chromapi.css',
+    styleUrl: './chromapi.css',
 })
 
 export class ChromapiComponent {
     // loop annotation state
   selectedFile: File | null = null;
   chrom = 'chr1';
-  resolution = '10kbp';
+  resolution = '100kbp';
 
   // chromosome export state
   isSubmitting = false;
@@ -56,6 +68,10 @@ export class ChromapiComponent {
 
   isExporting = false;
   exportError = '';
+
+  exportTaskId = '';
+  exportStatus = '';
+  pollTimer: any = null;
 
   sampleText = '';
   selectedValues = 'all';
@@ -102,51 +118,99 @@ export class ChromapiComponent {
       },
     });
   }
-
+    stopPolling(): void {
+	if (this.pollTimer) {
+	    clearInterval(this.pollTimer);
+	    this.pollTimer = null;
+	}
+    }
+    
     exportChromosome(): void {
+	this.stopPolling();
+	
 	const atlas_ids = this.sampleText
 	    .split(',')
 	    .map(s => s.trim())
 	    .filter(Boolean);
-	
+
 	const values: ValueColumn[] =
 	    this.selectedValues === 'all'
-	    ? ['RawCount', 'BalancedCount', 'KR_OE'] 
+	    ? ['RawCount', 'BalancedCount', 'KR_OE']
 	    : [this.selectedValues as ValueColumn];
 
 	const payload: ChromosomeExportRequest = {
 	    chrom: this.chrom,
 	    resolution: this.resolution,
-	    atlas_ids: atlas_ids,
-	    values: values,
+	    atlas_ids,
+	    values,
 	    resolve_loci: true,
 	};
 
 	this.isExporting = true;
 	this.exportError = '';
 	this.exportResponse = null;
-	this.http.post<ChromosomeExportResponse>(
+	this.exportTaskId = '';
+	this.exportStatus = 'queued';
+
+	this.http.post<ChromosomeExportStartResponse>(
 	    '/api/v1/exports/chromosome',
 	    payload
 	).subscribe({
 	    next: (res) => {
-		this.exportResponse = res;
-		this.isExporting = false;
+		this.exportTaskId = res.task_id;
+		this.exportStatus = res.status;
+		this.pollChromosomeExport(res.task_id);
 		this.cdr.detectChanges();
 	    },
 	    error: (err) => {
 		this.exportError =
 		    err?.error?.detail ?? 'Chromosome export failed.';
-
 		this.isExporting = false;
 		this.cdr.detectChanges();
 	    },
 	});
-}
+    }
+    pollChromosomeExport(taskId: string): void {
+	this.stopPolling();
+
+	this.pollTimer = setInterval(() => {
+	    this.http.get<ChromosomeExportStatusResponse>(
+		`/api/v1/exports/chromosome/${taskId}`
+	    ).subscribe({
+		next: (res) => {
+		    this.exportStatus = res.status;
+
+		    if (res.status === 'success' && res.result) {
+			this.exportResponse = res.result;
+			this.isExporting = false;
+			this.stopPolling();
+		    }
+
+		    if (res.status === 'failure') {
+			this.exportError =
+			    res.error ?? 'Chromosome export failed.';
+			this.isExporting = false;
+			this.stopPolling();
+		    }
+
+		    this.cdr.detectChanges();
+		},
+		error: (err) => {
+		    this.exportError =
+			err?.error?.detail ?? 'Could not check export status.';
+		    this.isExporting = false;
+		    this.stopPolling();
+		    this.cdr.detectChanges();
+		},
+	    });
+	}, 2000);
+    }
+    
     downloadChromosomeExport(): void {
 	if (!this.exportResponse) return;
 	window.open('/api/v1' + this.exportResponse.download_url, '_blank');
     }
+    
   reset(): void {
     this.selectedFile = null;
     this.response = null;
@@ -154,12 +218,23 @@ export class ChromapiComponent {
     this.chrom = 'chr1';
     this.resolution = '100kbp';
   }
+    
     resetExport(): void {
+	this.stopPolling();
+	
 	this.chrom = 'chr1';
 	this.resolution = '100kbp';
 	this.sampleText = '';
 	this.selectedValues = 'all';
 	this.exportResponse = null;
 	this.exportError = '';
-    }	
+	this.exportTaskId = '';
+	this.exportStatus = '';
+	this.isExporting = false;
+
+	if (this.pollTimer) {
+	    clearInterval(this.pollTimer);
+	    this.pollTimer = null;
+	}
+    }   
 }
