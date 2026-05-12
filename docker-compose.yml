@@ -1,5 +1,4 @@
 services:
-
   traefik:
     image: traefik:v3.0
     container_name: hicverse-traefik
@@ -32,7 +31,7 @@ services:
       - traefik.enable=true
       - traefik.http.routers.frontend.rule=PathPrefix(`/`)
       - traefik.http.services.frontend.loadbalancer.server.port=4200
-
+      
   chromapi:
     build:
       context: ./chromapi
@@ -40,12 +39,12 @@ services:
     volumes:
       - ./data:/data
       - ./chromapi:/app
-      - ${HIC_PUBLIC_HOST_PATH}:/hic_public
-    environment:	
+      - ${HIC_PUBLIC_PATH}:/hic_public
+    environment:
       - APP_MODE=${APP_MODE}
       - DATA_ROOT=${DATA_ROOT}
       - JOBS_DIR=${JOBS_DIR}
-      - HIC_PUBLIC_ROOT=${HIC_PUBLIC_ROOT}
+      - HIC_PUBLIC_ROOT=/hic_public
     ports:
       - "${API_PORT}:12000"   # optional but very useful in dev
     restart: unless-stopped
@@ -66,5 +65,37 @@ services:
       - SITE_URL=${HIGLASS_URL}
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: hicverse-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  celery-worker:
+    build:
+      context: ./chromapi
+    container_name: hicverse-celery
+    working_dir: /app
+    command: >
+      celery -A worker.celery_app worker
+      --loglevel=INFO
+      --concurrency=4
+    volumes:
+      - ./data:/data
+      - ./chromapi:/app
+      - ${HIC_PUBLIC_PATH}:/hic_public
+    environment:
+      - PYTHONPATH=/app
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_ROOT=${DATA_ROOT}
+      - JOBS_DIR=${JOBS_DIR}
+      - HIC_PUBLIC_ROOT=/hic_public
+    depends_on:
+      - redis
+    restart: unless-stopped
+
 volumes:
   frontend_node_modules:
+
+
