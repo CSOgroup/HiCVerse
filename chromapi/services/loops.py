@@ -1,3 +1,6 @@
+"""
+This module provides functions to annotate chromatin loops with bin-level information from a precomputed database.
+"""
 from pathlib import Path
 import gc
 import gzip

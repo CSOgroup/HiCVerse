@@ -266,7 +266,6 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
                 )
             if df.is_empty():
                 continue
-
             df = add_atlas_id(df, metadata)
 
             if req.resolve_loci:

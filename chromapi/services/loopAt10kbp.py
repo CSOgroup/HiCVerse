@@ -4,9 +4,6 @@ Query system for genomic features.
 This module provides API query helpers for genomic contacts across the Hi-C atlas.
 It supports promoter-centric contact queries and region-based contact queries
 against grouped Parquet files.
-## TODO:
-## this should be a feature on the wbesite.
-
 """
 import json
 from pathlib import Path
