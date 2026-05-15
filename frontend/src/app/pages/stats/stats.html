@@ -3,10 +3,10 @@
   <p>Interactive summaries of metadata across the atlas.</p>
 </section>
 
-<div *ngIf="loading">Loading statistics...</div>
-<div *ngIf="error">{{ error }}</div>
+<div *ngIf="loading()">Loading statistics...</div>
+<div *ngIf="error()">{{ error() }}</div>
 
-<section class="stats-grid" *ngIf="!loading && !error">
+<section class="stats-grid" *ngIf="!loading() && !error()">
   <div class="chart-card">
     <div id="chart-source"></div>
   </div>
