@@ -41,7 +41,7 @@ export class Home implements OnInit {
     features: Feature[] = [
 	{
 	    title: 'ChromAPI',
-	    text: 'Modern query engine powered by Polars and Apache Parquet for scalable cohort queries.',
+	    text: 'FastAPI for cohort queries acorss 800 contact maps. Modern data engineering for Hi-C data, powered by:',
 	    icon: '⚙️',
 	    logos: ['assets/logos/polars.svg', 'assets/logos/parquet-logo.png']
 	},
