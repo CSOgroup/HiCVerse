@@ -22,6 +22,7 @@ SUBCOMP_ROOT = os.path.join(HIC_PUBLIC, "master_subcomps", "domains_unmod_id")
 
 META_DIR = os.path.join(DATA_ROOT, "metadata")
 META_MASTER = Path(META_DIR) / "MasterTable_full_metadata.csv"
+META_HIGLASS = Path(META_DIR) / "MasterTable_HiGlass_viewconfigs.tsv"
 
 MCOOL_FILE_ATT = os.path.join(META_DIR, "master_mcool_fileInfo_20260127.tsv")
 METADATA_FILE = os.path.join(META_DIR, "MasterTable_full_metadata.csv")

@@ -8,7 +8,7 @@ Load small static tables into memory on app startup.
 """
 import polars as pl
 
-from config import BIN_TABLES_PATHS, META_MASTER, MCOOL_FILE_ATT
+from config import BIN_TABLES_PATHS, META_MASTER, MCOOL_FILE_ATT, META_HIGLASS
 
 class AppState:
     def __init__(self):
@@ -25,6 +25,10 @@ class AppState:
             .with_columns(
                 pl.col(pl.Float64).fill_null(0)
             )
+        ).join(
+            pl.read_csv(META_HIGLASS, separator="\t"),
+            on="AtlasID",
+            how="left"
         )
 
         self.FILE_ATT = pl.read_csv(MCOOL_FILE_ATT, separator="\t")

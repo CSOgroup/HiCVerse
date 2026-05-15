@@ -18,8 +18,9 @@ celery_app.conf.update(
     result_expires=3600,
 )
 
-
 @worker_process_init.connect
 def load_state_on_worker_process(**kwargs):
+    print("LOADING STATE IN CELERY")
     state.load()
+    print(state.M_main)
 
