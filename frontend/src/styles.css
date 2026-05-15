@@ -9,3 +9,5 @@ body {
 body {
   overflow-x: hidden;
 }
+
+@import "igv/dist/igv.css";
