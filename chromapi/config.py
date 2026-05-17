@@ -20,6 +20,8 @@ MCOOL_ROOT = os.path.join(HIC_PUBLIC, "master_mcoolMaps")
 #HIC_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_hicMaps")
 SUBCOMP_ROOT = os.path.join(HIC_PUBLIC, "master_subcomps", "domains_unmod_id")
 
+BIGBED_SUBCOMP_ROOT = Path(Path(DATA_ROOT)) / "parquet_database" / "subcomps" / "bigBed"
+
 META_DIR = os.path.join(DATA_ROOT, "metadata")
 META_MASTER = Path(META_DIR) / "MasterTable_full_metadata.csv"
 META_HIGLASS = Path(META_DIR) / "MasterTable_HiGlass_viewconfigs.tsv"

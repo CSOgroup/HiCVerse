@@ -1,0 +1,21 @@
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
