@@ -8,7 +8,7 @@
     radial-gradient(circle at top right, rgba(236, 72, 153, 0.10), transparent 25%),
     #050507;
 
-  color: #5f7ff;
+  color: #5f7fff; 
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -143,53 +143,3 @@ body {
     0 0 30px rgba(168, 85, 247, 0.5),
     0 0 60px rgba(236, 72, 153, 0.28);
 }
-/* :host { */
-/*   display: block; */
-/*   min-height: 100vh; */
-/*   background: #f7f9fc; */
-/*   color: #1f2937; */
-/*   font-family: Arial, Helvetica, sans-serif; */
-/* } */
-
-/* body { */
-/*   margin: 0; */
-/* } */
-
-/* .topbar { */
-/*   display: flex; */
-/*   justify-content: space-between; */
-/*   align-items: center; */
-/*   padding: 18px 32px; */
-/*   background: white; */
-/*   border-bottom: 1px solid #e5e7eb; */
-/*   position: sticky; */
-/*   top: 0; */
-/*   z-index: 10; */
-/* } */
-
-/* .brand { */
-/*   font-size: 1.3rem; */
-/*   font-weight: 700; */
-/*   letter-spacing: 0.3px; */
-/* } */
-
-/* .nav { */
-/*   display: flex; */
-/*   gap: 22px; */
-/* } */
-
-/* .nav a { */
-/*   text-decoration: none; */
-/*   color: #374151; */
-/*   font-weight: 600; */
-/* } */
-
-/* .nav a:hover { */
-/*   color: #2563eb; */
-/* } */
-
-/* .page-shell { */
-/*   max-width: 1240px; */
-/*   margin: 0 auto; */
-/*   padding: 24px; */
-/* } */
