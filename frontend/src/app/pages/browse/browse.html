@@ -67,14 +67,24 @@
           <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option>
         </select>
       </div>
+      <div class="field-group actions-group">
+	<label class="field-label">Actions</label>
 
-      <div class="field-group">
-        <label class="field-label">Actions</label>
-        <div class="filter-actions">
-          <button class="btn btn-primary" type="button" (click)="applyFilters()">Apply</button>
-          <button class="btn btn-secondary" type="button" (click)="resetFilters()">Reset</button>
-        </div>
+	<div class="filter-actions">
+	  <button class="btn btn-primary" type="button" (click)="applyFilters()">
+	    Apply
+	  </button>
+
+	  <button class="btn btn-secondary" type="button" (click)="resetFilters()">
+	    Reset
+	  </button>
+
+	  <button class="btn btn-secondary download-btn" type="button" (click)="downloadMetadataTable()">
+	    Download metadata
+	  </button>
+	</div>
       </div>
+      
     </div>
   </div>
 
@@ -231,216 +241,4 @@
     </div>
   </div>
 </div>
-
-<!-- <div class="page-shell"> -->
-<!--   <div class="page-header"> -->
-<!--     <h1 class="page-title">Browse Hi-C collection</h1> -->
-<!--     <p class="page-subtitle"> -->
-<!--       Explore full metadata and QC statistics. Download maps in .hic and .mcool formats.  -->
-<!--     </p> -->
-<!--   </div> -->
-
-<!--   <div *ngIf="loading()" class="status-box status-loading"> -->
-<!--     Loading metadata... -->
-<!--   </div> -->
-
-<!--   <div *ngIf="error()" class="status-box status-error"> -->
-<!--     {{ error() }} -->
-<!--   </div> -->
-
-<!--   <div class="panel filter-panel"> -->
-<!--     <div class="filter-grid"> -->
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Search</label> -->
-<!--         <input class="input" type="text" [(ngModel)]="searchText" (input)="applyFilters()" /> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Organ</label> -->
-<!--         <select class="select" [(ngModel)]="selectedOrgan" (change)="applyFilters()"> -->
-<!--           <option value="">All organs</option> -->
-<!--           <option *ngFor="let organ of organs()" [value]="organ">{{ organ }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Cell lineage</label> -->
-<!--         <select class="select" [(ngModel)]="selectedCellLineage" (change)="applyFilters()"> -->
-<!--           <option value="">All lineages</option> -->
-<!--           <option *ngFor="let lineage of cellLineages()" [value]="lineage">{{ lineage }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Cell type</label> -->
-<!--         <select class="select" [(ngModel)]="selectedCellType" (change)="applyFilters()"> -->
-<!--           <option value="">All cell types</option> -->
-<!--           <option *ngFor="let type of cellTypes()" [value]="type">{{ type }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Disease Type</label> -->
-<!--         <select class="select" [(ngModel)]="selectedDiseaseType" (change)="applyFilters()"> -->
-<!--           <option value="">All disease types</option> -->
-<!--           <option *ngFor="let diseaseType of diseaseTypes()" [value]="diseaseType">{{ diseaseType }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Cancer Type</label> -->
-<!--         <select class="select" [(ngModel)]="selectedCancerType" (change)="applyFilters()"> -->
-<!--           <option value="">All cancer types</option> -->
-<!--           <option *ngFor="let cancerType of cancerTypes()" [value]="cancerType">{{ cancerType }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Entries per page</label> -->
-<!--         <select class="select" [(ngModel)]="pageSize" (change)="onPageSizeChange()"> -->
-<!--           <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Actions</label> -->
-<!--         <div class="filter-actions"> -->
-<!--           <button class="btn btn-primary" type="button" (click)="applyFilters()">Apply</button> -->
-<!--           <button class="btn btn-secondary" type="button" (click)="resetFilters()">Reset</button> -->
-<!--         </div> -->
-<!--       </div> -->
-<!--     </div> -->
-<!--   </div> -->
-
-<!--   <div class="toolbar"> -->
-<!--     <div class="result-count"> -->
-<!--       {{ filteredData().length }} result{{ filteredData().length === 1 ? '' : 's' }} -->
-<!--     </div> -->
-
-<!--     <div class="sort-controls"> -->
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Sort by</label> -->
-<!--         <select class="select" [(ngModel)]="sortField" (change)="onSortChange()"> -->
-<!--           <option value="AtlasID">Atlas ID</option> -->
-<!--           <option value="AtlasEntry">Atlas Entry</option> -->
-<!--           <option value="AtlasOrgan">Organ</option> -->
-<!--           <option value="AtlasCellLineage">Cell lineage</option> -->
-<!--           <option value="AtlasCellType">Cell type</option> -->
-<!--           <option value="DiseaseType">Disease Type</option> -->
-<!--           <option value="CancerType">Cancer Type</option> -->
-<!--           <option value="total_cis_contacts">Total cis contacts</option> -->
-<!--         </select> -->
-<!--       </div> -->
-
-<!--       <div class="field-group"> -->
-<!--         <label class="field-label">Direction</label> -->
-<!--         <select class="select" [(ngModel)]="sortDirection" (change)="onSortChange()"> -->
-<!--           <option value="asc">Ascending</option> -->
-<!--           <option value="desc">Descending</option> -->
-<!--         </select> -->
-<!--       </div> -->
-<!--     </div> -->
-<!--   </div> -->
-<!--   <button class="btn btn-secondary" type="button" (click)="toggleColumnPanel()"> -->
-<!--   {{ showColumnPanel ? 'Close column selection' : 'Show column selection' }} -->
-<!-- </button> -->
-<!--   <div class="panel filter-panel" *ngIf="showColumnPanel"> -->
-<!--     <label class="field-label">More columns to show</label> -->
-
-<!--     <div class="filter-actions column-toggle-grid"> -->
-<!--       <label *ngFor="let col of columns" class="column-toggle"> -->
-<!-- 	<input type="checkbox" [(ngModel)]="col.visible" [disabled]="col.always" /> -->
-<!-- 	{{ col.label }} -->
-<!--       </label> -->
-<!--     </div> -->
-<!--   </div> -->
-<!--   <div class="panel table-panel"> -->
-<!--     <div *ngIf="filteredData().length === 0 && !loading" class="empty-state"> -->
-<!--       <h3 class="empty-state-title">No results found</h3> -->
-<!--       <p>Try changing your search or filter selections.</p> -->
-<!--     </div> -->
-
-<!--     <div *ngIf="filteredData().length > 0" class="table-scroll"> -->
-<!--       <table class="data-table"> -->
-<!--         <thead> -->
-<!--           <tr> -->
-<!--             <th *ngFor="let col of visibleColumns()" (click)="sortBy(col.key)" class="sortable-th"> -->
-<!--               {{ col.label }} -->
-<!--               <span *ngIf="sortField === col.key"> -->
-<!--                 {{ sortDirection === 'asc' ? '▲' : '▼' }} -->
-<!--               </span> -->
-<!--             </th> -->
-<!--             <th>Source Link</th> -->
-<!--             <th>Download File</th> -->
-<!--           </tr> -->
-<!--         </thead> -->
-
-<!--         <tbody> -->
-<!--           <tr *ngFor="let row of paginatedData()"> -->
-<!--             <td *ngFor="let col of visibleColumns()"> -->
-<!--               <ng-container [ngSwitch]="col.key"> -->
-<!--                 <span *ngSwitchCase="'AtlasID'" class="id-badge">{{ row.AtlasID }}</span> -->
-
-<!--                 <span *ngSwitchCase="'total_cis_contacts'" class="metric"> -->
-<!--                   {{ row[col.key] !== null ? (row[col.key] | number) : '—' }} -->
-<!--                 </span> -->
-
-<!--                 <span *ngSwitchCase="'total_long_range_gt20kb'" class="metric"> -->
-<!--                   {{ row[col.key] !== null ? (row[col.key] | number) : '—' }} -->
-<!--                 </span> -->
-
-<!--                 <span *ngSwitchCase="'trans_total'" class="metric"> -->
-<!--                   {{ row[col.key] !== null ? (row[col.key] | number) : '—' }} -->
-<!--                 </span> -->
-
-<!--                 <span *ngSwitchCase="'short_long_ratio'" class="metric"> -->
-<!--                   {{ row[col.key] !== null ? (row[col.key] | number:'1.2-3') : '—' }} -->
-<!--                 </span> -->
-
-<!--                 <span *ngSwitchCase="'cis_qc'" -->
-<!--                       class="qc-badge" -->
-<!--                       [class.qc-pass]="row.cis_qc === 'pass'" -->
-<!--                       [class.qc-fail]="row.cis_qc === 'fail'"> -->
-<!--                   {{ row.cis_qc || 'NA' }} -->
-<!--                 </span> -->
-
-<!--                 <span *ngSwitchDefault>{{ row[col.key] || 'NA' }}</span> -->
-<!--               </ng-container> -->
-<!--             </td> -->
-
-<!--             <td> -->
-<!--               <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source</a> -->
-<!--               <span *ngIf="!row.Hyperlink">—</span> -->
-<!--             </td> -->
-
-<!--             <td class="download-cell"> -->
-<!--               <a [href]="mcoolDownloadLink(row)" -->
-<!-- 		 download -->
-<!-- 		 >mcool</a> -->
-<!--             </td> -->
-<!--           </tr> -->
-<!--         </tbody> -->
-<!--       </table> -->
-<!--     </div> -->
-<!--   </div> -->
-
-<!--   <div class="pagination" *ngIf="filteredData().length > 0"> -->
-<!--     <div class="pagination-info"> -->
-<!--       Showing {{ pageStart }}–{{ pageEnd }} of {{ filteredData().length }} entries -->
-<!--       · Page {{ currentPage }} of {{ totalPages }} -->
-<!--     </div> -->
-
-<!--     <div class="pagination-actions"> -->
-<!--       <button class="btn btn-secondary pagination-btn" type="button" -->
-<!--               (click)="goToPreviousPage()" [disabled]="currentPage === 1"> -->
-<!--         Previous -->
-<!--       </button> -->
-
-<!--       <button class="btn btn-primary pagination-btn" type="button" -->
-<!--               (click)="goToNextPage()" [disabled]="currentPage === totalPages"> -->
-<!--         Next -->
-<!--       </button> -->
-<!--     </div> -->
-<!--   </div> -->
-<!-- </div> -->
 

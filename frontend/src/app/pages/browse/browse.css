@@ -166,10 +166,25 @@
 
 /* BUTTONS */
 
+.field-group.actions-group {
+  grid-column: span 2;
+}
+
 .filter-actions {
   display: flex;
+  flex-direction: row;
+  align-items: center;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.filter-actions .btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.download-btn {
+  min-width: 175px;
 }
 
 .btn {
