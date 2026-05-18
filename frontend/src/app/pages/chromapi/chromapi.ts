@@ -74,7 +74,7 @@ export class ChromapiComponent {
   pollTimer: any = null;
 
   sampleText = '';
-  selectedValues = 'all';
+  selectedValues = 'KR_OE';
 
     constructor(private http: HttpClient,
 		private cdr: ChangeDetectorRef) {}
@@ -133,10 +133,9 @@ export class ChromapiComponent {
 	    .map(s => s.trim())
 	    .filter(Boolean);
 
-	const values: ValueColumn[] =
-	    this.selectedValues === 'all'
-	    ? ['RawCount', 'BalancedCount', 'KR_OE']
-	    : [this.selectedValues as ValueColumn];
+	const values: ValueColumn[] = [
+	    this.selectedValues as ValueColumn
+	];
 
 	const payload: ChromosomeExportRequest = {
 	    chrom: this.chrom,
@@ -225,7 +224,7 @@ export class ChromapiComponent {
 	this.chrom = 'chr1';
 	this.resolution = '100kbp';
 	this.sampleText = '';
-	this.selectedValues = 'all';
+	this.selectedValues = 'KR_OE';
 	this.exportResponse = null;
 	this.exportError = '';
 	this.exportTaskId = '';

@@ -4,6 +4,7 @@ Configuration file for the HiC-Atlas API.
 # TODO:
 - Hi-c maps moved to photon. We should update the paths.
 - consolidate os and pathlib usage, prefer pathlib
+- add s3 bucket 
 
 """
 import os
@@ -17,6 +18,8 @@ PQ_DB = os.path.join(DATA_ROOT, "parquet_database")
 SUB_PQ = os.path.join(PQ_DB, "subcomps")
 
 MCOOL_ROOT = os.path.join(HIC_PUBLIC, "master_mcoolMaps")
+#MCOOL_S3_BUCKET = os.environ.get("MCOOL_S3_BUCKET")
+
 #HIC_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_hicMaps")
 SUBCOMP_ROOT = os.path.join(HIC_PUBLIC, "master_subcomps", "domains_unmod_id")
 

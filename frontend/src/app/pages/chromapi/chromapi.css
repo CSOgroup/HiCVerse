@@ -405,3 +405,33 @@ textarea::placeholder {
   padding: 0 1.4rem 1.4rem;
   border-top: 1px solid rgba(255,255,255,0.07);
 }
+
+.hint-list {
+  margin: 0.75rem 0 1.25rem;
+  padding-left: 1.2rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.hint-list ul {
+  margin-top: 0.4rem;
+  padding-left: 1.2rem;
+}
+
+.hint-list strong {
+  color: #f8fafc;
+}
+
+.hint-list a {
+  color: #c084fc;
+  text-decoration: none;
+}
+
+.hint-list a:hover {
+  text-decoration: underline;
+}

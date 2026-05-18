@@ -1,11 +1,10 @@
 <div class="chromapi-page">
   <section class="hero">
     <h1>chromAPI</h1>
-    <h2>FastAPI for 3D genomic intra-chromosomal contact queries</h2>
+    <h2>FastAPI for 3D genomic contact queries</h2>
 
     <p>
-      chromAPI provides programmatic (tutorials in making) and web-based access to harmonized Hi-C contact
-      data across the hicVerse atlas.      
+      chromAPI provides programmatic (tutorials in dev) and web-based access to intra-chromosomal maps of all samples in the collection. Currently supported resolutions are: 10kbp, 50kbp, and 100kbp.       
     </p>
 
   </section>
@@ -142,18 +141,53 @@
     <section class="card tool-panel">
       <details>
 	<summary>
-	  <span>Chromosome extraction</span>
-	  <small>Export chromosome contacts as Parquet</small>
+	  <span>Chromosome export</span>
+	  <small>Query chromosome maps across selected samples</small>
 	</summary>
 
 	<div class="tool-body">
 
-    <!-- CHROMOSOME EXPORT -->
+	  <!-- CHROMOSOME EXPORT -->
+	  <p class="muted">
+	    Export cis chromatin contacts for a selected chromosome across one or more samples.
+	  </p>
 
-      <p class="muted">
-        Export cis contacts (raw, balacned, balanced O/E) for a given chromosome across samples. Since at high resolutions queries can get very large, we imposed limit on samples for every supported resolution: 10kbp - up to 20 samples, 50kbp - up to 100 samples, 100kbp - up to 200 samples.
-	
-      </p>
+	  <ul class="hint-list">
+	    <li>
+	      Supported values:
+	      <strong>RawCount</strong>,
+	      <strong>BalancedCount</strong>,
+	      <strong>KR_OE</strong>
+	      (Knight-Ruiz observed/expected normalization)
+	    </li>
+
+	    <li>
+	      Resolution-specific sample limits:
+	      <ul>
+		<li><strong>10kbp</strong> → up to 20 samples</li>
+		<li><strong>50kbp</strong> → up to 100 samples</li>
+		<li><strong>100kbp</strong> → up to 200 samples</li>
+	      </ul>
+	    </li>
+
+	    <li>
+	      Results are exported in
+	      <a
+		href="https://parquet.apache.org/"
+		target="_blank"
+		rel="noopener noreferrer"
+		>
+		Apache Parquet
+	      </a>
+	      format — a compressed columnar storage format optimized for large-scale analytical workflows in Python and R.
+	    </li>
+
+	    <li>
+	      For genome-wide analyses or visualization workflows, we recommend downloading the original
+	      <strong>.mcool</strong> files.
+	    </li>
+	  </ul>
+
 
       <div class="field">
         <label for="export-chrom">Chromosome</label>
@@ -196,7 +230,6 @@
       <div class="field">
 	<label for="export-values">Values to export</label>
 	<select [(ngModel)]="selectedValues">
-	  <option value="all">All values</option>
 	  <option value="RawCount">RawCount only</option>
 	  <option value="BalancedCount">balancedCount only</option>
 	  <option value="KR_OE">KR_OE only</option>
