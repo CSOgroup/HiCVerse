@@ -52,10 +52,10 @@ export class Stats implements AfterViewInit {
         this.loading.set(false);
 
         setTimeout(() => {
-          this.drawBarChart('#chart-source', this.countByField(data, 'Source'), 'Counts by Source');
-          this.drawBarChart('#chart-assay', this.countByField(data, 'Assay'), 'Counts by Assay');
-          this.drawBarChart('#chart-organ', this.countByField(data, 'AtlasOrgan'), 'Counts by Organ');
-          this.drawBarChart('#chart-lineage', this.countByField(data, 'AtlasCellLineage'), 'Counts by Cell Lineage');
+          this.drawBarChart('#chart-source', this.countByField(data, 'Source'), 'Sample count by Source');
+          this.drawBarChart('#chart-assay', this.countByField(data, 'Assay'), 'Sample count by Assay');
+          this.drawBarChart('#chart-organ', this.countByField(data, 'AtlasOrgan'), 'Sample count by Organ');
+          this.drawBarChart('#chart-lineage', this.countByField(data, 'AtlasCellLineage'), 'Sample count by Cell Lineage');
           this.drawMetricScatter('#chart-qc-scatter', data, 'short_long_ratio');
         });
       },

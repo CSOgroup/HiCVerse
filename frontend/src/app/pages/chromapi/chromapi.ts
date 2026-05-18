@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
@@ -46,6 +46,17 @@ type ChromosomeExportStatusResponse = {
   error?: string;
 };
 
+type MetadataRow = {
+  [key: string]: any;
+  AtlasID: string;
+  AtlasEntry: string;
+  AtlasCellLineage: string;
+  AtlasCellType: string;
+  DiseaseType: string;
+  CancerType: string;
+  AtlasSampleType: string;
+};
+
 @Component({
   selector: 'app-chromapi',
   standalone: true,
@@ -74,10 +85,138 @@ export class ChromapiComponent {
   pollTimer: any = null;
 
   sampleText = '';
-  selectedValues = 'KR_OE';
+    selectedValues = 'KR_OE';
+
+    MAX_EXPORT_SAMPLES = 200;
+
+    metadata = signal<MetadataRow[]>([]);
+    selectedAtlasIds = signal<Set<string>>(new Set());
+
+    atlasId = signal('');
+    atlasCellType = signal('');
+    atlasCellLineage = signal('');
+    diseaseType = signal('');
+    cancerType = signal('');
+    atlasSampleType = signal('');
+
+    atlasIds = signal<string[]>([]);
+    cellTypes = signal<string[]>([]);
+    cellLineages = signal<string[]>([]);
+    diseaseTypes = signal<string[]>([]);
+    cancerTypes = signal<string[]>([]);
+    sampleTypes = signal<string[]>([]);
+
+    metadataLoading = signal(false);
+    metadataError = signal('');
 
     constructor(private http: HttpClient,
 		private cdr: ChangeDetectorRef) {}
+    ngOnInit(): void {
+	this.loadMetadataOptions();
+    }
+    // Metadata loading and filtering logic 
+
+    loadMetadataOptions(): void {
+	this.metadataLoading.set(true);
+	this.metadataError.set('');
+
+	this.http.get<any[]>('/api/v1/metadata').subscribe({
+	    next: data => {
+		const rows: MetadataRow[] = data.map(row => ({
+		    AtlasID: row.AtlasID ?? '',
+		    AtlasEntry: row.AtlasEntry ?? '',
+		    AtlasCellLineage: row.AtlasCellLineage ?? '',
+		    AtlasCellType: row.AtlasCellType ?? '',
+		    DiseaseType: row.DiseaseType ?? '',
+		    CancerType: row.CancerType ?? '',
+		    AtlasSampleType: row.AtlasSampleType ?? '',
+		}));
+
+		this.metadata.set(rows);
+
+		this.atlasIds.set(this.uniqueValues('AtlasID'));
+		this.cellTypes.set(this.uniqueValues('AtlasCellType'));
+		this.cellLineages.set(this.uniqueValues('AtlasCellLineage'));
+		this.diseaseTypes.set(this.uniqueValues('DiseaseType'));
+		this.cancerTypes.set(this.uniqueValues('CancerType'));
+		this.sampleTypes.set(this.uniqueValues('AtlasSampleType'));
+
+		this.metadataLoading.set(false);
+	    },
+
+	    error: err => {
+		console.error(err);
+		this.metadataError.set('Failed to load metadata options.');
+		this.metadataLoading.set(false);
+	    }
+	});
+    }
+
+    uniqueValues(field: keyof MetadataRow): string[] {
+	return [...new Set(
+	    this.metadata()
+		.map(row => row[field])
+		.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+	)].sort();
+    }
+
+    matchingRows(): MetadataRow[] {
+	return this.metadata().filter(row =>
+	    (!this.atlasId() || row.AtlasID === this.atlasId()) &&
+	    (!this.atlasCellType() || row.AtlasCellType === this.atlasCellType()) &&
+	    (!this.atlasCellLineage() || row.AtlasCellLineage === this.atlasCellLineage()) &&
+	    (!this.diseaseType() || row.DiseaseType === this.diseaseType()) &&
+	    (!this.cancerType() || row.CancerType === this.cancerType()) &&
+	    (!this.atlasSampleType() || row.AtlasSampleType === this.atlasSampleType())
+				     );
+    }
+
+    isSampleSelected(row: MetadataRow): boolean {
+	return this.selectedAtlasIds().has(row.AtlasID);
+    }
+
+    toggleSample(row: MetadataRow, checked: boolean): void {
+	this.selectedAtlasIds.update(ids => {
+	    const next = new Set(ids);
+
+	    if (checked) {
+		if (next.size >= this.MAX_EXPORT_SAMPLES) return next;
+		next.add(row.AtlasID);
+	    } else {
+		next.delete(row.AtlasID);
+	    }
+
+	    return next;
+	});
+    }
+
+    selectMatchingSamples(): void {
+	const rows = this.matchingRows();
+
+	this.selectedAtlasIds.update(ids => {
+	    const next = new Set(ids);
+
+	    for (const row of rows) {
+		if (next.size >= this.MAX_EXPORT_SAMPLES) break;
+		next.add(row.AtlasID);
+	    }
+
+	    return next;
+	});
+    }
+
+    clearSelectedSamples(): void {
+	this.selectedAtlasIds.set(new Set());
+    }
+
+    resetSampleFilters(): void {
+	this.atlasId.set('');
+	this.atlasCellType.set('');
+	this.atlasCellLineage.set('');
+	this.diseaseType.set('');
+	this.cancerType.set('');
+	this.atlasSampleType.set('');
+    }
     
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -128,10 +267,7 @@ export class ChromapiComponent {
     exportChromosome(): void {
 	this.stopPolling();
 	
-	const atlas_ids = this.sampleText
-	    .split(',')
-	    .map(s => s.trim())
-	    .filter(Boolean);
+	const atlas_ids = [...this.selectedAtlasIds()];
 
 	const values: ValueColumn[] = [
 	    this.selectedValues as ValueColumn
@@ -169,6 +305,7 @@ export class ChromapiComponent {
 	    },
 	});
     }
+    
     pollChromosomeExport(taskId: string): void {
 	this.stopPolling();
 
