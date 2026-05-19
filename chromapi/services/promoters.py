@@ -13,7 +13,7 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import PQ_DB
+from config import PQ_DB, META_DIR
 from state import state
 
 # --------------------------------------------------
@@ -28,13 +28,13 @@ MAX_CONCURRENT_SCANS = 20
 # --------------------------------------------------
 
 # Lookup tables
-with open(Path(PQ_DB) / "lookup_tables" / "chr_to_prom.json") as f:
+with open(Path(META_DIR) / "lookup_tables" / "chr_to_prom.json") as f:
     PROM_TO_CHROM = json.load(f)  # gene -> chrom
 
-with open(Path(PQ_DB) / "lookup_tables" / "promoter_lookup_10kbp.json") as f:
+with open(Path(META_DIR) / "lookup_tables" / "promoter_lookup_10kbp.json") as f:
     PROM_LOOKUP = json.load(f)
 
-with open(Path(PQ_DB) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
+with open(Path(META_DIR) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
     SAMPLE_TO_ID = json.load(f)
 
 ID_TO_SAMPLE = {v: k for k, v in SAMPLE_TO_ID.items()}

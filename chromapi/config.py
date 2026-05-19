@@ -2,7 +2,6 @@
 chromAPI constants and configuration.
 Configuration file for the HiC-Atlas API.
 # TODO:
-- Hi-c maps moved to photon. We should update the paths.
 - consolidate os and pathlib usage, prefer pathlib
 - add s3 bucket 
 
@@ -23,11 +22,11 @@ MCOOL_ROOT = os.path.join(HIC_PUBLIC, "master_mcoolMaps")
 #HIC_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_hicMaps")
 SUBCOMP_ROOT = os.path.join(HIC_PUBLIC, "master_subcomps", "domains_unmod_id")
 
-BIGBED_SUBCOMP_ROOT = Path(Path(DATA_ROOT)) / "parquet_database" / "subcomps" / "bigBed"
-
+# METADATA ro small compressed fiels stored at the root of the project.
 META_DIR = os.path.join(DATA_ROOT, "metadata")
 META_MASTER = Path(META_DIR) / "MasterTable_full_metadata.csv"
 META_HIGLASS = Path(META_DIR) / "MasterTable_HiGlass_viewconfigs.tsv"
+BIGBED_SUBCOMP_ROOT = Path(Path(META_DIR)) / "subcomp_bigBed"
 
 MCOOL_FILE_ATT = os.path.join(META_DIR, "master_mcool_fileInfo_20260127.tsv")
 METADATA_FILE = os.path.join(META_DIR, "MasterTable_full_metadata.csv")
@@ -39,9 +38,9 @@ DEFAULT_RESOLUTION = 50000
 SUPPORTED_RESOLUTIONS = ["10kbp", "50kbp", "100kbp"]
 
 BIN_TABLES_PATHS = {
-    "10kbp": os.path.join(PQ_DB, "bin_tables", "bins_10kbp.tsv"),
-    "50kbp": os.path.join(PQ_DB, "bin_tables", "bins_50kbp.tsv"),
-    "100kbp": os.path.join(PQ_DB, "bin_tables", "bins_100kbp.tsv")
+    "10kbp": os.path.join(META_DIR, "bin_tables", "bins_10kbp.tsv"),
+    "50kbp": os.path.join(META_DIR, "bin_tables", "bins_50kbp.tsv"),
+    "100kbp": os.path.join(META_DIR, "bin_tables", "bins_100kbp.tsv")
 }
 
 CHR_EXPORT_LIMITS = {
@@ -57,9 +56,9 @@ EXPORT_ROW_GROUP_SIZE = {
 }
 
 PARQUET_GROUP_SIZE = {
-    "100kbp": 100,
-    "50kbp": 200,
-    "10kbp": 500,
+    "100kbp": 200,
+    "50kbp": 100,
+    "10kbp": 50,
 }
 
 EXPORT_COMPRESSION = "zstd"

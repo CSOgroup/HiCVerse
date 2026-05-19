@@ -114,8 +114,8 @@ async def query_promoters_high_res(
     ),
 )
 async def query_promoter_profile(
-    gene_id: str = Query(...),
-    max_bin_distance: int = Query(100),
+        gene_id: str = Query(...),
+        max_bin_distance: int = Query(100),
 
     AtlasSampleType: str | None = Query(None),
     AtlasCellLineage: str | None = Query(None),
@@ -186,4 +186,9 @@ async def query_promoter_profile(
     except Exception as e:
         raise HTTPException(500, str(e))
 
-async def query_promoter_profile_heatmap()
+# TODO: add endpoint for returning promoter contact profiles for
+#multiple genes in one query, to power the heatmap visualization in
+#the frontend. This will be similar to the above endpoint but will
+#take a list of gene_ids and return a combined dataframe with an
+#additional "gene_id" column, which the frontend can then pivot into a
+#heatmap format.  async def query_promoter_profile_heatmap()
