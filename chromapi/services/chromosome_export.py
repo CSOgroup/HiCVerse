@@ -22,7 +22,6 @@ from config import (
 PQ_DB = Path(PQ_DB)
 JOBS_DIR = Path(JOBS_DIR)
 
-
 def ensure_state_loaded() -> None:
     if state.M_main is None or not state.BIN_TABLES:
         state.load()

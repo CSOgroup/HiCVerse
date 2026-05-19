@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Author: Karol Piera
+# Description: Sync a local directory to an S3 bucket prefix using AWS CLI.
+# DEFINE: S3HV_ENDPOINT, S3HV_BUCKET, AWS_HV_PROFILE_RW, AWS_HV_PROFILE_R 
 
 set -euo pipefail
 

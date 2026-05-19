@@ -17,7 +17,8 @@ type ProfilePoint = {
 };
 
 type ProfileSeries = {
-  label: string;
+    label: string;
+    nSamples: number;
   data: ProfilePoint[];
 };
 
@@ -48,7 +49,8 @@ export class PromoterProfileChartComponent implements OnChanges {
 
     const profileSeries: ProfileSeries[] = this.profiles
       .map((profile, index) => ({
-        label: profile.label ?? `Profile ${index + 1}`,
+          label: profile.label ?? `Profile ${index + 1}`,
+	  nSamples: profile.nSamples ?? 0,
         data: (profile.result?.data ?? [])
           .filter((d: any) => d.log2_median_KR_OE !== null && d.relative_bin !== null)
           .map((d: any) => ({
@@ -156,7 +158,7 @@ export class PromoterProfileChartComponent implements OnChanges {
         .attr('class', `profile-${index}`)
         .attr('cx', d => x(d.relative_bin))
         .attr('cy', d => y(d.log2_median_KR_OE))
-        .attr('r', 4)
+        .attr('r', 1.75)
         .attr('fill', stroke)
         .on('mouseenter', (event, d) => {
           tooltip
@@ -181,26 +183,27 @@ export class PromoterProfileChartComponent implements OnChanges {
     });
 
     const legend = svg.append('g')
-      .attr('transform', `translate(${margin.left}, ${margin.top})`);
+	.attr('transform', `translate(${margin.left}, ${margin.top})`);
 
-    profileSeries.forEach((profile, index) => {
-      const row = legend.append('g')
-        .attr('transform', `translate(0, ${index * 22})`);
+      profileSeries.forEach((profile, index) => {
+	  const row = legend.append('g')
+	      .attr('transform', `translate(0, ${index * 22})`);
 
-      row.append('line')
-        .attr('x1', 0)
-        .attr('x2', 24)
-        .attr('y1', 0)
-        .attr('y2', 0)
-        .attr('stroke', color(String(index)))
-        .attr('stroke-width', 3);
+	  row.append('line')
+	      .attr('x1', 0)
+	      .attr('x2', 24)
+	      .attr('y1', 0)
+	      .attr('y2', 0)
+	      .attr('stroke', color(String(index)))
+	      .attr('stroke-width', 3);
 
-      row.append('text')
-        .attr('x', 32)
-        .attr('y', 4)
-        .attr('fill', 'currentColor')
-        .attr('font-size', 12)
-        .text(profile.label);
-    });
-  }
+	  row.append('text')
+	      .attr('x', 32)
+	      .attr('y', 4)
+	      .attr('fill', 'currentColor')
+	      .attr('font-size', 12)
+	      .text(`${profile.label} (n=${profile.nSamples ?? 0})`);
+      });
+
+     }
 }

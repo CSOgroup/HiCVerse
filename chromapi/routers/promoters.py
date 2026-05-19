@@ -2,13 +2,52 @@
 Service for querying promoter contacts at high resolution.
 """
 import os
+import json
+from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+import polars as pl
+
+from fastapi import APIRouter, HTTPException, Query, Depends
 from starlette.concurrency import run_in_threadpool
 
+from state import AppState, get_app_state
 from services import promoters
 
 router = APIRouter(tags=["promoters"])
+
+# MOVE to utils or something
+def filter_samples_from_metadata(
+    state: AppState,
+    AtlasSampleType: str | None = None,
+    AtlasCellLineage: str | None = None,
+    AtlasCellType: str | None = None,
+    DiseaseType: str | None = None,
+    CancerType: str | None = None,
+) -> list[str]:
+    if state.M_main is None:
+        raise HTTPException(500, "Metadata is not loaded")
+
+    df = state.M_main
+        
+    if AtlasSampleType:
+        df = df.filter(pl.col("AtlasSampleType") == AtlasSampleType)
+        
+    if AtlasCellLineage:
+        df = df.filter(pl.col("AtlasCellLineage") == AtlasCellLineage)
+    
+    if AtlasCellType:
+        df = df.filter(pl.col("AtlasCellType") == AtlasCellType)
+
+    if DiseaseType:
+        df = df.filter(pl.col("DiseaseType") == DiseaseType)
+        
+    if CancerType:
+        df = df.filter(pl.col("CancerType") == CancerType)
+
+    if "AtlasID" not in df.columns:
+        raise HTTPException(500, "Metadata does not contain AtlasID")
+
+    return df["AtlasID"].drop_nulls().unique().to_list()
 
 @router.get(
     "/query_promoter",
@@ -66,127 +105,85 @@ async def query_promoters_high_res(
     except Exception as e:
         raise HTTPException(500, str(e))
 
-# import os
-# from fastapi import APIRouter, HTTPException, Query
-# from fastapi.responses import FileResponse, JSONResponse, Response
-# from starlette.concurrency import run_in_threadpool
+@router.get(
+    "/query_promoter_profile",
+    summary="Query aggregated promoter contact profile",
+    description=(
+        "Query promoter contacts for samples matching metadata filters "
+        "and return a median KR_OE profile for frontend visualization."
+    ),
+)
+async def query_promoter_profile(
+    gene_id: str = Query(...),
+    max_bin_distance: int = Query(100),
 
-# from typing import Literal
-# from core.limits import light_semaphore, heavy_semaphore
+    AtlasSampleType: str | None = Query(None),
+    AtlasCellLineage: str | None = Query(None),
+    AtlasCellType: str | None = Query(None),
+    DiseaseType: str | None = Query(None),
+    CancerType: str | None = Query(None),
 
-# from services import (
-#     promoters,
-# )
+    state: AppState = Depends(get_app_state),
+):
+    MAX_BIN_DISTANCE = 500
+    MAX_SAMPLES = 50
 
-# router = APIRouter(tags=["promoters"])
+    if max_bin_distance > MAX_BIN_DISTANCE:
+        raise HTTPException(
+            400,
+            f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}",
+        )
+    ## update sample list
+    sample_list = filter_samples_from_metadata(
+        state=state,
+        AtlasSampleType=AtlasSampleType,
+        AtlasCellLineage=AtlasCellLineage,
+        AtlasCellType=AtlasCellType,
+        DiseaseType=DiseaseType,
+        CancerType=CancerType,
+    )
 
-# @router.get("/query_promoter",
-#             summary="Query promoter contacts at high resolution",
-#             description=(
-#                 "Query promoter contacts at high resolution. This endpoint is designed for querying promoter interactions with a focus on high-resolution data. It allows users to specify a gene of interest and retrieve contacts involving the promoter region of that gene across specified samples. The query can be constrained by a maximum bin distance to limit the scope of interactions returned."
-#             )
-# )
-# async def query_promoters_high_res(
-#     gene_id: str = Query(...),
-#     samples: str = Query(...),
-#     max_bin_distance: int = 10,
-# ):
-#     MAX_BIN_DISTANCE = 1_000_000
+    if not sample_list:
+        raise HTTPException(
+            404,
+            "No samples found for selected metadata filters",
+        )
 
-#     if max_bin_distance > MAX_BIN_DISTANCE:
-#         raise HTTPException(400, f"max_bin_distance too large, max {MAX_BIN_DISTANCE}")
+    if len(sample_list) > MAX_SAMPLES:
+        raise HTTPException(
+            400,
+            f"Too many matching samples: {len(sample_list)}. Max {MAX_SAMPLES}. "
+            "Please add more specific filters.",
+        )
 
-#     if not light_semaphore.acquire(blocking=False):
-#         raise HTTPException(503, "Too many concurrent light queries. Try again later.")
+    try:
+        df = await run_in_threadpool(
+            promoters.query_promoter_contact_profile,
+            gene_id=gene_id,
+            samples=sample_list,
+            max_bin_distance=max_bin_distance,
+        )
 
-#     try:
-#         r = await run_in_threadpool(
-#             high_res_query.query_promoter_contacts,
-#             gene_id=gene_id,
-#             samples=samples,
-#             max_bin_distance=max_bin_distance,
-#         )
-#         return r.to_dicts()
+        return {
+            "gene_id": gene_id,
+            "filters": {
+                "AtlasSampleType": AtlasSampleType,
+                "AtlasCellLineage": AtlasCellLineage,
+                "AtlasCellType": AtlasCellType,
+                "DiseaseType": DiseaseType,
+                "CancerType": CancerType,
+            },
+            "n_samples": len(sample_list),
+            "samples": sample_list,
+            "max_bin_distance": max_bin_distance,
+            "n_bins": df.height,
+            "data": df.to_dicts(),
+        }
 
-#     finally:
-#         light_semaphore.release()
+    except HTTPException:
+        raise
 
-# ----
-# Endopint with celery
-# import os
+    except Exception as e:
+        raise HTTPException(500, str(e))
 
-# from fastapi import APIRouter, HTTPException, Query
-# from celery.result import AsyncResult
-
-# from worker import celery_app
-# from tasks import query_promoter_task
-
-# router = APIRouter(tags=["promoters"])
-
-
-# @router.post(
-#     "/query_promoter",
-#     summary="Queue promoter contact query",
-#     description=(
-#         "Launch a promoter contact query asynchronously "
-#         "through Celery workers."
-#     ),
-# )
-# async def query_promoters_high_res(
-#     gene_id: str = Query(...),
-#     samples: str = Query(...),
-#     max_bin_distance: int = 10,
-# ):
-#     MAX_BIN_DISTANCE = 1_000_000
-
-#     if max_bin_distance > MAX_BIN_DISTANCE:
-#         raise HTTPException(
-#             400,
-#             f"max_bin_distance too large, max {MAX_BIN_DISTANCE}",
-#         )
-
-#     task = query_promoter_task.delay(
-#         gene_id=gene_id,
-#         samples=samples,
-#         max_bin_distance=max_bin_distance,
-#     )
-
-#     return {
-#         "task_id": task.id,
-#         "status": "queued",
-#     }
-
-
-# @router.get(
-#     "/query_promoter/{task_id}",
-#     summary="Get promoter query status/result",
-# )
-# async def promoter_query_status(task_id: str):
-
-#     result = AsyncResult(task_id, app=celery_app)
-
-#     if result.state == "PENDING":
-#         return {
-#             "status": "pending",
-#         }
-
-#     if result.state == "STARTED":
-#         return {
-#             "status": "running",
-#         }
-
-#     if result.state == "FAILURE":
-#         return {
-#             "status": "error",
-#             "error": str(result.result),
-#         }
-
-#     if result.state == "SUCCESS":
-#         return {
-#             "status": "done",
-#             "result": result.result,
-#         }
-
-#     return {
-#         "status": result.state.lower(),
-#     }
+async def query_promoter_profile_heatmap()

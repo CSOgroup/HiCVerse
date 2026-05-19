@@ -1,9 +1,5 @@
 # app/state.py
 """
-Load data in memory on app startup and provide it to endpoints.
-"""
-# app/state.py
-"""
 Load small static tables into memory on app startup.
 """
 import polars as pl

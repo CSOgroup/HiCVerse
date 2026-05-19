@@ -85,6 +85,20 @@ export class PromoterProfileComponent implements OnInit {
     });
   }
 
+    getProfileSampleCount(result: any): number {
+	const rows = Array.isArray(result) ? result : result?.data;
+
+	if (!Array.isArray(rows) || rows.length === 0) {
+	    return 0;
+	}
+
+	return Math.max(
+	    ...rows
+      .map(row => Number(row.n_samples ?? 0))
+      .filter(Number.isFinite)
+	);
+    }
+    
   uniqueValues(field: keyof MetadataRow): string[] {
     return [...new Set(
       this.metadata()
@@ -132,13 +146,15 @@ export class PromoterProfileComponent implements OnInit {
       this.http.get('/api/v1/promoters/query_promoter_profile', { params })
 	  .subscribe({
 
-	      next: (result) => {
-
+	      next: (result: any) => {
+		  const nSamples =  this.getProfileSampleCount(result);
+		  
 		  this.profiles.update(items => [
 		      ...items,
 		      {
 			  label: this.buildProfileLabel(params),
 			  result,
+			  nSamples,
 		      }
 		  ]);
 
