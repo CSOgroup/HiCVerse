@@ -1,0 +1,198 @@
+<div class="igv-page">
+  <section class="viewer-panel">
+    <div #igvContainer class="igv-container"></div>
+  </section>
+
+  <section class="track-panel">
+    <div class="track-header">
+      <h2>Subcompartment tracks</h2>
+      <div class="selected-count">
+        Selected {{ selectedAtlasIds().size }} / {{ MAX_TRACKS }}
+      </div>
+    </div>
+
+    <div class="filters">
+      <select [ngModel]="atlasId()" (ngModelChange)="atlasId.set($event)">
+        <option value="">All samples</option>
+        <option *ngFor="let id of atlasIds()" [value]="id">{{ id }}</option>
+      </select>
+
+      <select [ngModel]="atlasCellType()" (ngModelChange)="atlasCellType.set($event)">
+        <option value="">All cell types</option>
+        <option *ngFor="let value of cellTypes()" [value]="value">{{ value }}</option>
+      </select>
+
+      <select [ngModel]="atlasCellLineage()" (ngModelChange)="atlasCellLineage.set($event)">
+        <option value="">All lineages</option>
+        <option *ngFor="let value of cellLineages()" [value]="value">{{ value }}</option>
+      </select>
+
+      <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
+        <option value="">All disease types</option>
+        <option *ngFor="let value of diseaseTypes()" [value]="value">{{ value }}</option>
+      </select>
+
+      <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
+        <option value="">All cancer types</option>
+        <option *ngFor="let value of cancerTypes()" [value]="value">{{ value }}</option>
+      </select>
+
+      <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
+        <option value="">All sample types</option>
+        <option *ngFor="let value of sampleTypes()" [value]="value">{{ value }}</option>
+      </select>
+
+      <button class="query-button" (click)="loadSelectedSamples()">Load selected</button>
+      <button (click)="resetFilters()">Reset filters</button>
+      <button (click)="clearTracks()">Clear tracks</button>
+    </div>
+
+    <p *ngIf="metadataLoading()" class="loading-text">Loading metadata...</p>
+    <p *ngIf="igvLoading()" class="loading-text">Loading IGV...</p>
+    <p *ngIf="metadataError()" class="error-text">{{ metadataError() }}</p>
+    <p *ngIf="igvError()" class="error-text">{{ igvError() }}</p>
+
+    <p class="loading-text">
+      Matching samples: {{ matchingRows().length }}
+    </p>
+
+    <div class="sample-table-wrapper">
+      <table class="sample-table">
+        <thead>
+          <tr>
+            <th>Select</th>
+            <th>AtlasID</th>
+            <th>AtlasEntry</th>
+            <th>Cell type</th>
+            <th>Lineage</th>
+            <th>Disease</th>
+            <th>Cancer</th>
+            <th>Sample type</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr
+            *ngFor="let row of matchingRows()"
+            [class.selected-row]="isSampleSelected(row)"
+          >
+            <td>
+              <input
+                type="checkbox"
+                [checked]="isSampleSelected(row)"
+                [disabled]="!isSampleSelected(row) && selectedAtlasIds().size >= MAX_TRACKS"
+                (change)="toggleSample(row, $any($event.target).checked)"
+              />
+            </td>
+            <td>{{ row.AtlasID }}</td>
+            <td>{{ row.AtlasEntry }}</td>
+            <td>{{ row.AtlasCellType }}</td>
+            <td>{{ row.AtlasCellLineage }}</td>
+            <td>{{ row.DiseaseType }}</td>
+            <td>{{ row.CancerType }}</td>
+            <td>{{ row.AtlasSampleType }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="selected-track-list" *ngIf="selectedTracks().length > 0">
+      <div
+        class="selected-track-row"
+        *ngFor="let track of selectedTracks(); let i = index"
+      >
+        <span>{{ track.label }}</span>
+        <button (click)="removeTrack(i)">Remove</button>
+      </div>
+    </div>
+  </section>
+</div>
+<!-- <div class="igv-page"> -->
+<!--   <section class="viewer-panel"> -->
+<!--     <div #igvContainer class="igv-container"></div> -->
+<!--   </section> -->
+
+<!--   <section class="track-panel"> -->
+<!--     <div class="track-header"> -->
+<!--       <h2>Subcompartment tracks</h2> -->
+
+<!--       <div class="selected-count"> -->
+<!--         Selected {{ selectedTracks().length }} / {{ MAX_TRACKS }} -->
+<!--       </div> -->
+<!--     </div> -->
+
+<!--     <div class="filters"> -->
+<!--       <select [ngModel]="atlasId()" (ngModelChange)="atlasId.set($event)"> -->
+<!--         <option value="">All samples</option> -->
+<!--         <option *ngFor="let id of atlasIds()" [value]="id"> -->
+<!--           {{ id }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <select [ngModel]="atlasCellType()" (ngModelChange)="atlasCellType.set($event)"> -->
+<!--         <option value="">All cell types</option> -->
+<!--         <option *ngFor="let value of cellTypes()" [value]="value"> -->
+<!--           {{ value }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <select [ngModel]="atlasCellLineage()" (ngModelChange)="atlasCellLineage.set($event)"> -->
+<!--         <option value="">All lineages</option> -->
+<!--         <option *ngFor="let value of cellLineages()" [value]="value"> -->
+<!--           {{ value }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)"> -->
+<!--         <option value="">All disease types</option> -->
+<!--         <option *ngFor="let value of diseaseTypes()" [value]="value"> -->
+<!--           {{ value }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)"> -->
+<!--         <option value="">All cancer types</option> -->
+<!--         <option *ngFor="let value of cancerTypes()" [value]="value"> -->
+<!--           {{ value }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)"> -->
+<!--         <option value="">All sample types</option> -->
+<!--         <option *ngFor="let value of sampleTypes()" [value]="value"> -->
+<!--           {{ value }} -->
+<!--         </option> -->
+<!--       </select> -->
+
+<!--       <button (click)="addTracks()">Load tracks</button> -->
+<!--       <button (click)="resetFilters()">Reset filters</button> -->
+<!--       <button (click)="clearTracks()">Clear tracks</button> -->
+<!--     </div> -->
+
+<!--     <p *ngIf="metadataLoading()" class="loading-text"> -->
+<!--       Loading metadata options... -->
+<!--     </p> -->
+
+<!--     <p *ngIf="metadataError()" class="error-text"> -->
+<!--       {{ metadataError() }} -->
+<!--     </p> -->
+
+<!--     <p *ngIf="igvError()" class="error-text"> -->
+<!--       {{ igvError() }} -->
+<!--     </p> -->
+
+<!--     <p class="loading-text"> -->
+<!--       Matching samples: {{ matchingRows().length }} -->
+<!--     </p> -->
+
+<!--     <div class="selected-track-list" *ngIf="selectedTracks().length > 0"> -->
+<!--       <div -->
+<!--         class="selected-track-row" -->
+<!--         *ngFor="let track of selectedTracks(); let i = index" -->
+<!--       > -->
+<!--         <span>{{ track.label }}</span> -->
+<!--         <button (click)="removeTrack(i)">Remove</button> -->
+<!--       </div> -->
+<!--     </div> -->
+<!--   </section> -->
+<!-- </div> -->
