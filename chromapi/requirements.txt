@@ -8,3 +8,5 @@ python-multipart
 requests
 celery
 redis
+s3fs
+boto3
