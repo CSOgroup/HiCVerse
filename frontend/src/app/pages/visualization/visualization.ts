@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { computed } from '@angular/core';
 
 import { PromoterProfileChartComponent } from '../../components/promoter-profile-chart/promoter-profile-chart';
 
@@ -23,35 +24,120 @@ type MetadataRow = {
   styleUrl: './visualization.css'
 })
 export class PromoterProfileComponent implements OnInit {
-  geneId = signal('BRCA1');
-  maxBinDistance = signal(100);
+    geneId = signal('BRCA1');
+    maxBinDistance = signal(100);
 
-  atlasCellType = signal('');
-  atlasCellLineage = signal('');
-  diseaseType = signal('');
-  cancerType = signal('');
-  atlasSampleType = signal('');
+    atlasCellType = signal('');
+    atlasCellLineage = signal('');
+    diseaseType = signal('');
+    cancerType = signal('');
+    atlasSampleType = signal('');
 
     result = signal<any | null>(null);
     MAX_PROFILES = 5;
     profiles = signal<any[]>([]);
-  loading = signal(false);
-  metadataLoading = signal(false);
-  error = signal('');
+    loading = signal(false);
+    metadataLoading = signal(false);
 
-  metadata = signal<MetadataRow[]>([]);
+    error = signal('');
 
-  cellTypes = signal<string[]>([]);
-  cellLineages = signal<string[]>([]);
-  diseaseTypes = signal<string[]>([]);
-  cancerTypes = signal<string[]>([]);
-  sampleTypes = signal<string[]>([]);
+    cellTypes = signal<string[]>([]);
+    cellLineages = signal<string[]>([]);
+    diseaseTypes = signal<string[]>([]);
+    cancerTypes = signal<string[]>([]);
+    sampleTypes = signal<string[]>([]);
+
+    l1Uid = signal('UID-107');
+    l1Profiles = signal<any[]>([]);
+    l1Loading = signal(false);
+
+    promoterOpen = signal(true);
+    l1Open = signal(true);
+    geneSuggestions = signal<string[]>([]);
+    geneSuggestLoading = signal(false);
+
+    metadata = signal<MetadataRow[]>([]);
+    selectedSampleCount = computed(() => {
+	return this.metadata().filter(row => {
+	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
+	    if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
+	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
+	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
+	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
+	    return true;
+	}).length;
+    });
 
   constructor(private http: HttpClient) {}
 
   ngOnInit() {
     this.loadMetadataOptions();
   }
+    loadL1Profile() {
+	if (this.l1Profiles().length >= this.MAX_PROFILES) {
+	    this.error.set(`Maximum ${this.MAX_PROFILES} L1 profiles reached.`);
+	    return;
+	}
+
+	this.l1Loading.set(true);
+	this.error.set('');
+
+	const params: any = {
+	    uid: this.l1Uid(),
+	    max_bin_distance: String(this.maxBinDistance()),
+	};
+
+	if (this.atlasCellType()) params.AtlasCellType = this.atlasCellType();
+	if (this.atlasCellLineage()) params.AtlasCellLineage = this.atlasCellLineage();
+	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
+	if (this.cancerType()) params.CancerType = this.cancerType();
+	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
+
+	this.http.get('/api/v1/transposable/query_l1intact_profile', { params })
+	    .subscribe({
+		next: (result: any) => {
+		    const nSamples = this.getProfileSampleCount(result);
+
+		    this.l1Profiles.update(items => [
+			...items,
+			{
+			    label: this.buildL1ProfileLabel(params),
+			    result,
+			    nSamples,
+			}
+		    ]);
+
+		    this.l1Loading.set(false);
+		},
+		error: err => {
+		    this.error.set(err?.error?.detail ?? 'Failed to load L1 profile');
+		    this.l1Loading.set(false);
+		},
+	    });
+    }
+    resetL1Profiles() {
+	this.l1Profiles.set([]);
+	this.error.set('');
+    }
+
+    removeL1Profile(index: number) {
+	this.l1Profiles.update(items =>
+	    items.filter((_, i) => i !== index)
+			      );
+    }
+
+    buildL1ProfileLabel(params: any): string {
+	return [
+	    params.uid,
+	    params.AtlasCellType,
+	    params.AtlasCellLineage,
+	    params.DiseaseType,
+	    params.CancerType,
+	    params.AtlasSampleType,
+	]
+	    .filter(Boolean)
+	    .join(' · ');
+    }
 
   loadMetadataOptions() {
     this.metadataLoading.set(true);
@@ -196,6 +282,49 @@ export class PromoterProfileComponent implements OnInit {
 	    .filter(Boolean)
 	    .join(' · ');
     }
+    loadGeneSuggestions() {
+	const q = this.geneId().trim();
+
+	if (q.length < 1) {
+	    this.geneSuggestions.set([]);
+	    return;
+	}
+
+	this.geneSuggestLoading.set(true);
+
+	this.http.get<any>('/api/v1/promoters/gene_names/autocomplete', {
+	    params: {
+		q,
+		limit: 20,
+	    }
+	}).subscribe({
+	    next: res => {
+		this.geneSuggestions.set(res.genes ?? []);
+		this.geneSuggestLoading.set(false);
+	    },
+	    error: () => {
+		this.geneSuggestions.set([]);
+		this.geneSuggestLoading.set(false);
+	    }
+	});
+    }
+
+    selectGene(gene: string) {
+	this.geneId.set(gene);
+	this.geneSuggestions.set([]);
+    }
+
+    // selectedSampleCount = computed(() => {
+    // 	return this.metadata().filter(row => {
+    // 	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
+    // 	    if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
+    // 	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
+    // 	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
+    // 	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
+    // 	    return true;
+    // 	}).length;
+    // });
+    
 }
 
     

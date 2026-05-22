@@ -30,7 +30,9 @@ type ProfileSeries = {
 })
 export class PromoterProfileChartComponent implements OnChanges {
     @Input() profiles: any[] = [];
-    @Input() geneName: string = 'the gene';
+    @Input() anchorName: string = 'anchor';
+    @Input() xLabel: string =
+  'Distance from anchor [in 10kbp bins]';
 
   @ViewChild('chart', { static: true })
   chart!: ElementRef<HTMLDivElement>;
@@ -113,7 +115,7 @@ export class PromoterProfileChartComponent implements OnChanges {
       
       .attr('text-anchor', 'middle')
       .attr('fill', 'currentColor')
-      .text('Distance from the promoter bin [ in 10kbp bins ]');
+      .text(this.xLabel);
 
     svg.append('text')
       .attr('transform', 'rotate(-90)')
@@ -135,7 +137,7 @@ export class PromoterProfileChartComponent implements OnChanges {
       .attr('x', x(0) + 6)
       .attr('y', margin.top + 14)
       .attr('fill', 'currentColor')
-      .text(this.geneName || 'the gene');
+      .text(this.anchorName || 'Anchor');
 
     const tooltip = d3.select(el)
       .append('div')

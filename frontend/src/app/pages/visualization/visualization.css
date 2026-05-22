@@ -69,11 +69,113 @@
   padding: 1rem;
 }
 
-.controls-grid {
+.controls-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 1rem;
+  grid-template-columns: 1fr auto;
+  gap: 1.5rem;
   align-items: end;
+}
+
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.filter-row {
+  display: grid;
+  gap: 1rem;
+}
+
+.top-row {
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+}
+
+.bottom-row {
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+}
+
+.query-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+}
+
+.action-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.85rem;
+  min-width: 220px;
+}
+
+.sample-count {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sample-count strong {
+  color: #ffffff;
+  font-size: 1.1rem;
+}
+
+.autocomplete-wrapper {
+  position: relative;
+}
+
+.autocomplete-box {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+
+  max-height: 240px;
+  overflow-y: auto;
+
+  border-radius: 14px;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(24,25,34,0.98),
+      rgba(12,13,18,0.99)
+    );
+
+  border: 1px solid rgba(255,255,255,0.08);
+
+  z-index: 1000;
+
+  box-shadow:
+    0 14px 40px rgba(0,0,0,0.45),
+    0 0 24px rgba(168,85,247,0.10);
+}
+
+.autocomplete-box button {
+  display: block;
+  width: 100%;
+
+  border: 0;
+  background: transparent;
+
+  padding: 0.7rem 0.9rem;
+
+  text-align: left;
+
+  color: #f5f7ff;
+  font-size: 0.92rem;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.autocomplete-box button:hover {
+  background: rgba(147, 51, 234, 0.16);
+  color: #ffffff;
 }
 
 label {
@@ -254,17 +356,20 @@ select option {
   font-size: 0.82rem;
 }
 
-@media (max-width: 700px) {
-  :host {
-    padding: 1rem;
-  }
+@media (max-width: 900px) {
 
-  .controls-grid {
+  .controls-layout {
     grid-template-columns: 1fr;
   }
 
-  .viz-header h2 {
-    font-size: 1.75rem;
+  .top-row,
+  .bottom-row,
+  .query-row {
+    grid-template-columns: 1fr;
+  }
+
+  .action-panel {
+    align-items: stretch;
   }
 }
 
@@ -321,4 +426,27 @@ select option {
 
 .profile-chip:active {
   transform: translateY(0) scale(0.99);
+}
+
+.autocomplete-box {
+  border: 1px solid rgba(255,255,255,0.08);
+  background: black;
+  max-height: 220px;
+  overflow-y: auto;
+  position: absolute;
+  z-index: 20;
+}
+
+.autocomplete-box button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.autocomplete-box button:hover {
+  background: #333;
 }

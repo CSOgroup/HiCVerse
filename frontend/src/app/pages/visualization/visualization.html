@@ -1,110 +1,203 @@
 <section class="viz-page">
   <header class="viz-header">
     <p class="eyebrow">Visualization</p>
-    <h2>Promoter contact profile demo [10 kb resolution]</h2>
+    <h2>Contact profile demo [10 kb resolution]</h2>
     <p class="subtitle">
-      Query median KR_OE contacts around selected promoter across selected sample metadata.
+      Query promoter contact profile given genomic distance for selected groups. Limited to 5 Mb distance. Plotted value: median contact frequency (KR normalzied observed / expected), log2 scaled.
     </p>
+    <p class="subtitle">
+    
+		</p>
   </header>
-
   <div class="controls-card">
-    <div class="controls-grid">
-      <label>
-        <span>Gene</span>
-        <input
-          [ngModel]="geneId()"
-          (ngModelChange)="geneId.set($event)"
-          placeholder="BRCA1"
-        />
-      </label>
+    <div class="controls-layout">
 
-      <label>
-        <span>Max bin distance [10kb]</span>
-        <input
-          type="number"
-          min="0"
-          max="500"
-          [ngModel]="maxBinDistance()"
-          (ngModelChange)="maxBinDistance.set(+$event)"
-        />
-      </label>
+      <div class="filter-panel">
+	<div class="filter-row top-row">
+          <label>
+            <span>Sample type</span>
+            <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
+              <option value="">All sample types</option>
+              <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
 
-      <label>
-        <span>Cell type</span>
-        <select [ngModel]="atlasCellType()" (ngModelChange)="atlasCellType.set($event)">
-          <option value="">All cell types</option>
-          <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
-        </select>
-      </label>
+          <label>
+            <span>Cell lineage</span>
+            <select [ngModel]="atlasCellLineage()" (ngModelChange)="atlasCellLineage.set($event)">
+              <option value="">All cell lineages</option>
+              <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
 
-      <label>
-        <span>Cell lineage</span>
-        <select [ngModel]="atlasCellLineage()" (ngModelChange)="atlasCellLineage.set($event)">
-          <option value="">All cell lineages</option>
-          <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
-        </select>
-      </label>
+          <label>
+            <span>Cell type</span>
+            <select [ngModel]="atlasCellType()" (ngModelChange)="atlasCellType.set($event)">
+              <option value="">All cell types</option>
+              <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
+	</div>
 
-      <label>
-        <span>Disease type</span>
-        <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
-          <option value="">All disease types</option>
-          <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
-        </select>
-      </label>
+	<div class="filter-row bottom-row">
+          <label>
+            <span>Disease type</span>
+            <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
+              <option value="">All disease types</option>
+              <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
 
-      <label>
-        <span>Cancer type</span>
-        <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
-          <option value="">All cancer types</option>
-          <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
-        </select>
-      </label>
+          <label>
+            <span>Cancer type</span>
+            <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
+              <option value="">All cancer types</option>
+              <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
+	</div>
 
-      <label>
-        <span>Sample type</span>
-        <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
-          <option value="">All sample types</option>
-          <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
-        </select>
-      </label>
+	<div class="query-row">
+          <label class="autocomplete-wrapper">
+            <span>Gene</span>
+            <input
+              [ngModel]="geneId()"
+              (ngModelChange)="geneId.set($event); loadGeneSuggestions()"
+              placeholder="BRCA1"
+              autocomplete="off"
+              />
 
-      <button class="query-button" (click)="loadProfile()" [disabled]="loading()">
-        {{ loading() ? 'Loading…' : 'Query profile' }}
-      </button>
+            <div *ngIf="geneSuggestions().length > 0" class="autocomplete-box">
+              <button
+		type="button"
+		*ngFor="let gene of geneSuggestions()"
+		(click)="selectGene(gene)"
+		>
+		{{ gene }}
+              </button>
+            </div>
+          </label>
+
+          <label>
+            <span>Max bin distance [10kb]</span>
+            <input
+              type="number"
+              min="0"
+              max="500"
+              [ngModel]="maxBinDistance()"
+              (ngModelChange)="maxBinDistance.set(+$event)"
+              />
+          </label>
+	</div>
+      </div>
+
+      <div class="action-panel">
+	<div class="sample-count">
+          Selected samples:
+          <strong>{{ selectedSampleCount() }}</strong>
+	</div>
+
+	<button
+          class="query-button"
+          type="button"
+          (click)="loadProfile()"
+          [disabled]="loading() || selectedSampleCount() === 0"
+	  >
+          {{ loading() ? 'Loading…' : 'Add promoter profile' }}
+	</button>
+      </div>
+
     </div>
   </div>
 
   <p *ngIf="error()" class="error-message">
     {{ error() }}
   </p>
+
   <section *ngIf="profiles().length > 0" class="result-card">
-    <div class="result-summary">
-      <strong>{{ profiles().length }} profile(s)</strong>
-      <span>max {{ MAX_PROFILES }}</span>
+  <div class="result-summary">
+    <strong>Promoter profiles: {{ profiles().length }}</strong>
+    <span>max {{ MAX_PROFILES }}</span>
 
-      <button class="query-button" type="button" (click)="resetProfiles()">
-	Reset plot
-      </button>
-    </div>
+    <button class="query-button" type="button" (click)="promoterOpen.set(!promoterOpen())">
+      {{ promoterOpen() ? 'Hide promoter chart' : 'Show promoter chart' }}
+    </button>
 
-<div class="profile-chips">
-  <button
-    class="profile-chip"
-    *ngFor="let profile of profiles(); let i = index"
-    type="button"
-    (click)="removeProfile(i)"
-    title="Remove profile"
-  >
-    {{ profile.label }} ×
-  </button>
-</div>
+    <button class="query-button" type="button" (click)="resetProfiles()">
+      Reset promoter plot
+    </button>
+  </div>
 
-    <app-promoter-profile-chart
-      [profiles]="profiles()"
-      [geneName]="geneId()"
-      >
-    </app-promoter-profile-chart>
+  <div class="profile-chips">
+    <button
+      class="profile-chip"
+      *ngFor="let profile of profiles(); let i = index"
+      type="button"
+      (click)="removeProfile(i)"
+    >
+      {{ profile.label }} ×
+    </button>
+  </div>
+
+  <app-promoter-profile-chart
+    *ngIf="promoterOpen()"
+    [profiles]="profiles()"
+    [anchorName]="geneId()"
+    xLabel="Distance from promoter bin [in 10kbp bins]">
+  </app-promoter-profile-chart>
   </section>
-
 </section>
+
+<!-- <section class="result-card"> -->
+<!--   <div class="result-summary"> -->
+<!--     <strong>Intact L1 profiles: {{ l1Profiles().length }}</strong> -->
+<!--     <span>max {{ MAX_PROFILES }}</span> -->
+
+<!--     <button -->
+<!--       class="query-button" -->
+<!--       type="button" -->
+<!--       *ngIf="l1Profiles().length > 0" -->
+<!--       (click)="l1Open.set(!l1Open())" -->
+<!--     > -->
+<!--       {{ l1Open() ? 'Hide intact L1 chart' : 'Show intact L1 chart' }} -->
+<!--     </button> -->
+
+<!--     <button class="query-button" type="button" (click)="resetL1Profiles()"> -->
+<!--       Clear intact L1 profiles -->
+<!--     </button> -->
+<!--   </div> -->
+
+<!--   <div class="controls-grid"> -->
+<!--     <label> -->
+<!--       <span>Intact L1 UID</span> -->
+<!--       <input -->
+<!--         [ngModel]="l1Uid()" -->
+<!--         (ngModelChange)="l1Uid.set($event)" -->
+<!--         placeholder="UID-107" -->
+<!--       /> -->
+<!--     </label> -->
+
+<!--     <button class="query-button" (click)="loadL1Profile()" [disabled]="l1Loading()"> -->
+<!--       {{ l1Loading() ? 'Loading…' : 'Add intact L1 profile' }} -->
+<!--     </button> -->
+<!--   </div> -->
+
+<!--   <div class="profile-chips" *ngIf="l1Profiles().length > 0"> -->
+<!--     <button -->
+<!--       class="profile-chip" -->
+<!--       *ngFor="let profile of l1Profiles(); let i = index" -->
+<!--       type="button" -->
+<!--       (click)="removeL1Profile(i)" -->
+<!--     > -->
+<!--       {{ profile.label }} × -->
+<!--     </button> -->
+<!--   </div> -->
+
+  <!-- <app-promoter-profile-chart -->
+  <!--   *ngIf="l1Profiles().length > 0 && l1Open()" -->
+  <!--   [profiles]="l1Profiles()" -->
+  <!--   [anchorName]="l1Uid()" -->
+  <!--   xLabel="Distance from intact L1 bin [in 10kbp bins]"> -->
+  <!-- </app-promoter-profile-chart> -->
+  <!-- </section> -->
+
