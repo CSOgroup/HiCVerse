@@ -393,7 +393,7 @@ def query_region_contacts(
 # from fastapi import HTTPException
 
 # from state import state
-# from config import MAX_REGION_SIZE, PQ_DB, METADATA_FILE, SUPPORTED_RESOLUTIONS
+# from config import MAX_REGION_SIZE, PQ_DB, META_MASTER, SUPPORTED_RESOLUTIONS
 
 
 # # --------------------------------------------------

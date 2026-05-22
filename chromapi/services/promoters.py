@@ -1,96 +1,50 @@
 """
-Query system for genomic features at 10kbp resolution. This is designed for querying promoter contacts, but can be extended to other features in the future. The main function is `query_promoter_contacts`, which takes a gene ID, a list of samples, and a maximum bin distance, and returns a DataFrame of contacts involving the promoter bins of the specified gene in the specified samples, filtered by the maximum bin distance.
+Query system for genomic features at 10kbp resolution. This is
+designed for querying promoter contacts, but can be extended to other
+features in the future. The main function is
+`query_promoter_contacts`, which takes a gene ID, a list of samples,
+and a maximum bin distance, and returns a DataFrame of contacts
+involving the promoter bins of the specified gene in the specified
+samples, filtered by the maximum bin distance.
 
 # TODO:
 # Add pydantic.
-# Every query builds bin1 and bin2. Cache it.
 """
-
-import json
 from pathlib import Path
 from typing import Iterable
 
 import polars as pl
 from fastapi import HTTPException
 
-from config import PQ_DB, META_DIR
+from config import PQ_DB, POLARS_S3_OPTIONS, USE_S3
+from services.common import (
+    ensure_metadata_loaded,
+    join_uri,
+    parse_samples,
+    parse_allowed_columns,
+    get_band_ids_for_distance,
+    grouped_parquet_path,
+)
+from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
 from state import state
 
 # --------------------------------------------------
 # CONFIG
 # --------------------------------------------------
-CIS_10KBP = Path(PQ_DB) / "10kbp"
 GROUP_SIZE = 50
 MAX_CONCURRENT_SCANS = 20
-
-# --------------------------------------------------
-# LOAD STATIC DATA
-# --------------------------------------------------
-
-# Lookup tables
-with open(Path(META_DIR) / "lookup_tables" / "chr_to_prom.json") as f:
-    PROM_TO_CHROM = json.load(f)  # gene -> chrom
-
-with open(Path(META_DIR) / "lookup_tables" / "promoter_lookup_10kbp.json") as f:
-    PROM_LOOKUP = json.load(f)
-
-with open(Path(META_DIR) / "lookup_tables" / "AtlasID_to_chromAPI.json") as f:
-    SAMPLE_TO_ID = json.load(f)
-
-ID_TO_SAMPLE = {v: k for k, v in SAMPLE_TO_ID.items()}
-
 # --------------------------------------------------
 # HELPERS
 # --------------------------------------------------
-def ensure_metadata_loaded():
-    if state.M_main is None or not state.BIN_TABLES:
-        state.load()
+CIS_10KBP = join_uri(PQ_DB, "10kbp")
 
-VALUE_COLUMN_DTYPES = {
-    "RawCount": pl.Int32,
-    "BalancedCount": pl.Float32,
-    "KR_OE": pl.Float32,
-}
-
-DEFAULT_VALUE_COLUMNS = ["KR_OE"]
-
-
-def parse_value_columns(values: str | Iterable[str] | None) -> list[str]:
-    if values is None:
-        return DEFAULT_VALUE_COLUMNS
-
-    if isinstance(values, str):
-        cols = [v.strip() for v in values.split(",") if v.strip()]
-    else:
-        cols = [str(v).strip() for v in values if str(v).strip()]
-
-    invalid = sorted(set(cols) - set(VALUE_COLUMN_DTYPES))
-    if invalid:
-        raise HTTPException(
-            400,
-            f"Unsupported value columns: {', '.join(invalid)}. "
-            f"Allowed: {', '.join(VALUE_COLUMN_DTYPES)}",
-        )
-
-    return cols
-
-def parse_samples(samples: str | Iterable[str]) -> list[str]:
-    if isinstance(samples, str):
-        return [s.strip() for s in samples.split(",") if s.strip()]
-    return [str(s).strip() for s in samples if str(s).strip()]
-
-def group_num_from_id(chromapi_id: int) -> int:
-    return chromapi_id // GROUP_SIZE
-
-def group_path(chrom: str, chromapi_id: int) -> Path:
-    group_num = group_num_from_id(chromapi_id)
-    return Path(CIS_10KBP) / chrom / f"group_{group_num:03d}.parquet"
-
-def get_band_ids_for_distance(max_bin_distance: int) -> list[int]:
-    if max_bin_distance < 0:
-        raise HTTPException(400, "max_bin_distance must be >= 0")
-    return list(range(max_bin_distance // 10 + 1))
-
+def group_path(chrom: str, chromapi_id: int) -> str:
+    return grouped_parquet_path(
+        CIS_10KBP,
+        chrom,
+        chromapi_id,
+        group_size=GROUP_SIZE,
+    )
 # --------------------------------------------------
 # MAIN QUERY FUNCTIONS
 # --------------------------------------------------
@@ -100,42 +54,59 @@ def query_promoter_contacts(
     max_bin_distance: int = 10,
     values: str | Iterable[str] | None = None,
 ) -> pl.DataFrame:
-    value_cols = parse_value_columns(values)
 
+    ensure_metadata_loaded()
+
+    prom_lookup = state.PROM_LOOKUP
+    prom_to_chrom = state.PROM_TO_CHROM
+    sample_to_id = state.SAMPLE_TO_ID
+
+    value_cols = parse_allowed_columns(
+        values,
+        allowed=VALUE_COLUMN_DTYPES.keys(),
+        default=DEFAULT_VALUE_COLUMNS,
+        field_name="value columns",
+    )
+    
     sample_list = parse_samples(samples)
     if not sample_list:
         raise HTTPException(400, "No samples provided")
 
-    prom_bins = PROM_LOOKUP.get(gene_id)
+    prom_bins = prom_lookup.get(gene_id)
     if not prom_bins:
         raise HTTPException(404, f"No promoter bins found for {gene_id}")
     prom_bins = sorted({int(x) for x in prom_bins})
 
-    chrom = PROM_TO_CHROM.get(gene_id)
+    chrom = prom_to_chrom.get(gene_id)
     if chrom is None:
         raise HTTPException(404, f"No chromosome found for promoter {gene_id}")
 
-    missing = [s for s in sample_list if s not in SAMPLE_TO_ID]
+    missing = [s for s in sample_list if s not in sample_to_id]
     if missing:
         raise HTTPException(404, f"Unknown samples: {', '.join(missing[:10])}")
 
-    chromapi_ids = [int(SAMPLE_TO_ID[s]) for s in sample_list]
+    chromapi_ids = [int(sample_to_id[s]) for s in sample_list]
     allowed_band_ids = get_band_ids_for_distance(max_bin_distance)
 
-    # resolve paths (clean + no double calls)
-    paths = []
-    for cid in chromapi_ids:
-        p = group_path(chrom, cid)
-        if p.exists():
-            paths.append(str(p))
-    paths = sorted(set(paths))
-
+    
+    # Local filesystem: keep only existing parquet groups.
+    # S3: existence checks are expensive / unavailable, so trust path generation.
+    if USE_S3:
+        paths = sorted({
+            group_path(chrom, cid)
+            for cid in chromapi_ids
+        })
+    else:
+        paths = sorted({
+            str(p)
+            for cid in chromapi_ids
+            for p in [Path(group_path(chrom, cid))]
+            if p.exists()
+        })
+    
     if not paths:
         return pl.DataFrame()
 
-    # Ensure metadata is loaded
-    ensure_metadata_loaded()
-    
     meta_lf = (
         state.M_main
         .select(["AtlasID", "ChromAPI_ID"])
@@ -180,7 +151,10 @@ def query_promoter_contacts(
     ]
 
     out = (
-        pl.scan_parquet(paths)
+        pl.scan_parquet(
+            paths,
+            storage_options=POLARS_S3_OPTIONS if USE_S3 else None,
+        )
         .filter(
             pl.col("ChromAPI_ID").is_in(chromapi_ids)
             & pl.col("band_id").is_in(allowed_band_ids)
@@ -241,7 +215,7 @@ def query_promoter_contact_profile(
     if contacts.is_empty():
         return contacts
 
-    prom_bins = sorted({int(x) for x in PROM_LOOKUP[gene_id]})
+    prom_bins = sorted({int(x) for x in state.PROM_LOOKUP[gene_id]})
     prom_bin = prom_bins[0]  # or choose canonical/middle promoter bin
 
     out = (
@@ -297,7 +271,7 @@ def query_promoter_sample_heatmap(
     if contacts.is_empty():
         return contacts
 
-    prom_bins = sorted({int(x) for x in PROM_LOOKUP[gene_id]})
+    prom_bins = sorted({int(x) for x in state.PROM_LOOKUP[gene_id]})
     prom_bin = prom_bins[0]
 
     value_col = value

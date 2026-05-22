@@ -10,8 +10,10 @@ import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Depends
 from starlette.concurrency import run_in_threadpool
 
-from state import AppState, get_app_state
+from config import MAX_PIXEL_QUERY_SIZE
+from state import AppState, get_app_state, state
 from services import promoters
+
 
 router = APIRouter(tags=["promoters"])
 
@@ -68,17 +70,16 @@ async def query_promoters_high_res(
     # --------------------------------------------------
 
     MAX_BIN_DISTANCE = 500
-    MAX_SAMPLES = 50
 
     sample_list = promoters.parse_samples(samples)
 
     if not sample_list:
         raise HTTPException(400, "No samples provided")
 
-    if len(sample_list) > MAX_SAMPLES:
+    if len(sample_list) > MAX_PIXEL_QUERY_SIZE:
         raise HTTPException(
             400,
-            f"Too many samples. Max {MAX_SAMPLES}.",
+            f"Too many samples. Max {MAX_PIXEL_QUERY_SIZE}.",
         )
 
     if max_bin_distance > MAX_BIN_DISTANCE:
@@ -126,7 +127,6 @@ async def query_promoter_profile(
     state: AppState = Depends(get_app_state),
 ):
     MAX_BIN_DISTANCE = 500
-    MAX_SAMPLES = 50
 
     if max_bin_distance > MAX_BIN_DISTANCE:
         raise HTTPException(
@@ -149,10 +149,10 @@ async def query_promoter_profile(
             "No samples found for selected metadata filters",
         )
 
-    if len(sample_list) > MAX_SAMPLES:
+    if len(sample_list) > MAX_PIXEL_QUERY_SIZE:
         raise HTTPException(
             400,
-            f"Too many matching samples: {len(sample_list)}. Max {MAX_SAMPLES}. "
+            f"Too many matching samples: {len(sample_list)}. Max {MAX_PIXEL_QUERY_SIZE}. "
             "Please add more specific filters.",
         )
 
@@ -185,6 +185,27 @@ async def query_promoter_profile(
 
     except Exception as e:
         raise HTTPException(500, str(e))
+
+# routers/promoters.py
+@router.get("/gene_names/autocomplete")
+def autocomplete_genes(q: str = "", limit: int = 20):
+    promoters.ensure_metadata_loaded()
+    
+    q = q.strip().upper()
+    genes = state.PROMOTER_GENES
+
+    if not q:
+        return {"query": q, "genes": genes[:limit]}
+
+    matches = [
+        gene for gene in genes
+        if gene.upper().startswith(q)
+    ]
+
+    return {
+        "query": q,
+        "genes": matches[:limit],
+    }
 
 # TODO: add endpoint for returning promoter contact profiles for
 #multiple genes in one query, to power the heatmap visualization in

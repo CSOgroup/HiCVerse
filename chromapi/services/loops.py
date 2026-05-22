@@ -11,10 +11,11 @@ from fastapi import HTTPException
 from typing import Literal
 
 from config import (
-    METADATA_FILE,
+    META_MASTER,
     PQ_DB,
     BIN_TABLES_PATHS,
 )
+
 PQ_DB = Path(PQ_DB)  # ensure it's a Path object
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
@@ -45,7 +46,7 @@ BIN_TABLES: dict[str, pl.DataFrame] = {
     )
 }
 
-M_DF = pl.read_csv(METADATA_FILE, has_header=True)
+M_DF = pl.read_csv(META_MASTER, has_header=True)
 
 ID_TO_ATLAS = dict(
     zip(

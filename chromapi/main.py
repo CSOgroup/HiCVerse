@@ -15,6 +15,7 @@ from routers import (
     regions,
     loops,
     compartments,
+    transposable,
 )
 
 @asynccontextmanager
@@ -40,6 +41,7 @@ app = FastAPI(
         {"name": "promoters", "description": "Promoter contact queries"},
         {"name": "regions", "description": "Generic genomic region queries"},
         {"name": "compartments", "description": "A/B compartment analysis"},
+        {"name": "transposable", "description": "Transposable element contact profiles"},    
     ],
 )
 API_PREFIX = "/api/v1"
@@ -57,6 +59,7 @@ app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["export
 app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
 app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
+app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
 
 @app.get("/api/v1")
 def api_root():

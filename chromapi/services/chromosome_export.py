@@ -9,7 +9,9 @@ import pyarrow.parquet as pq
 
 from state import state
 from models.chrom import ChromosomeExportRequest
+from constants.hic import VALUE_COLUMN_DTYPES
 
+from services.common import ensure_state_loaded, join_uri
 from config import (
     PQ_DB,
     JOBS_DIR,
@@ -17,16 +19,13 @@ from config import (
     EXPORT_ROW_GROUP_SIZE,
     EXPORT_COMPRESSION,
     BASE_COLUMNS,
+    USE_S3,
+    POLARS_S3_OPTIONS,
 )
 
-PQ_DB = Path(PQ_DB)
-JOBS_DIR = Path(JOBS_DIR)
-
-def ensure_state_loaded() -> None:
-    if state.M_main is None or not state.BIN_TABLES:
-        state.load()
-
-
+if USE_S3:
+    PQ_DB = join_uri(PQ_DB)
+    
 def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
     chrom_dir = PQ_DB / resolution / chrom
 
@@ -39,7 +38,6 @@ def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
         raise FileNotFoundError(f"No parquet files found for {resolution}/{chrom}")
 
     return files
-
 
 def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     ensure_state_loaded()
@@ -84,7 +82,6 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
 
     files = get_chrom_parquet_files(resolution, chrom)
 
-    bins = None
     if req.resolve_loci:
         bins = state.BIN_TABLES.get(resolution)
 
@@ -125,7 +122,10 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     try:
         for file_path in files:
             df = (
-                pl.scan_parquet(file_path)
+                pl.scan_parquet(file_path,
+                                storage_options=POLARS_S3_OPTIONS
+                                if USE_S3 else None
+                                )
                 .select(columns)
                 .filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
                 .collect(engine="streaming")
@@ -162,15 +162,14 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
                     pl.col("start2").cast(pl.Int64),
                     pl.col("end2").cast(pl.Int64),
                 ])
-
-            if "RawCount" in df.columns:
-                cast_exprs.append(pl.col("RawCount").cast(pl.Int32))
-
-            if "BalancedCount" in df.columns:
-                cast_exprs.append(pl.col("BalancedCount").cast(pl.Float32))
-
-            if "KR_OE" in df.columns:
-                cast_exprs.append(pl.col("KR_OE").cast(pl.Float32))
+                
+            cast_exprs.extend(
+                [
+                    pl.col(col).cast(dtype)
+                    for col, dtype in VALUE_COLUMN_DTYPES.items()
+                    if col in df.columns
+                ]
+            )
 
             df = df.with_columns(cast_exprs)
 

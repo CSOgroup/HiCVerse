@@ -1,5 +1,4 @@
 from pathlib import Path
-
 from celery.result import AsyncResult
 
 from fastapi import APIRouter, HTTPException
@@ -14,7 +13,6 @@ JOBS_DIR = Path(JOBS_DIR)
 
 router = APIRouter(tags=["exports"])
 
-
 @router.post("/chromosome")
 def export_chromosome(req: ChromosomeExportRequest):
     task = chromosome_export_task.delay(req.model_dump())
@@ -23,7 +21,6 @@ def export_chromosome(req: ChromosomeExportRequest):
         "task_id": task.id,
         "status": "queued",
     }
-
 
 @router.get("/chromosome/{task_id}")
 def get_export_status(task_id: str):
@@ -47,7 +44,6 @@ def get_export_status(task_id: str):
 
     elif task.failed():
         response["error"] = str(task.result)
-
     return response
 
 

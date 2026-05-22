@@ -68,13 +68,13 @@ def filter_maps_service(
 # import polars as pl
 # from functools import lru_cache
 
-# from config import METADATA_FILE
+# from config import META_MASTER
 
 
 # @lru_cache(maxsize=1)
 # def load_maps_df() -> pl.DataFrame:
 #     return (
-#         pl.read_csv(METADATA_FILE)
+#         pl.read_csv(META_MASTER)
 #         .with_columns(
 #             pl.col(pl.String).str.replace_all(r"[\n\r]+", " ")
 #         )

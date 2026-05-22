@@ -1,11 +1,19 @@
+"""
+Files are stored directly on s3 UNIL bucket.
+TODO:
+- move subcompartment bed files to s3.
+- move hic files as well.
+"""
 import os
 import re
+from pathlib import Path
 
 import boto3
 import polars as pl
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, FileResponse
 
+from config import BIGBED_SUBCOMP_ROOT
 from state import state
 
 router = APIRouter(tags=["files"])
@@ -101,7 +109,6 @@ async def download_mcool(atlas_id: str):
 # from fastapi.responses import FileResponse
 
 # from state import state, get_app_statoe
-# from config import MCOOL_ROOT, BIGBED_SUBCOMP_ROOT
 
 # router = APIRouter(tags=["files"])
 # @router.get("/{atlas_id}/mcool",
@@ -166,17 +173,22 @@ async def download_mcool(atlas_id: str):
 #         detail=f"Subcompartment BigBed file for {atlas_id} not found"o
 #     )
 
-@router.get("/{atlas_id}/subcompartments.bb",
-            summary="Download subcompartment BigBed file for a given Atlas ID."
+@router.get(
+    "/{atlas_id}/subcompartments.bb",
+    summary="Download subcompartment BigBed file for a given Atlas ID.",
 )
 async def download_subcomp_bigbed(atlas_id: str):
-    path = os.path.join(BIGBED_SUBCOMP_ROOT, f"{atlas_id}.bb")
 
-    if not os.path.isfile(path):
-        raise HTTPException(404, f"Subcompartment BigBed file for {atlas_id} not found")
+    path = Path(BIGBED_SUBCOMP_ROOT) / f"{atlas_id}.bb"
+
+    if not path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Subcompartment BigBed file for {atlas_id} not found",
+        )
+
     return FileResponse(
-        path,
+        path=path,
         media_type="application/octet-stream",
         filename=f"{atlas_id}.bb",
     )
-    
