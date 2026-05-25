@@ -351,7 +351,7 @@ export class Browse implements OnInit {
     return;
   }
 
-  const higlassUrl = `http://localhost:12100/app/?config=${encodeURIComponent(row.HiGlassUID)}`;
+	const higlassUrl = `http://localhost:12100/app/?config=${encodeURIComponent(row.HiGlassUID)}`;
 
   window.open(higlassUrl, '_blank');
 }
