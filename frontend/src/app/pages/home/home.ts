@@ -47,25 +47,30 @@ export class Home implements OnInit {
 	},
 	{
 	    title: 'Dual ecosystem support',
-	    text: 'Native support for both Cooler and Juicer, bridging the two major Hi-C data ecosystems.',
+	    text: 'Support for both: cooler and juicer, bridging the two major Hi-C data ecosystems.',
 	    icon: '🔀',
 	    logos: ['assets/logos/cooler.png', 'assets/logos/aiden_juicer.png']
 	},
 	{
-	    title: 'Visualization',
-	    text: 'Interactive exploration through HiGlass for sample-level inspection and browsing.',
+	    title: 'Visualization [Next release]',
+	    text: 'Sample-level integration with HiGlass for easy visualization of contacts maps.',
 	    icon: '📊',
 	    logos: ['assets/logos/higlass.png']
 	}
     ];
 
-    metadataGroups = [
-	'Biological annotation',
-	'Disease groups',
-	'Technical annotation',
-	'Tractable source',
-	'QC metrics',
-	'Downstream annotations'
+    firstReleaseBlocks = [
+	{ label: 'Hi-C Collection browser',              color: '#9333ea' },
+	{ label: 'Fully integrated curation',            color: '#d946ef' },
+	{ label: 'Subcompartment visualization with IGV', color: '#ff8f6b' },
+	{ label: 'Downloadable mcool files',             color: '#38bdf8' },
+    ];
+    nextReleaseBlocks = [
+	{ label: 'HiGlass integration', color: '#9333ea' },
+	{ label: 'chromAPI: fastAPI for programmatic access', color: '#d946ef' },
+	{ label: 'chromAPI: visualization', color: '#38bdf8' },
+	{ label: 'Downloadable .hic files', color: '#ff8f6b' },
+	{ label: 'NextFlow pipeline', color: '#9333ea' },
     ];
 
     constructor(private http: HttpClient) {}

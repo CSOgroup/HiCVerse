@@ -42,15 +42,6 @@
   </div>
 </section>
 <section class="section">
-  <!-- <div class="section-header"> -->
-  <!--   <h2>Rationale behind the repository</h2> -->
-  <!--   <p> -->
-  <!--     Publicly available Hi-C datasets are distributed across multiple repositories with -->
-  <!--     metadata of variable quality, different genome assemblies, and competing file formats. -->
-  <!--     To support large-scale analysis of chromatin compartmentalization across human cell types, -->
-  <!--     this project harmonizes and integrates these datasets into one structured and queryable resource. -->
-  <!--   </p> -->
-  <!-- </div> -->
 
   <div class="features-grid">
   @for (feature of features; track feature.title) {
@@ -67,27 +58,35 @@
         </div>
       }
     </div>
-  }
+    }
   </div>
   
 <section class="section split-section">
   <div class="info-card">
-    <h2>Unified curation</h2>
-    <p>
-      Metadata unifies samples from different repositories and provides rich biological,
-      technical and disease annotation. Curation is integrated with rich Hi-C QC statistcs.
-    </p>
-
+    <h2>First release:</h2>
     <div class="chip-row">
-      <span class="chip" *ngFor="let group of metadataGroups">{{ group }}</span>
+      <span
+	class="chip"
+	*ngFor="let chip of firstReleaseBlocks"
+	[style.background]="chip.color"
+	[style.color]="'#fff'"
+	>
+	{{ chip.label }}
+      </span>      
     </div>
   </div>
 
   <div class="info-card">
-    <h2>What is coming next</h2>
-    <ul class="coming-list">
-      <li>NextFlow Pipeline for data integration</li>
-      <li>ChromAPI in Dev.</li>
-    </ul>
-  </div>
+    <h2>What is coming in the next release:</h2>
+    <div class="chip-row">
+      <span
+	class="chip"
+	*ngFor="let chip of nextReleaseBlocks"
+	[style.background]="chip.color"
+	[style.color]="'#fff'"
+	>
+	{{ chip.label }}
+      </span>
+    </div>
+      </div>
 </section>
