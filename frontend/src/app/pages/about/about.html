@@ -1,79 +1,161 @@
 <div class="about-page">
 
+  <!-- HERO -->
   <section class="about-hero">
     <p class="eyebrow">About</p>
     <h1>About the collection</h1>
     <p class="hero-text">
-      HI-C Verse is a comprehensive atlas of chromatin contact maps collected from main public resources. All files have been currated and standardized to provide a unified resource for exploring chromatin architecture across a wide range of biological contexts and experimental conditions. Files can be download in both file formats hic and mcool. The highest resolution guranteed collection-wide is 10kbp, but some files are available at higher resolution. File attributes such as normalizations and resolutions available for each file can be found in statistics section. 
+      HiCVerse is a comprehensive atlas of chromatin contact maps aggregated from major public repositories.
+      All files have been curated and standardized to provide a unified resource for exploring chromatin
+      architecture across a wide range of biological contexts and experimental conditions. Files are available
+      for download in both <code>.hic</code> and <code>.mcool</code> formats. The highest resolution
+      guaranteed collection-wide is 10&nbsp;kbp, with select files available at higher resolution.
+      Per-file attributes — including available normalizations and resolutions — are detailed in the
+      Statistics section.
     </p>
   </section>
 
+  <!-- WHAT THIS PLATFORM PROVIDES -->
   <section class="content-section">
     <div class="section-header">
       <p class="eyebrow">Resource</p>
-      <h2>What this platform provides</h2>     
+      <h2>What this platform provides</h2>
     </div>
-
     <div class="info-grid">
       <article class="info-card">
+        <div class="card-icon">🗂️</div>
         <h3>Comprehensive metadata</h3>
         <p>
-          Biological, technical, and disease-related annotation  + exhaustive QC statistics for every sample.
+          Biological, technical, and disease-related annotations alongside exhaustive QC statistics
+          for every sample in the atlas.
         </p>
       </article>
-
       <article class="info-card">
+        <div class="card-icon">⬇️</div>
         <h3>Downloadable content</h3>
         <p>
-	  Maps are available for download in both .hic and .mcool formats. Additional supplementary files are subcompartment annotations and consensus TADs.
+          Contact maps are available in both <code>.hic</code> and <code>.mcool</code> formats.
+          Supplementary files include subcompartment annotations and consensus TAD calls.
         </p>
       </article>
-
       <article class="info-card">
-        <h3>Query system</h3>
+        <div class="card-icon">⚡</div>
+        <h3>Programmatic access</h3>
         <p>
-	  fastAPI (chromAPI) for programmatic access to metadata and cis contacts across the atlas without downloading raw Hi-C files. 
+          ChromAPI — a FastAPI-based query interface — enables programmatic retrieval of metadata
+          and cis contact data across the atlas without downloading raw Hi-C files.
         </p>
       </article>
     </div>
   </section>
 
+  <!-- METADATA ROADMAP (collapsible) -->
+  <section class="content-section">
+    <div class="section-header collapsible-header" (click)="toggleRoadmap()">
+      <div class="header-left">
+        <p class="eyebrow">Curation</p>
+        <h2>Biological metadata roadmap</h2>
+        <p>Hierarchical annotation scheme applied to every sample in the atlas.</p>
+      </div>
+      <button class="collapse-btn" [class.open]="roadmapOpen" aria-label="Toggle roadmap">
+        <span class="collapse-icon">▾</span>
+      </button>
+    </div>
+    <div class="collapsible-body" [class.open]="roadmapOpen">
+      <div #metadataRoadmap class="roadmap-chart"></div>
+    </div>
+  </section>
+
+  <!-- CITATION -->
   <section class="content-section">
     <div class="section-header">
-      <p class="eyebrow">Curation</p>
-      <h2>Biological metadata roadmap</h2>
-      <p>
-        Hierarchy for the metadata curation for every sample.
-      </p>
+      <p class="eyebrow">Citation</p>
+      <h2>Cite this work</h2>
+      <p>If you use HiCVerse in your research, please cite:</p>
     </div>
-
-    <div #metadataRoadmap class="roadmap-chart"></div>
-
+    <article class="citation-card">
+      <div class="citation-badge">In preparation</div>
+      <p class="citation-text">
+        Piera K., Franceschini G.M., Hatos A., Ciriello G.
+        <em>HiCVerse: a standardized atlas of chromatin contact maps across biological contexts.</em>
+        Manuscript in preparation ({{ currentYear }}).
+      </p>
+      <p class="citation-note">
+        A preprint and full citation will be available upon publication.
+        For now, please acknowledge use of this resource in your methods section.
+      </p>
+    </article>
   </section>
 
+  <!-- CONTACT -->
   <section class="contact-section">
     <div class="section-header">
       <p class="eyebrow">Contact</p>
-      <h2>Contact</h2>
+      <h2>Team</h2>
       <p>
-        For questions, feedback, or support regarding the atlas, please contact
-        the project team.
+        For questions, feedback, or collaboration enquiries regarding the atlas,
+        please reach out to the project team.
       </p>
     </div>
-    <article class="contact-card primary">
-      <p class="role">Main developer</p>
-      <h3>Karol Piera (hopefully soon-to-be Ph.D.)</h3>
-      <a href="mailto:karol.piera@unil.ch">karol.piera@unil.ch</a>
-    </article>
+
+    <div class="contact-grid">
+      <article class="contact-card primary">
+        <p class="role">Main developer</p>
+        <h3>Karol Piera</h3>
+        <p class="role-note">PhD candidate, University of Lausanne</p>
+        <div class="contact-links">
+          <a href="https://linkedin.com/in/DUMMY_KAROL" target="_blank" rel="noopener" class="contact-link linkedin">
+            <span class="link-icon">in</span> LinkedIn
+          </a>
+          <a href="mailto:karol.piera@unil.ch" class="contact-link email">
+            ✉ karol.piera@unil.ch
+          </a>
+        </div>
+      </article>
+
       <article class="contact-card">
         <p class="role">Consultation</p>
-        <h3>Andras Hatos Ph.D.</h3>
+        <h3>Andras Hatos, PhD</h3>
+        <div class="contact-links">
+          <a href="https://linkedin.com/in/DUMMY_ANDRAS" target="_blank" rel="noopener" class="contact-link linkedin">
+            <span class="link-icon">in</span> LinkedIn
+          </a>
+        </div>
       </article>
 
       <article class="contact-card contributors">
         <p class="role">Contributors</p>
-        <h3>Gian Marco Franceschini Ph.D.</h3>
-        <h3>Prof. Giovanni Ciriello</h3>
+        <h3>Gian Marco Franceschini, PhD</h3>
+        <h3 style="margin-top: 16px">Prof. Giovanni Ciriello</h3>
       </article>
+    </div>
   </section>
 
+    <!-- LICENSE -->
+  <section class="content-section">
+    <div class="section-header">
+      <p class="eyebrow">License</p>
+      <h2>Terms of use</h2>
+    </div>
+    <article class="license-card">
+      <div class="license-icon">
+        <img src="https://mirrors.creativecommons.org/presskit/buttons/88x31/svg/by.svg"
+             alt="Creative Commons BY 4.0" height="36" />
+      </div>
+      <div class="license-text">
+        <p>
+          The HiCVerse atlas (metadata, annotations, and curated files) is released under the
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">
+            Creative Commons Attribution 4.0 International (CC BY 4.0)
+          </a> license.
+        </p>
+        <p>
+          You are free to share and adapt the material for any purpose, provided appropriate
+          credit is given, a link to the license is included, and any changes are indicated.
+          Raw Hi-C data files remain subject to the terms of their original repositories.
+        </p>
+      </div>
+    </article>
+  </section>
+
+</div>

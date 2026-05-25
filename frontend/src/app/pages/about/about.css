@@ -93,7 +93,7 @@ p {
 }
 
 .hero-text {
-  max-width: 880px;
+    max-width: 100%;
   margin-bottom: 0;
 
   color: #cfd4e8;
@@ -103,7 +103,7 @@ p {
 }
 
 .section-header {
-  max-width: 850px;
+    max-width: 100%;
   margin-bottom: 1.5rem;
 }
 
@@ -321,8 +321,7 @@ p {
   );
 
   color: #ffffff;
-
-  border-color: rgba(255,255,255,0.12);
+  border: none;
 
   box-shadow:
     0 0 18px rgba(168, 85, 247, 0.36),
@@ -404,5 +403,213 @@ p {
 
   .hero-text {
     font-size: 1.05rem;
+  }
+}
+
+/* ── Collapsible roadmap ──────────────────────────────────────────────────── */
+
+.collapsible-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  cursor: pointer;
+  user-select: none;
+}
+
+.collapsible-header:hover h2 {
+  color: #e879f9;
+}
+
+.collapse-btn {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.collapse-icon {
+  display: block;
+  font-size: 1.2rem;
+  color: #b7bdd3;
+  transition: transform 0.3s ease;
+}
+
+.collapse-btn.open .collapse-icon {
+  transform: rotate(180deg);
+}
+
+.collapsible-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s ease;
+}
+
+.collapsible-body.open {
+  max-height: 900px;
+}
+
+/* ── Citation card ───────────────────────────────────────────────────────── */
+
+.citation-card {
+  background: linear-gradient(180deg, rgba(24,25,34,0.96), rgba(14,15,21,0.98));
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 20px;
+  padding: 28px 32px;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+  position: relative;
+}
+
+.citation-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 176, 137, 0.15);
+  border: 1px solid rgba(255, 176, 137, 0.35);
+  color: #ffb089;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.citation-text {
+  font-family: 'Georgia', serif;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #d9def0;
+  margin: 0 0 12px;
+}
+
+.citation-note {
+  font-size: 0.88rem;
+  color: #7b82a0;
+  margin: 0;
+}
+
+/* ── License card ────────────────────────────────────────────────────────── */
+
+.license-card {
+  background: linear-gradient(180deg, rgba(24,25,34,0.96), rgba(14,15,21,0.98));
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 20px;
+  padding: 28px 32px;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.license-icon {
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.license-text p {
+  margin: 0 0 10px;
+  color: #b7bdd3;
+  line-height: 1.7;
+  font-size: 0.97rem;
+}
+
+.license-text p:last-child {
+  margin-bottom: 0;
+}
+
+.license-text a {
+  color: #e879f9;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.license-text a:hover {
+  color: #ffb089;
+  text-decoration: underline;
+}
+
+/* ── Contact grid & links ────────────────────────────────────────────────── */
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.contact-link:hover {
+  transform: translateY(-2px);
+}
+
+.contact-link.linkedin {
+  background: #0077b5;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 119, 181, 0.3);
+}
+
+.contact-link.linkedin:hover {
+  box-shadow: 0 6px 20px rgba(0, 119, 181, 0.5);
+}
+
+.contact-link.email {
+  background: rgba(245,247,255,0.08);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #b7bdd3;
+}
+
+.contact-link.email:hover {
+  background: rgba(245,247,255,0.12);
+  color: #ffffff;
+}
+
+.link-icon {
+  font-weight: 900;
+  font-style: italic;
+}
+
+.role-note {
+  color: #7b82a0;
+  font-size: 0.88rem;
+  margin: 2px 0 0;
+}
+
+/* ── Info-grid card icon ─────────────────────────────────────────────────── */
+
+.card-icon {
+  font-size: 1.8rem;
+  margin-bottom: 12px;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .license-card {
+    flex-direction: column;
+    gap: 16px;
   }
 }
