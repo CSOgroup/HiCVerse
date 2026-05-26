@@ -3,9 +3,13 @@ import {
   ElementRef,
   Input,
   OnChanges,
+  Output,
+  EventEmitter,
   ViewChild,
+  HostListener,
 } from '@angular/core';
 import * as d3 from 'd3';
+import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 
 type ProfilePoint = {
   relative_bin: number;
@@ -17,8 +21,9 @@ type ProfilePoint = {
 };
 
 type ProfileSeries = {
-    label: string;
-    nSamples: number;
+  label: string;
+  nSamples: number;
+  color: string;
   data: ProfilePoint[];
 };
 
@@ -29,30 +34,39 @@ type ProfileSeries = {
   styleUrl: './promoter-profile-chart.css'
 })
 export class PromoterProfileChartComponent implements OnChanges {
-    @Input() profiles: any[] = [];
-    @Input() anchorName: string = 'anchor';
-    @Input() xLabel: string =
-  'Distance from anchor [in 10kbp bins]';
+  @Input() profiles: any[] = [];
+  @Input() anchorName: string = 'anchor';
+  @Input() xLabel: string = 'Distance from anchor [in 10kbp bins]';
+
+  @Output() selectedBinsChange = new EventEmitter<ConstellationPoint[]>();
 
   @ViewChild('chart', { static: true })
   chart!: ElementRef<HTMLDivElement>;
 
-  ngOnChanges(): void {
-    this.draw();
-  }
+  private threshold = 0;
+  private yScale!: d3.ScaleLinear<number, number>;
+  private profileSeries: ProfileSeries[] = [];
+
+  ngOnChanges(): void { this.draw(); }
+
+  @HostListener('window:resize')
+  onResize(): void { this.draw(); }
 
   private draw(): void {
     if (!this.chart) return;
-
     const el = this.chart.nativeElement;
     el.innerHTML = '';
-
     if (!this.profiles?.length) return;
 
-    const profileSeries: ProfileSeries[] = this.profiles
+    const color = d3.scaleOrdinal<string>()
+      .domain(this.profiles.map((_, i) => String(i)))
+      .range(d3.schemeTableau10);
+
+    this.profileSeries = this.profiles
       .map((profile, index) => ({
-          label: profile.label ?? `Profile ${index + 1}`,
-	  nSamples: profile.nSamples ?? 0,
+        label: profile.label ?? `Profile ${index + 1}`,
+        nSamples: profile.nSamples ?? 0,
+        color: color(String(index)),
         data: (profile.result?.data ?? [])
           .filter((d: any) => d.log2_median_KR_OE !== null && d.relative_bin !== null)
           .map((d: any) => ({
@@ -65,15 +79,14 @@ export class PromoterProfileChartComponent implements OnChanges {
           }))
           .sort((a: ProfilePoint, b: ProfilePoint) => a.relative_bin - b.relative_bin),
       }))
-      .filter(profile => profile.data.length > 0);
+      .filter(s => s.data.length > 0);
 
-    if (!profileSeries.length) return;
+    if (!this.profileSeries.length) return;
 
-    const allPoints = profileSeries.flatMap(profile => profile.data);
-
+    const allPoints = this.profileSeries.flatMap(s => s.data);
     const width = el.clientWidth || 900;
     const height = 420;
-    const margin = { top: 35, right: 35, bottom: 60, left: 75 };
+    const margin = { top: 35, right: 80, bottom: 60, left: 75 };
 
     const svg = d3.select(el)
       .append('svg')
@@ -85,127 +98,158 @@ export class PromoterProfileChartComponent implements OnChanges {
       .nice()
       .range([margin.left, width - margin.right]);
 
-      const y = d3.scaleLinear()
-	  .domain([
-	      d3.min(allPoints, d => d.log2_median_KR_OE) ?? -1,
-	      d3.max(allPoints, d => d.log2_median_KR_OE) ?? 1,
-	  ])
-	  .nice()
-	  .range([height - margin.bottom, margin.top]);
-    
-    const color = d3.scaleOrdinal<string>()
-      .domain(profileSeries.map((_, i) => String(i)))
-      .range(d3.schemeTableau10);
+    const yMin = d3.min(allPoints, d => d.log2_median_KR_OE) ?? -1;
+    const yMax = d3.max(allPoints, d => d.log2_median_KR_OE) ?? 1;
 
-    const line = d3.line<ProfilePoint>()
-      .x(d => x(d.relative_bin))
-      .y(d => y(d.log2_median_KR_OE));
+    this.yScale = d3.scaleLinear()
+      .domain([yMin, yMax])
+      .nice()
+      .range([height - margin.bottom, margin.top]);
 
+    this.threshold = Math.max(yMin, Math.min(yMax, this.threshold));
+
+    // Axes — colors set inline so no CSS encapsulation issues
     svg.append('g')
       .attr('transform', `translate(0,${height - margin.bottom})`)
-      .call(d3.axisBottom(x));
+      .call(d3.axisBottom(x))
+      .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
+      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
 
     svg.append('g')
       .attr('transform', `translate(${margin.left},0)`)
-      .call(d3.axisLeft(y));
+      .call(d3.axisLeft(this.yScale).ticks(6))
+      .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
+      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
 
     svg.append('text')
-      .attr('x', width / 2)
-	.attr('y', height - 14)
-      
+      .attr('x', width / 2).attr('y', height - 14)
       .attr('text-anchor', 'middle')
-      .attr('fill', 'currentColor')
+      .attr('fill', '#b7bdd3').attr('font-size', '12px')
       .text(this.xLabel);
 
     svg.append('text')
       .attr('transform', 'rotate(-90)')
-      .attr('x', -height / 2)
-      .attr('y', 22)
+      .attr('x', -height / 2).attr('y', 22)
       .attr('text-anchor', 'middle')
-      .attr('fill', 'currentColor')
-      .text('log2 median KR_OE');
+      .attr('fill', '#b7bdd3').attr('font-size', '12px')
+      .text('log₂ median KR OE');
 
+    // Vertical anchor line
     svg.append('line')
-      .attr('x1', x(0))
-      .attr('x2', x(0))
-      .attr('y1', margin.top)
-      .attr('y2', height - margin.bottom)
-      .attr('stroke', '#999')
+      .attr('x1', x(0)).attr('x2', x(0))
+      .attr('y1', margin.top).attr('y2', height - margin.bottom)
+      .attr('stroke', 'rgba(255,255,255,0.35)')
+      .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '4 4');
 
     svg.append('text')
-      .attr('x', x(0) + 6)
-      .attr('y', margin.top + 14)
-      .attr('fill', 'currentColor')
+      .attr('x', x(0) + 6).attr('y', margin.top + 14)
+      .attr('fill', '#ffffff').attr('font-size', '12px').attr('font-weight', '700')
       .text(this.anchorName || 'Anchor');
 
+    // Tooltip
     const tooltip = d3.select(el)
       .append('div')
       .attr('class', 'tooltip')
       .style('display', 'none');
 
-    profileSeries.forEach((profile, index) => {
-      const stroke = color(String(index));
+    // Lines + dots
+    this.profileSeries.forEach((series, index) => {
+      const line = d3.line<ProfilePoint>()
+        .x(d => x(d.relative_bin))
+        .y(d => this.yScale(d.log2_median_KR_OE));
 
       svg.append('path')
-        .datum(profile.data)
+        .datum(series.data)
         .attr('fill', 'none')
-        .attr('stroke', stroke)
+        .attr('stroke', series.color)
         .attr('stroke-width', 2.25)
         .attr('d', line);
 
       svg.selectAll(`circle.profile-${index}`)
-        .data(profile.data)
+        .data(series.data)
         .join('circle')
-        .attr('class', `profile-${index}`)
+        .attr('class', `profile-dot profile-${index}`)
         .attr('cx', d => x(d.relative_bin))
-        .attr('cy', d => y(d.log2_median_KR_OE))
+        .attr('cy', d => this.yScale(d.log2_median_KR_OE))
         .attr('r', 1.75)
-        .attr('fill', stroke)
+        .attr('fill', series.color)
+        .attr('opacity', d => d.log2_median_KR_OE >= this.threshold ? 1 : 0.2)
         .on('mouseenter', (event, d) => {
-          tooltip
-            .style('display', 'block')
-            .html(`
-              <strong>${profile.label}</strong><br>
-              relative bin: ${d.relative_bin}<br>
-              log2 median KR_OE: ${d.log2_median_KR_OE.toFixed(3)}<br>
-              samples: ${d.n_samples}<br>
-              contacts: ${d.n_contacts}<br>
-              ${d.target_start}-${d.target_end}
-            `);
+          tooltip.style('display', 'block').html(`
+            <strong>${series.label}</strong><br>
+            relative bin: ${d.relative_bin}<br>
+            log₂ median KR OE: ${d.log2_median_KR_OE.toFixed(3)}<br>
+            samples: ${d.n_samples}<br>
+            contacts: ${d.n_contacts}<br>
+            ${d.target_start}–${d.target_end}
+          `);
         })
-        .on('mousemove', event => {
-          tooltip
-            .style('left', `${event.offsetX + 12}px`)
-            .style('top', `${event.offsetY + 12}px`);
+        .on('mousemove', (event: MouseEvent) => {
+          tooltip.style('left', `${event.offsetX + 12}px`).style('top', `${event.offsetY + 12}px`);
         })
-        .on('mouseleave', () => {
-          tooltip.style('display', 'none');
-        });
+        .on('mouseleave', () => tooltip.style('display', 'none'));
     });
 
+    // Legend
     const legend = svg.append('g')
-	.attr('transform', `translate(${margin.left}, ${margin.top})`);
+      .attr('transform', `translate(${margin.left}, ${margin.top})`);
 
-      profileSeries.forEach((profile, index) => {
-	  const row = legend.append('g')
-	      .attr('transform', `translate(0, ${index * 22})`);
+    this.profileSeries.forEach((series, index) => {
+      const row = legend.append('g').attr('transform', `translate(0, ${index * 22})`);
+      row.append('line')
+        .attr('x1', 0).attr('x2', 24).attr('y1', 0).attr('y2', 0)
+        .attr('stroke', series.color).attr('stroke-width', 3);
+      row.append('text')
+        .attr('x', 32).attr('y', 4)
+        .attr('fill', '#b7bdd3').attr('font-size', 12)
+        .text(`${series.label} (n=${series.nSamples ?? 0})`);
+    });
 
-	  row.append('line')
-	      .attr('x1', 0)
-	      .attr('x2', 24)
-	      .attr('y1', 0)
-	      .attr('y2', 0)
-	      .attr('stroke', color(String(index)))
-	      .attr('stroke-width', 3);
+    // Threshold line — appended last so it sits on top
+    const threshG = svg.append('g').attr('class', 'threshold-group');
 
-	  row.append('text')
-	      .attr('x', 32)
-	      .attr('y', 4)
-	      .attr('fill', 'currentColor')
-	      .attr('font-size', 12)
-	      .text(`${profile.label} (n=${profile.nSamples ?? 0})`);
-      });
+    const threshLine = threshG.append('line')
+      .attr('x1', margin.left).attr('x2', width - margin.right)
+      .attr('y1', this.yScale(this.threshold)).attr('y2', this.yScale(this.threshold))
+      .attr('stroke', '#f59e0b').attr('stroke-width', 1.5).attr('stroke-dasharray', '6 3');
 
-     }
+    const threshLabel = threshG.append('text')
+      .attr('x', width - margin.right + 6).attr('y', this.yScale(this.threshold) + 4)
+      .attr('fill', '#f59e0b').attr('font-size', '11px').attr('font-weight', '700')
+      .text(`▶ ${this.threshold.toFixed(2)}`);
+
+    const dragHandle = threshG.append('rect')
+      .attr('x', margin.left).attr('y', this.yScale(this.threshold) - 8)
+      .attr('width', width - margin.left - margin.right).attr('height', 16)
+      .attr('fill', 'transparent').attr('cursor', 'ns-resize');
+
+    const updateThreshold = (newY: number) => {
+      const clamped = Math.max(margin.top, Math.min(height - margin.bottom, newY));
+      this.threshold = this.yScale.invert(clamped);
+      threshLine.attr('y1', clamped).attr('y2', clamped);
+      threshLabel.attr('y', clamped + 4).text(`▶ ${this.threshold.toFixed(2)}`);
+      dragHandle.attr('y', clamped - 8);
+      svg.selectAll<SVGCircleElement, ProfilePoint>('.profile-dot')
+        .attr('opacity', d => d.log2_median_KR_OE >= this.threshold ? 1 : 0.2);
+      this.emitSelected();
+    };
+
+    d3.drag<SVGRectElement, unknown>()
+      .on('drag', (event: d3.D3DragEvent<SVGRectElement, unknown, unknown>) => {
+        updateThreshold(event.y);
+      })(dragHandle as any);
+
+    this.emitSelected();
+  }
+
+  private emitSelected(): void {
+    const selected: ConstellationPoint[] = [];
+    this.profileSeries.forEach(series => {
+      series.data
+        .filter(d => d.log2_median_KR_OE >= this.threshold)
+        .forEach(d => selected.push({ ...d, seriesLabel: series.label, seriesColor: series.color }));
+    });
+    this.selectedBinsChange.emit(selected);
+  }
 }

@@ -1,3 +1,8 @@
+:host {
+  display: block;
+  position: relative;
+}
+
 .chart-wrap {
   position: relative;
   width: 100%;
@@ -9,13 +14,70 @@
   width: 100%;
 }
 
+/* ── Axes ─────────────────────────────────────────────────────────────────── */
+
+.axis text {
+  fill: #b7bdd3;
+  font-size: 11px;
+}
+
+.axis path,
+.axis line {
+  stroke: rgba(255, 255, 255, 0.15);
+}
+
+.axis-label {
+  fill: #b7bdd3;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Baseline (y=0) ───────────────────────────────────────────────────────── */
+
+.baseline {
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+/* ── Profile dots ─────────────────────────────────────────────────────────── */
+
+.profile-dot {
+  transition: opacity 0.15s ease;
+}
+
+/* ── Threshold line ───────────────────────────────────────────────────────── */
+
+.threshold-line {
+  stroke: #f59e0b;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
+}
+
+.threshold-label {
+  fill: #f59e0b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.threshold-group {
+  pointer-events: all;
+}
+
+/* ── Tooltip ──────────────────────────────────────────────────────────────── */
+
 .tooltip {
   position: absolute;
   pointer-events: none;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  padding: 8px 10px;
+  background: rgba(10, 11, 18, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 8px 12px;
   font-size: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  line-height: 1.7;
 }
+

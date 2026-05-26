@@ -115,38 +115,47 @@
   </p>
 
   <section *ngIf="profiles().length > 0" class="result-card">
-  <div class="result-summary">
-    <strong>Promoter profiles: {{ profiles().length }}</strong>
-    <span>max {{ MAX_PROFILES }}</span>
+    <div class="result-summary">
+      <strong>Promoter profiles: {{ profiles().length }}</strong>
+      <span>max {{ MAX_PROFILES }}</span>
 
-    <button class="query-button" type="button" (click)="promoterOpen.set(!promoterOpen())">
-      {{ promoterOpen() ? 'Hide promoter chart' : 'Show promoter chart' }}
-    </button>
+      <button class="query-button" type="button" (click)="promoterOpen.set(!promoterOpen())">
+        {{ promoterOpen() ? 'Hide promoter chart' : 'Show promoter chart' }}
+      </button>
 
-    <button class="query-button" type="button" (click)="resetProfiles()">
-      Reset promoter plot
-    </button>
-  </div>
+      <button class="query-button" type="button" (click)="resetProfiles()">
+        Reset promoter plot
+      </button>
+    </div>
 
-  <div class="profile-chips">
-    <button
-      class="profile-chip"
-      *ngFor="let profile of profiles(); let i = index"
-      type="button"
-      (click)="removeProfile(i)"
-    >
-      {{ profile.label }} ×
-    </button>
-  </div>
+    <div class="profile-chips">
+      <button
+        class="profile-chip"
+        *ngFor="let profile of profiles(); let i = index"
+        type="button"
+        (click)="removeProfile(i)"
+      >
+        {{ profile.label }} ×
+      </button>
+    </div>
 
-  <app-promoter-profile-chart
-    *ngIf="promoterOpen()"
-    [profiles]="profiles()"
-    [anchorName]="geneId()"
-    xLabel="Distance from promoter bin [in 10kbp bins]">
-  </app-promoter-profile-chart>
+    <app-promoter-profile-chart
+      *ngIf="promoterOpen()"
+      [profiles]="profiles()"
+      [anchorName]="geneId()"
+      (selectedBinsChange)="onSelectedBins($event)"
+      xLabel="Distance from promoter bin [in 10kbp bins]">
+    </app-promoter-profile-chart>
+
+    <app-constellation-chart
+      *ngIf="selectedBins.length > 0"
+      [selectedBins]="selectedBins"
+      [anchorName]="geneId()"
+    />
+
   </section>
 </section>
+  
 
 <!-- <section class="result-card"> -->
 <!--   <div class="result-summary"> -->

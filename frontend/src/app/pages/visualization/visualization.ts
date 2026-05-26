@@ -6,6 +6,8 @@ import { computed } from '@angular/core';
 
 import { PromoterProfileChartComponent } from '../../components/promoter-profile-chart/promoter-profile-chart';
 
+import { ConstellationChartComponent, ConstellationPoint } from '../../components/constellation-chart/constellation-chart';
+
 type MetadataRow = {
   [key: string]: any;
   AtlasID: string;
@@ -19,7 +21,11 @@ type MetadataRow = {
 @Component({
   selector: 'app-promoter-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, PromoterProfileChartComponent],
+    imports: [CommonModule,
+	      FormsModule,
+	      PromoterProfileChartComponent,
+	      ConstellationChartComponent,
+	     ],
   templateUrl: './visualization.html',
   styleUrl: './visualization.css'
 })
@@ -67,6 +73,12 @@ export class PromoterProfileComponent implements OnInit {
 	    return true;
 	}).length;
     });
+
+    selectedBins: ConstellationPoint[] = [];
+    
+    onSelectedBins(bins: ConstellationPoint[]): void {
+	this.selectedBins = bins;
+    }
 
   constructor(private http: HttpClient) {}
 
