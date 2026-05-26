@@ -61,7 +61,7 @@ export class Home implements OnInit {
 
     firstReleaseBlocks = [
 	{ label: 'Hi-C Collection browser',              color: '#9333ea' },
-	{ label: 'Fully integrated curation',            color: '#d946ef' },
+	{ label: 'chromAPI demo',            color: '#d946ef' },
 	{ label: 'Subcompartment visualization with IGV', color: '#ff8f6b' },
 	{ label: 'Downloadable mcool files',             color: '#38bdf8' },
     ];
