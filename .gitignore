@@ -19,4 +19,4 @@ bak/
 .DS_Store
 
 # Dev scripts
-**/test*.py
+**/test*.py.env.prod
