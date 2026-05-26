@@ -11,7 +11,7 @@ from pathlib import Path
 import boto3
 import polars as pl
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse
 
 from config import BIGBED_SUBCOMP_ROOT
 from state import state
@@ -87,91 +87,19 @@ async def download_mcool(atlas_id: str):
     atlas_entry = atlas_id_to_entry(atlas_id)
     s3 = get_s3_client()
     key = find_mcool_key(s3, atlas_entry)
+    filename = os.path.basename(key)
 
-    url = s3.generate_presigned_url(
-        ClientMethod="get_object",
-        Params={
-            "Bucket": S3_BUCKET,
-            "Key": key,
-        },
-        ExpiresIn=3600,
+    s3_response = s3.get_object(Bucket=S3_BUCKET, Key=key)
+
+    return StreamingResponse(
+        s3_response["Body"].iter_chunks(chunk_size=1024 * 1024),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(s3_response["ContentLength"]),
+        }
     )
 
-    return RedirectResponse(url=url, status_code=302)
-
-# """
-# File handling endpoints for the Atlas API.
-# """
-# import os
-# from pathlib import Path
-
-# from fastapi import APIRouter, HTTPException
-# from fastapi.responses import FileResponse
-
-# from state import state, get_app_statoe
-
-# router = APIRouter(tags=["files"])
-# @router.get("/{atlas_id}/mcool",
-#             summary="Download .mcool file for a given Atlas ID.",
-#             description="Download the .mcool file corresponding to the specified Atlas ID. The .mcool file contains the Hi-C contact matrix data for the map associated with the Atlas ID. If the .mcool file is not found for the given Atlas ID, a 404 error is returned."
-# )
-# async def download_mcool(atlas_id: str):
-#     path = os.path.join(MCOOL_ROOT, f"{atlas_id}.mcool")
-
-#     if not os.path.isfile(path):
-#         raise HTTPException(404, f".mcool file for {atlas_id} not found")
-
-#     return FileResponse(
-#         path,
-#         media_type="application/octet-stream",
-#         filename=f"{atlas_id}.mcool",
-#     )
-
-# @router.get("/{atlas_id}/hic")
-# async def download_hic(atlas_id: str):
-#     path = os.path.join(HIC_ROOT, f"{atlas_id}.hic")
-
-#     if not os.path.isfile(path):
-#         raise HTTPException(404, f".hic file for {atlas_id} not found")
-
-#     return FileResponse(
-#         path,
-#         media_type="application/octet-stream",
-#         filename=f"{atlas_id}.hic",
-#     )
-############################################################################
-#################### Subcompartment file endpoint ##########################
-############################################################################
-
-# def find_subcomp_bigbed(atlas_id: str) -> Path:
-#     root = Path(BIGBED_SUBCOMP_ROOT).resolve()
-
-#     if not root.exists():
-#         raise HTTPException(
-#             status_code=500,
-#             detail=f"Subcompartment BigBed directory does not exist: {root}"
-#         )
-
-#     candidates = [
-#         root / f"{atlas_id}.bb",
-#         root / f"{atlas_id}.bigBed",
-#         root / f"{atlas_id}_subcompartments.bb",
-#         root / f"{atlas_id}.subcompartments.bb",
-#     ]
-
-#     for path in candidates:
-#         if path.is_file():
-#             return path.resolve()
-
-#     wildcard_matches = list(root.glob(f"{atlas_id}*.bb"))
-
-#     if wildcard_matches:
-#         return wildcard_matches[0].resolve()
-
-#     raise HTTPException(
-#         status_code=404,
-#         detail=f"Subcompartment BigBed file for {atlas_id} not found"o
-#     )
 
 @router.get(
     "/{atlas_id}/subcompartments.bb",
