@@ -94,14 +94,16 @@ export class Browse implements OnInit {
   pageSize = signal(50);
   pageSizeOptions = [10, 25, 50, 100, 250];
 
-  sortField = signal<keyof BrowseRow>('AtlasID');
-  sortDirection = signal<'asc' | 'desc'>('asc');
+    sortField = signal<keyof BrowseRow>('AtlasID');
+    sortDirection = signal<'asc' | 'desc'>('asc');
+
+    higlassEnabled = signal(false); // set to true when ready
 
   columns = signal<ColumnDef[]>([
     { key: 'AtlasID', label: 'AtlasID', visible: true, always: true },
-    { key: 'AtlasEntry', label: 'AtlasEntry', visible: false, always: false },
-    { key: 'AtlasCellLineage', label: 'Cell line', visible: true, always: false },
-    { key: 'DiseaseType', label: 'Disease type', visible: true, always: false },
+    { key: 'AtlasEntry', label: 'AtlasEntry', visible: true, always: false },
+    { key: 'AtlasCellLineage', label: 'Cell lineage', visible: false, always: false },
+    { key: 'DiseaseType', label: 'Disease type', visible: false, always: false },
 
     { key: 'AtlasOrgan', label: 'Organ', visible: false, always: false },
     { key: 'AtlasCellType', label: 'Cell type', visible: false, always: false },

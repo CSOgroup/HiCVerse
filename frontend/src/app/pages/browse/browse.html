@@ -2,7 +2,7 @@
   <div class="page-header">
     <h1 class="page-title">Hi-C collection</h1>
     <p class="page-subtitle">
-      Explore full metadata and QC statistics. Download maps in .hic and .mcool formats.
+      Explore full collection, metadata, QC statistics and selected maps in .mcool format. Press Show column selection to see all available metadata fields.
     </p>
   </div>
 
@@ -135,6 +135,10 @@
         />
         {{ col.label }}
       </label>
+        <label class="column-toggle" style="color: #999; cursor: not-allowed;">
+    <input type="checkbox" disabled />
+    HiGlass <span style="font-size: 0.8em;">(next release)</span>
+  </label>
     </div>
   </div>
 
@@ -155,8 +159,7 @@
               </span>
             </th>
             <th>Source Link</th>
-            <th>Download File</th>
-	    <th>HiGlass</th>
+            <th>Fetch .mcool</th>
           </tr>
         </thead>
 
@@ -203,11 +206,6 @@
             <td class="download-cell">
               <a [href]="mcoolDownloadLink(row)" download>mcool</a>
             </td>
-	    <td>
-	      <button class="btn btn-secondary" type="button" (click)="openHiglass(row)">
-		View in HiGlass
-	      </button>
-	    </td>	    
           </tr>
         </tbody>
       </table>
