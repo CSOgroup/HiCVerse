@@ -1,0 +1,127 @@
+services:
+  traefik:
+    image: traefik@sha256:6b9cbca6fac42ab0075f5437d8dc1685cfd188626d8d515839ea94f8b6271c42
+    container_name: hicverse-traefik
+    command:
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "${TRAEFIK_HTTP_PORT}:80"
+      - "${TRAEFIK_DASHBOARD_PORT}:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: hicverse-frontend
+    ports:
+      - "4200:4200"
+    volumes:
+      - "./frontend:/app"
+      - "frontend_node_modules:/app/node_modules"
+    environment:
+      - "MODE=${APP_MODE}"
+    command:
+      [
+        "npm",
+        "run",
+        "start",
+        "--",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "4200",
+        "--poll",
+        "2000"
+      ]
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.services.frontend.loadbalancer.server.port=4200"
+
+  chromapi:
+    build:
+      context: ./chromapi
+    container_name: hicverse-chromapi
+    working_dir: /app
+    volumes:
+      - "./data:/data"
+      - "./chromapi:/app"
+      - "${HOME}/.aws:/root/.aws:ro"
+    environment:
+      - "PYTHONPATH=/app"
+      - "APP_MODE=${APP_MODE}"
+      - "DATA_ROOT=${DATA_ROOT}"
+      - "JOBS_DIR=${JOBS_DIR}"
+      - "REDIS_URL=redis://redis:6379/0"
+      - "S3HV_BUCKET=${S3HV_BUCKET}"
+      - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
+      - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
+      - "AWS_HV_PROFILE_RW=${AWS_HV_PROFILE_RW}"
+      
+    ports:
+      - "${API_PORT}:12000"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.chromapi.rule=PathPrefix(`/api`)"
+      - "traefik.http.routers.chromapi.entrypoints=web"
+      - "traefik.http.routers.chromapi.priority=10"
+      - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
+    depends_on:
+      - redis
+
+  higlass:
+    image: higlass/higlass-docker
+    container_name: higlass-hicverse
+    ports:
+      - "${HIGLASS_PORT}:80"
+    volumes:
+      - "./higlass/prod_db/data:/data"
+      - "./higlass/prod_db/tmp:/tmp"
+    environment:
+      - "SITE_URL=${HIGLASS_URL}"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: hicverse-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  celery-worker:
+    build:
+      context: ./chromapi
+    container_name: hicverse-celery
+    working_dir: /app
+    command: >
+      celery -A worker:celery_app worker
+      --loglevel=INFO
+      --pool=threads
+      --concurrency=${CELERY_CONCURRENCY}
+    volumes:
+      - "./data:/data"
+      - "./chromapi:/app"
+      - "${HOME}/.aws:/root/.aws:ro"      
+    environment:
+      - "PYTHONPATH=/app"
+      - "REDIS_URL=redis://redis:6379/0"
+      - "DATA_ROOT=${DATA_ROOT}"
+      - "JOBS_DIR=${JOBS_DIR}"
+      - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS}"
+      - "S3HV_BUCKET=${S3HV_BUCKET}"
+      - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
+      - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
+      - "AWS_HV_PROFILE_RW=${AWS_HV_PROFILE_RW}"
+
+volumes:
+  frontend_node_modules:
