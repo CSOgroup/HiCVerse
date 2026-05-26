@@ -11,7 +11,6 @@ DATA_ROOT = Path(os.environ["DATA_ROOT"])
 JOBS_DIR = Path(os.environ["JOBS_DIR"])
 
 USE_S3 = os.environ['USE_S3'].lower() if 'USE_S3' in os.environ else 'false'
-
 if USE_S3 in ['true', '1', 'yes']:
     USE_S3 = True
 else:
@@ -34,7 +33,6 @@ else:
 print(f"Using S3: {USE_S3}")
 print(f"PQ_DB: {PQ_DB}")
 
-USE_S3 = os.environ.get("USE_S3") 
 S3HV_BUCKET = os.environ.get("S3HV_BUCKET")
 S3HV_ENDPOINT = os.environ.get("S3HV_ENDPOINT")
 AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
