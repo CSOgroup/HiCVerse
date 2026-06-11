@@ -31,14 +31,12 @@ services:
     container_name: hicverse-chromapi
     volumes:
       - "./data:/data"
-      - "${HIC_PUBLIC_PATH}:/hic_public"
       - "${HOME}/.aws:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "APP_MODE=${APP_MODE}"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
-      - "HIC_PUBLIC_ROOT=/hic_public"
       - "REDIS_URL=redis://redis:6379/0"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
@@ -73,13 +71,11 @@ services:
     volumes:
       - "./data:/data"
       - "./chromapi:/app"
-      - "${HIC_PUBLIC_PATH}:/hic_public"
     environment:
       - "PYTHONPATH=/app"
       - "REDIS_URL=redis://redis:6379/0"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
-      - "HIC_PUBLIC_ROOT=/hic_public"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
     depends_on:
       - redis
