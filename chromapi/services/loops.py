@@ -429,30 +429,6 @@ def finalize_loop_annotation_job(
     chunk_dir: str | Path,
     output_dir: str | Path,
     summary_df: pl.DataFrame | None = None,
-) -> dict:
-    chunk_dir = Path(chunk_dir)
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    merged_parquet = output_dir / "annotated_loops.parquet"
-    merged_tsv_gz = output_dir / "annotated_loops.tsv.gz"
-
-    merge_loop_chunks_to_parquet(chunk_dir, merged_parquet)
-    parquet_to_tsv_gz(merged_parquet, merged_tsv_gz)
-
-    if summary_df is not None:
-        summary_df.write_parquet(output_dir / "summary.parquet")
-
-    return {
-        "merged_parquet": str(merged_parquet),
-        "merged_tsv_gz": str(merged_tsv_gz),
-        "summary_path": str(output_dir / "summary.parquet") if summary_df is not None else None,
-    }
-
-def finalize_loop_annotation_job(
-    chunk_dir: str | Path,
-    output_dir: str | Path,
-    summary_df: pl.DataFrame | None = None,
     job_id: str | None = None,
     chrom: str | None = None,
     resolution: str | None = None,

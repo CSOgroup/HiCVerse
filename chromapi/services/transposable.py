@@ -1,0 +1,85 @@
+"""
+Service for querying intact L1 transposable element contact profiles.
+
+Uses the generic pixel-neighborhood query engine from pixel_interactions,
+anchored via the L1INTACT_LOOKUP table (UID → 10kbp BinID).
+"""
+from typing import Iterable
+
+import polars as pl
+from fastapi import HTTPException
+
+from state import state
+from services.pixel_interactions import (
+    ensure_metadata_loaded,
+    load_bins,
+    query_anchor_neighborhood,
+)
+
+
+def resolve_l1intact_anchor(uid: str) -> tuple[str, list[int]]:
+    ensure_metadata_loaded()
+
+    if uid not in state.L1INTACT_LOOKUP:
+        raise HTTPException(404, f"Unknown intact L1 UID: {uid}")
+
+    bin_id = int(state.L1INTACT_LOOKUP[uid])
+    bins = load_bins("10kbp")
+
+    hit = bins.filter(pl.col("BinID") == bin_id).select("chrom")
+    if hit.is_empty():
+        raise HTTPException(404, f"No chromosome found for BinID {bin_id}")
+
+    chrom = hit["chrom"][0]
+    return chrom, [bin_id]
+
+
+def query_l1intact_contact_profile(
+    uid: str,
+    samples: str | Iterable[str],
+    max_bin_distance: int = 100,
+    value: str = "KR_OE",
+) -> pl.DataFrame:
+
+    chrom, anchor_bins = resolve_l1intact_anchor(uid)
+    anchor_bin = anchor_bins[0]
+
+    contacts = query_anchor_neighborhood(
+        chrom=chrom,
+        anchor_bin_ids=anchor_bins,
+        samples=samples,
+        resolution="10kbp",
+        max_bin_distance=max_bin_distance,
+        values=[value],
+    )
+
+    if contacts.is_empty():
+        return contacts
+
+    return (
+        contacts
+        .with_columns([
+            pl.when(pl.col("BinID1") == anchor_bin)
+            .then(pl.col("BinID2"))
+            .otherwise(pl.col("BinID1"))
+            .alias("target_bin"),
+        ])
+        .with_columns([
+            (pl.col("target_bin") - anchor_bin).alias("relative_bin"),
+        ])
+        .group_by(["target_bin", "relative_bin"])
+        .agg([
+            pl.col(value).median().alias(f"median_{value}"),
+            pl.col(value).count().alias("n_contacts"),
+            pl.col("AtlasID").n_unique().alias("n_samples"),
+        ])
+        .with_columns([
+            pl.when(pl.col(f"median_{value}") > 0)
+            .then(pl.col(f"median_{value}").log(base=2))
+            .otherwise(None)
+            .alias(f"log2_median_{value}"),
+            pl.lit(uid).alias("l1_uid"),
+            pl.lit(anchor_bin).alias("anchor_bin"),
+        ])
+        .sort("relative_bin")
+    )
