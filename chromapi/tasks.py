@@ -3,7 +3,6 @@ import logging
 from worker import celery_app
 from models.chrom import ChromosomeExportRequest
 from services.chromosome_export import chromosome_export_to_parquet
-from services.common import ensure_state_loaded
 
 logger = logging.getLogger(__name__)
 
