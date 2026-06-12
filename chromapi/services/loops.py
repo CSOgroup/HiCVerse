@@ -14,9 +14,10 @@ from config import (
     META_MASTER,
     PQ_DB,
     BIN_TABLES_PATHS,
+    USE_S3,
+    POLARS_S3_OPTIONS,
 )
-
-PQ_DB = Path(PQ_DB)  # ensure it's a Path object
+from services.common import join_uri, grouped_parquet_path
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
 GROUP_SIZE = 50
@@ -61,25 +62,25 @@ def validate_resolution(resolution: str) -> None:
         raise HTTPException(400, f"Unsupported resolution: {resolution}")
 
 
-def resolution_dir(resolution: str) -> Path:
-    validate_resolution(resolution)
-    return Path(PQ_DB) / resolution
-
-
 def group_num_from_id(chromapi_id: int, group_size: int = GROUP_SIZE) -> int:
     return chromapi_id // group_size
 
 
-def group_path(chrom: str, chromapi_id: int, resolution: str = "10kbp") -> Path:
-    group_num = group_num_from_id(chromapi_id)
-    return resolution_dir(resolution) / chrom / f"group_{group_num:03d}.parquet"
+def group_path(chrom: str, chromapi_id: int, resolution: str = "10kbp") -> str:
+    validate_resolution(resolution)
+    return grouped_parquet_path(join_uri(PQ_DB, resolution), chrom, chromapi_id, GROUP_SIZE)
 
 
 def chrom_group_paths(chrom: str, resolution: str = "10kbp") -> list[str]:
-    chrom_dir = resolution_dir(resolution) / chrom
-    if not chrom_dir.exists():
+    validate_resolution(resolution)
+    chrom_dir = join_uri(PQ_DB, resolution, chrom)
+    if USE_S3:
+        # Return a glob pattern; Polars scan_parquet accepts wildcards for S3
+        return [f"{chrom_dir}/group_*.parquet"]
+    chrom_path = Path(str(chrom_dir))
+    if not chrom_path.exists():
         return []
-    return sorted(str(p) for p in chrom_dir.glob("group_*.parquet"))
+    return sorted(str(p) for p in chrom_path.glob("group_*.parquet"))
 
 
 def normalize_loop_table(
@@ -344,7 +345,7 @@ def query_loops_bedpe_chr_to_chunks(
                 continue
 
             part = (
-                pl.scan_parquet(paths)
+                pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
                 .select(
                     [
                         pl.col("BinID1").cast(pl.Int32),
@@ -461,15 +462,3 @@ def finalize_loop_annotation_job(
         "merged_tsv_gz": str(merged_tsv_gz),
         "summary_json": str(summary_json) if summary_df is not None else None,
     }
-
-# qucik test
-# loops = '/mnt/ndata/karol/atlas_hic_public/master_loops/loops_autoX_loopID.tsv'
-# loops_df = pl.read_csv(loops, separator='\t').filter(pl.col("chrom1") == "chr22")
-    
-# ## can you write a test for query_loops_bedpe_chr_to_chunks that uses a small synthetic loops_df and checks that the output chunk files are correct?
-# t = query_loops_bedpe_chr_to_chunks(
-#     loops_df=loops_df,
-#     chrom="chr22",
-#     out_dir="/mnt/ndata/karol/atlas_hic_public/master_loops/test_chr22_loops/",
-#     resolution="10kbp",
-# )

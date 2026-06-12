@@ -40,13 +40,6 @@ BIGBED_SUBCOMP_ROOT = META_DIR / "subcomp_bigBed"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
 ATLAS_ID_FILE = META_DIR / "atlas_id.tsv"
 
-# # metadata local storage
-# META_MASTER = Path(META_DIR) / "MasterTable_full_metadata.csv"
-# META_HIGLASS = Path(META_DIR) / "MasterTable_HiGlass_viewconfigs.tsv"
-# BIGBED_SUBCOMP_ROOT = Path(Path(META_DIR)) / "subcomp_bigBed"
-# MCOOL_FILE_ATT = Path(META_DIR) / "master_mcool_fileInfo_20260127.tsv"
-#ATLAS_ID_FILE = os.path.join(META_DIR, "atlas_id.tsv")
-
 MAX_PIXEL_QUERY_SIZE = 200
 MAX_REGION_SIZE = 50_000_000
 DEFAULT_RESOLUTION = 50000
@@ -94,6 +87,3 @@ VALUE_COLUMNS = [
     "KR_OE",
 ]
 
-#MCOOL_ROOT = os.path.join(HIC_PUBLIC, "master_mcoolMaps")
-#MCOOL_S3_BUCKET = os.environ.get("MCOOL_S3_BUCKET")
-#HIC_ROOT = os.path.join(HIC_PUBLIC_ROOT, "master_hicMaps")

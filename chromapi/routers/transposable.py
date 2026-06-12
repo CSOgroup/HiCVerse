@@ -87,6 +87,13 @@ async def query_l1intact_profile(
             value=value,
         )
 
+        if df.is_empty():
+            raise HTTPException(
+                404,
+                f"No contacts found for L1 UID '{uid}' with the selected sample filters. "
+                "Try broadening filters or checking the UID.",
+            )
+
         return {
             "uid": uid,
             "filters": {

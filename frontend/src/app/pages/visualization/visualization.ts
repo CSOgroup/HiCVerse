@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { computed } from '@angular/core';
+import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest, debounceTime, skip } from 'rxjs';
 
 import { PromoterProfileChartComponent } from '../../components/promoter-profile-chart/promoter-profile-chart';
 
@@ -56,6 +57,8 @@ export class PromoterProfileComponent implements OnInit {
     l1Uid = signal('UID-107');
     l1Profiles = signal<any[]>([]);
     l1Loading = signal(false);
+    l1Suggestions = signal<string[]>([]);
+    l1Error = signal('');
 
     promoterOpen = signal(true);
     l1Open = signal(true);
@@ -80,19 +83,42 @@ export class PromoterProfileComponent implements OnInit {
 	this.selectedBins = bins;
     }
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) {
+    // When any metadata filter dropdown changes, re-run existing profiles automatically.
+    // Gene / L1-UID text inputs are NOT watched here — those only reload on explicit click.
+    combineLatest([
+      toObservable(this.atlasSampleType),
+      toObservable(this.atlasCellLineage),
+      toObservable(this.atlasCellType),
+      toObservable(this.diseaseType),
+      toObservable(this.cancerType),
+    ]).pipe(
+      skip(1),           // ignore the initial synchronous emission on construction
+      debounceTime(250), // coalesce rapid multi-filter changes into one request
+      takeUntilDestroyed(),
+    ).subscribe(() => {
+      if (this.profiles().length > 0) {
+        this.resetProfiles();
+        this.loadProfile();
+      }
+      if (this.l1Profiles().length > 0) {
+        this.resetL1Profiles();
+        this.loadL1Profile();
+      }
+    });
+  }
 
   ngOnInit() {
     this.loadMetadataOptions();
   }
     loadL1Profile() {
 	if (this.l1Profiles().length >= this.MAX_PROFILES) {
-	    this.error.set(`Maximum ${this.MAX_PROFILES} L1 profiles reached.`);
+	    this.l1Error.set(`Maximum ${this.MAX_PROFILES} L1 profiles reached.`);
 	    return;
 	}
 
 	this.l1Loading.set(true);
-	this.error.set('');
+	this.l1Error.set('');
 
 	const params: any = {
 	    uid: this.l1Uid(),
@@ -122,14 +148,14 @@ export class PromoterProfileComponent implements OnInit {
 		    this.l1Loading.set(false);
 		},
 		error: err => {
-		    this.error.set(err?.error?.detail ?? 'Failed to load L1 profile');
+		    this.l1Error.set(err?.error?.detail ?? 'Failed to load L1 profile');
 		    this.l1Loading.set(false);
 		},
 	    });
     }
     resetL1Profiles() {
 	this.l1Profiles.set([]);
-	this.error.set('');
+	this.l1Error.set('');
     }
 
     removeL1Profile(index: number) {
@@ -324,6 +350,25 @@ export class PromoterProfileComponent implements OnInit {
     selectGene(gene: string) {
 	this.geneId.set(gene);
 	this.geneSuggestions.set([]);
+    }
+
+    loadL1Suggestions() {
+	const q = this.l1Uid().trim();
+	if (q.length < 1) {
+	    this.l1Suggestions.set([]);
+	    return;
+	}
+	this.http.get<any>('/api/v1/transposable/l1_ids/autocomplete', {
+	    params: { q, limit: 20 }
+	}).subscribe({
+	    next: res => this.l1Suggestions.set(res.uids ?? []),
+	    error: () => this.l1Suggestions.set([]),
+	});
+    }
+
+    selectL1(uid: string) {
+	this.l1Uid.set(uid);
+	this.l1Suggestions.set([]);
     }
 
     // selectedSampleCount = computed(() => {

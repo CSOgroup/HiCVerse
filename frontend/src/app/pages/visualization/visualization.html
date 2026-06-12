@@ -5,9 +5,6 @@
     <p class="subtitle">
       Query promoter contact profile given genomic distance for selected groups. Limited to 5 Mb distance. Plotted value: median contact frequency (KR normalzied observed / expected), log2 scaled.
     </p>
-    <p class="subtitle">
-    
-		</p>
   </header>
   <div class="controls-card">
     <div class="controls-layout">
@@ -103,7 +100,7 @@
           (click)="loadProfile()"
           [disabled]="loading() || selectedSampleCount() === 0"
 	  >
-          {{ loading() ? 'Loading…' : 'Add promoter profile' }}
+          {{ loading() ? 'Loading...' : 'Add promoter profile' }}
 	</button>
       </div>
 
@@ -154,59 +151,82 @@
     />
 
   </section>
+
+  <div class="controls-card">
+    <div class="controls-layout">
+      <div class="filter-panel">
+        <div class="query-row">
+          <label class="autocomplete-wrapper">
+            <span>Intact L1 UID</span>
+            <input
+              [ngModel]="l1Uid()"
+              (ngModelChange)="l1Uid.set($event); loadL1Suggestions()"
+              placeholder="UID-107"
+              autocomplete="off"
+            />
+            <div *ngIf="l1Suggestions().length > 0" class="autocomplete-box">
+              <button
+                type="button"
+                *ngFor="let uid of l1Suggestions()"
+                (click)="selectL1(uid)"
+              >
+                {{ uid }}
+              </button>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="action-panel">
+        <div class="sample-count">
+          Selected samples:
+          <strong>{{ selectedSampleCount() }}</strong>
+        </div>
+        <button
+          class="query-button"
+          type="button"
+          (click)="loadL1Profile()"
+          [disabled]="l1Loading() || selectedSampleCount() === 0"
+        >
+          {{ l1Loading() ? 'Loading...' : 'Add L1 profile' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p *ngIf="l1Error()" class="error-message">{{ l1Error() }}</p>
+
+  <section *ngIf="l1Profiles().length > 0" class="result-card">
+    <div class="result-summary">
+      <strong>Intact L1 profiles: {{ l1Profiles().length }}</strong>
+      <span>max {{ MAX_PROFILES }}</span>
+
+      <button class="query-button" type="button" (click)="l1Open.set(!l1Open())">
+        {{ l1Open() ? 'Hide L1 chart' : 'Show L1 chart' }}
+      </button>
+
+      <button class="query-button" type="button" (click)="resetL1Profiles()">
+        Reset L1 plot
+      </button>
+    </div>
+
+    <div class="profile-chips">
+      <button
+        class="profile-chip"
+        *ngFor="let profile of l1Profiles(); let i = index"
+        type="button"
+        (click)="removeL1Profile(i)"
+      >
+        {{ profile.label }} ×
+      </button>
+    </div>
+
+    <app-promoter-profile-chart
+      *ngIf="l1Open()"
+      [profiles]="l1Profiles()"
+      [anchorName]="l1Uid()"
+      xLabel="Distance from intact L1 bin [in 10kbp bins]">
+    </app-promoter-profile-chart>
+  </section>
+
 </section>
-  
-
-<!-- <section class="result-card"> -->
-<!--   <div class="result-summary"> -->
-<!--     <strong>Intact L1 profiles: {{ l1Profiles().length }}</strong> -->
-<!--     <span>max {{ MAX_PROFILES }}</span> -->
-
-<!--     <button -->
-<!--       class="query-button" -->
-<!--       type="button" -->
-<!--       *ngIf="l1Profiles().length > 0" -->
-<!--       (click)="l1Open.set(!l1Open())" -->
-<!--     > -->
-<!--       {{ l1Open() ? 'Hide intact L1 chart' : 'Show intact L1 chart' }} -->
-<!--     </button> -->
-
-<!--     <button class="query-button" type="button" (click)="resetL1Profiles()"> -->
-<!--       Clear intact L1 profiles -->
-<!--     </button> -->
-<!--   </div> -->
-
-<!--   <div class="controls-grid"> -->
-<!--     <label> -->
-<!--       <span>Intact L1 UID</span> -->
-<!--       <input -->
-<!--         [ngModel]="l1Uid()" -->
-<!--         (ngModelChange)="l1Uid.set($event)" -->
-<!--         placeholder="UID-107" -->
-<!--       /> -->
-<!--     </label> -->
-
-<!--     <button class="query-button" (click)="loadL1Profile()" [disabled]="l1Loading()"> -->
-<!--       {{ l1Loading() ? 'Loading…' : 'Add intact L1 profile' }} -->
-<!--     </button> -->
-<!--   </div> -->
-
-<!--   <div class="profile-chips" *ngIf="l1Profiles().length > 0"> -->
-<!--     <button -->
-<!--       class="profile-chip" -->
-<!--       *ngFor="let profile of l1Profiles(); let i = index" -->
-<!--       type="button" -->
-<!--       (click)="removeL1Profile(i)" -->
-<!--     > -->
-<!--       {{ profile.label }} × -->
-<!--     </button> -->
-<!--   </div> -->
-
-  <!-- <app-promoter-profile-chart -->
-  <!--   *ngIf="l1Profiles().length > 0 && l1Open()" -->
-  <!--   [profiles]="l1Profiles()" -->
-  <!--   [anchorName]="l1Uid()" -->
-  <!--   xLabel="Distance from intact L1 bin [in 10kbp bins]"> -->
-  <!-- </app-promoter-profile-chart> -->
-  <!-- </section> -->
-
