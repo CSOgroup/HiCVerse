@@ -6,6 +6,9 @@ import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, debounceTime, skip } from 'rxjs';
 
 import { PromoterProfileChartComponent } from '../../components/promoter-profile-chart/promoter-profile-chart';
+import { PromoterHeatmapComponent } from '../../components/promoter-heatmap/promoter-heatmap';
+import { RegionCompareComponent } from '../../components/region-compare/region-compare';
+import { RankProfileComponent } from '../../components/rank-profile/rank-profile';
 
 import { ConstellationChartComponent, ConstellationPoint } from '../../components/constellation-chart/constellation-chart';
 
@@ -17,6 +20,7 @@ type MetadataRow = {
   DiseaseType: string;
   CancerType: string;
   AtlasSampleType: string;
+  AtlasOrgan: string;
 };
 
 @Component({
@@ -25,6 +29,9 @@ type MetadataRow = {
     imports: [CommonModule,
 	      FormsModule,
 	      PromoterProfileChartComponent,
+	      PromoterHeatmapComponent,
+	      RegionCompareComponent,
+	      RankProfileComponent,
 	      ConstellationChartComponent,
 	     ],
   templateUrl: './visualization.html',
@@ -39,6 +46,7 @@ export class PromoterProfileComponent implements OnInit {
     diseaseType = signal('');
     cancerType = signal('');
     atlasSampleType = signal('');
+    atlasOrgan = signal('');
 
     result = signal<any | null>(null);
     MAX_PROFILES = 5;
@@ -53,6 +61,7 @@ export class PromoterProfileComponent implements OnInit {
     diseaseTypes = signal<string[]>([]);
     cancerTypes = signal<string[]>([]);
     sampleTypes = signal<string[]>([]);
+    organTypes = signal<string[]>([]);
 
     l1Uid = signal('UID-107');
     l1Profiles = signal<any[]>([]);
@@ -62,6 +71,12 @@ export class PromoterProfileComponent implements OnInit {
 
     promoterOpen = signal(true);
     l1Open = signal(true);
+
+    heatmapData = signal<any | null>(null);
+    heatmapLoading = signal(false);
+    heatmapError = signal('');
+    heatmapOpen = signal(true);
+    heatmapSortBy = signal<'lineage' | 'cellType' | 'disease' | 'organ'>('lineage');
     geneSuggestions = signal<string[]>([]);
     geneSuggestLoading = signal(false);
 
@@ -73,6 +88,7 @@ export class PromoterProfileComponent implements OnInit {
 	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
 	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
 	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
+	    if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
 	    return true;
 	}).length;
     });
@@ -92,18 +108,26 @@ export class PromoterProfileComponent implements OnInit {
       toObservable(this.atlasCellType),
       toObservable(this.diseaseType),
       toObservable(this.cancerType),
+      toObservable(this.atlasOrgan),
     ]).pipe(
       skip(1),           // ignore the initial synchronous emission on construction
       debounceTime(250), // coalesce rapid multi-filter changes into one request
       takeUntilDestroyed(),
     ).subscribe(() => {
       if (this.profiles().length > 0) {
+        const prevGenes = this.profiles().map((p: any) => p.geneId as string);
         this.resetProfiles();
-        this.loadProfile();
+        this.loading.set(true);
+        prevGenes.forEach(geneId => this.doLoadProfile(geneId));
       }
       if (this.l1Profiles().length > 0) {
+        const prevUids = this.l1Profiles().map((p: any) => p.uid as string);
         this.resetL1Profiles();
-        this.loadL1Profile();
+        this.l1Loading.set(true);
+        prevUids.forEach(uid => this.doLoadL1Profile(uid));
+      }
+      if (this.heatmapData() !== null) {
+        this.loadHeatmap();
       }
     });
   }
@@ -116,35 +140,31 @@ export class PromoterProfileComponent implements OnInit {
 	    this.l1Error.set(`Maximum ${this.MAX_PROFILES} L1 profiles reached.`);
 	    return;
 	}
-
 	this.l1Loading.set(true);
 	this.l1Error.set('');
+	this.doLoadL1Profile(this.l1Uid());
+    }
 
+    private doLoadL1Profile(uid: string) {
 	const params: any = {
-	    uid: this.l1Uid(),
+	    uid,
 	    max_bin_distance: String(this.maxBinDistance()),
 	};
-
 	if (this.atlasCellType()) params.AtlasCellType = this.atlasCellType();
 	if (this.atlasCellLineage()) params.AtlasCellLineage = this.atlasCellLineage();
 	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
 	if (this.cancerType()) params.CancerType = this.cancerType();
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
+	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
 	this.http.get('/api/v1/transposable/query_l1intact_profile', { params })
 	    .subscribe({
 		next: (result: any) => {
 		    const nSamples = this.getProfileSampleCount(result);
-
 		    this.l1Profiles.update(items => [
 			...items,
-			{
-			    label: this.buildL1ProfileLabel(params),
-			    result,
-			    nSamples,
-			}
+			{ label: this.buildL1ProfileLabel(params), result, nSamples, uid },
 		    ]);
-
 		    this.l1Loading.set(false);
 		},
 		error: err => {
@@ -172,9 +192,8 @@ export class PromoterProfileComponent implements OnInit {
 	    params.DiseaseType,
 	    params.CancerType,
 	    params.AtlasSampleType,
-	]
-	    .filter(Boolean)
-	    .join(' · ');
+	    params.AtlasOrgan,
+	].filter(Boolean).join(' · ');
     }
 
   loadMetadataOptions() {
@@ -189,6 +208,7 @@ export class PromoterProfileComponent implements OnInit {
           DiseaseType: row.DiseaseType ?? '',
           CancerType: row.CancerType ?? '',
           AtlasSampleType: row.AtlasSampleType ?? '',
+          AtlasOrgan: row.AtlasOrgan ?? '',
         }));
 
         this.metadata.set(rows);
@@ -198,6 +218,7 @@ export class PromoterProfileComponent implements OnInit {
         this.diseaseTypes.set(this.uniqueValues('DiseaseType'));
         this.cancerTypes.set(this.uniqueValues('CancerType'));
         this.sampleTypes.set(this.uniqueValues('AtlasSampleType'));
+        this.organTypes.set(this.uniqueValues('AtlasOrgan'));
 
         this.metadataLoading.set(false);
       },
@@ -211,16 +232,8 @@ export class PromoterProfileComponent implements OnInit {
 
     getProfileSampleCount(result: any): number {
 	const rows = Array.isArray(result) ? result : result?.data;
-
-	if (!Array.isArray(rows) || rows.length === 0) {
-	    return 0;
-	}
-
-	return Math.max(
-	    ...rows
-      .map(row => Number(row.n_samples ?? 0))
-      .filter(Number.isFinite)
-	);
+	if (!Array.isArray(rows) || rows.length === 0) return 0;
+	return Math.max(0, ...rows.map(row => Number(row.n_samples ?? 0)).filter(Number.isFinite));
     }
     
   uniqueValues(field: keyof MetadataRow): string[] {
@@ -231,71 +244,43 @@ export class PromoterProfileComponent implements OnInit {
     )].sort();
   }
     loadProfile() {
+	if (this.profiles().length >= this.MAX_PROFILES) {
+	    this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
+	    return;
+	}
+	this.loading.set(true);
+	this.error.set('');
+	this.doLoadProfile(this.geneId());
+    }
 
-      if (this.profiles().length >= this.MAX_PROFILES) {
-	  this.error.set(
-	      `Maximum ${this.MAX_PROFILES} profiles reached.`
-	  );
-	  return;
-      }
+    private doLoadProfile(geneId: string) {
+	const params: any = {
+	    gene_id: geneId,
+	    max_bin_distance: String(this.maxBinDistance()),
+	};
+	if (this.atlasCellType()) params.AtlasCellType = this.atlasCellType();
+	if (this.atlasCellLineage()) params.AtlasCellLineage = this.atlasCellLineage();
+	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
+	if (this.cancerType()) params.CancerType = this.cancerType();
+	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
+	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-      this.loading.set(true);
-      this.error.set('');
-
-      const params: any = {
-	  gene_id: this.geneId(),
-	  max_bin_distance: String(this.maxBinDistance()),
-      };
-
-      if (this.atlasCellType()) {
-	  params.AtlasCellType = this.atlasCellType();
-      }
-
-      if (this.atlasCellLineage()) {
-	  params.AtlasCellLineage = this.atlasCellLineage();
-      }
-
-      if (this.diseaseType()) {
-	  params.DiseaseType = this.diseaseType();
-      }
-
-      if (this.cancerType()) {
-	  params.CancerType = this.cancerType();
-      }
-
-      if (this.atlasSampleType()) {
-	  params.AtlasSampleType = this.atlasSampleType();
-      }
-
-      this.http.get('/api/v1/promoters/query_promoter_profile', { params })
-	  .subscribe({
-
-	      next: (result: any) => {
-		  const nSamples =  this.getProfileSampleCount(result);
-		  
-		  this.profiles.update(items => [
-		      ...items,
-		      {
-			  label: this.buildProfileLabel(params),
-			  result,
-			  nSamples,
-		      }
-		  ]);
-
-		  this.loading.set(false);
-	      },
-
-	      error: (err) => {
-
-		  this.error.set(
-		      err?.error?.detail ?? 'Failed to load profile'
-		  );
-
-		  this.loading.set(false);
-	      },
-
-	  });
-  }
+	this.http.get('/api/v1/promoters/query_promoter_profile', { params })
+	    .subscribe({
+		next: (result: any) => {
+		    const nSamples = this.getProfileSampleCount(result);
+		    this.profiles.update(items => [
+			...items,
+			{ label: this.buildProfileLabel(params), result, nSamples, geneId },
+		    ]);
+		    this.loading.set(false);
+		},
+		error: (err) => {
+		    this.error.set(err?.error?.detail ?? 'Failed to load profile');
+		    this.loading.set(false);
+		},
+	    });
+    }
     resetProfiles() {
       this.profiles.set([]);
       this.error.set('');
@@ -308,7 +293,6 @@ export class PromoterProfileComponent implements OnInit {
   }
 
     buildProfileLabel(params: any): string {
-
 	return [
 	    params.gene_id,
 	    params.AtlasCellType,
@@ -316,9 +300,8 @@ export class PromoterProfileComponent implements OnInit {
 	    params.DiseaseType,
 	    params.CancerType,
 	    params.AtlasSampleType,
-	]
-	    .filter(Boolean)
-	    .join(' · ');
+	    params.AtlasOrgan,
+	].filter(Boolean).join(' · ');
     }
     loadGeneSuggestions() {
 	const q = this.geneId().trim();
@@ -371,17 +354,223 @@ export class PromoterProfileComponent implements OnInit {
 	this.l1Suggestions.set([]);
     }
 
-    // selectedSampleCount = computed(() => {
-    // 	return this.metadata().filter(row => {
-    // 	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
-    // 	    if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
-    // 	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
-    // 	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
-    // 	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
-    // 	    return true;
-    // 	}).length;
-    // });
-    
-}
+    loadHeatmap() {
+	this.heatmapLoading.set(true);
+	this.heatmapError.set('');
 
-    
+	const params: any = {
+	    gene_id: this.geneId(),
+	    max_bin_distance: String(this.maxBinDistance()),
+	};
+	if (this.atlasCellType()) params.AtlasCellType = this.atlasCellType();
+	if (this.atlasCellLineage()) params.AtlasCellLineage = this.atlasCellLineage();
+	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
+	if (this.cancerType()) params.CancerType = this.cancerType();
+	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
+	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
+
+	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params })
+	    .subscribe({
+		next: (result: any) => {
+		    this.heatmapData.set(result);
+		    this.heatmapLoading.set(false);
+		},
+		error: (err) => {
+		    this.heatmapError.set(err?.error?.detail ?? 'Failed to load heatmap');
+		    this.heatmapLoading.set(false);
+		},
+	    });
+    }
+
+    resetHeatmap() {
+	this.heatmapData.set(null);
+	this.heatmapError.set('');
+    }
+
+    // ── Region comparison ──────────────────────────────────────────────────
+    compareResult = signal<any | null>(null);
+    compareLoading = signal(false);
+    compareError = signal('');
+    compareOpen = signal(true);
+    compareControlsOpen = signal(true);
+
+    readonly CHROMOSOMES = [
+      'chr1','chr2','chr3','chr4','chr5','chr6','chr7','chr8','chr9','chr10',
+      'chr11','chr12','chr13','chr14','chr15','chr16','chr17','chr18','chr19',
+      'chr20','chr21','chr22','chrX','chrY',
+    ];
+
+    compareChrom = signal('chr7');
+    compareStart = signal(1000000);
+    compareEnd = signal(6000000);
+    compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
+
+    private readonly COMPARE_LIMITS: Record<string, number> = {
+      '10kbp':  2_000_000,
+      '50kbp':  10_000_000,
+      '100kbp': 20_000_000,
+    };
+
+    compareRegionSize = computed(() => this.compareEnd() - this.compareStart());
+    compareRegionLimit = computed(() => this.COMPARE_LIMITS[this.compareResolution()] ?? 10_000_000);
+    compareRegionTooLarge = computed(() => this.compareRegionSize() > this.compareRegionLimit());
+
+    groupALineage = signal('');
+    groupACellType = signal('');
+    groupAOrgan = signal('');
+    groupADisease = signal('');
+    groupACancer = signal('');
+    groupASampleType = signal('');
+
+    groupBLineage = signal('');
+    groupBCellType = signal('');
+    groupBOrgan = signal('');
+    groupBDisease = signal('');
+    groupBCancer = signal('');
+    groupBSampleType = signal('');
+
+    groupACount = computed(() => this.metadata().filter(row => {
+      if (this.groupASampleType() && row.AtlasSampleType !== this.groupASampleType()) return false;
+      if (this.groupALineage() && row.AtlasCellLineage !== this.groupALineage()) return false;
+      if (this.groupACellType() && row.AtlasCellType !== this.groupACellType()) return false;
+      if (this.groupADisease() && row.DiseaseType !== this.groupADisease()) return false;
+      if (this.groupACancer() && row.CancerType !== this.groupACancer()) return false;
+      if (this.groupAOrgan() && row.AtlasOrgan !== this.groupAOrgan()) return false;
+      return true;
+    }).length);
+
+    groupBCount = computed(() => this.metadata().filter(row => {
+      if (this.groupBSampleType() && row.AtlasSampleType !== this.groupBSampleType()) return false;
+      if (this.groupBLineage() && row.AtlasCellLineage !== this.groupBLineage()) return false;
+      if (this.groupBCellType() && row.AtlasCellType !== this.groupBCellType()) return false;
+      if (this.groupBDisease() && row.DiseaseType !== this.groupBDisease()) return false;
+      if (this.groupBCancer() && row.CancerType !== this.groupBCancer()) return false;
+      if (this.groupBOrgan() && row.AtlasOrgan !== this.groupBOrgan()) return false;
+      return true;
+    }).length);
+
+    loadCompare() {
+      this.compareLoading.set(true);
+      this.compareError.set('');
+
+      const params: any = {
+        chrom: this.compareChrom(),
+        start: String(this.compareStart()),
+        end: String(this.compareEnd()),
+        resolution: this.compareResolution(),
+      };
+      if (this.groupALineage()) params.AtlasCellLineage_A = this.groupALineage();
+      if (this.groupACellType()) params.AtlasCellType_A = this.groupACellType();
+      if (this.groupAOrgan()) params.AtlasOrgan_A = this.groupAOrgan();
+      if (this.groupADisease()) params.DiseaseType_A = this.groupADisease();
+      if (this.groupACancer()) params.CancerType_A = this.groupACancer();
+      if (this.groupASampleType()) params.AtlasSampleType_A = this.groupASampleType();
+      if (this.groupBLineage()) params.AtlasCellLineage_B = this.groupBLineage();
+      if (this.groupBCellType()) params.AtlasCellType_B = this.groupBCellType();
+      if (this.groupBOrgan()) params.AtlasOrgan_B = this.groupBOrgan();
+      if (this.groupBDisease()) params.DiseaseType_B = this.groupBDisease();
+      if (this.groupBCancer()) params.CancerType_B = this.groupBCancer();
+      if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
+
+      this.http.get('/api/v1/regions/compare_groups', { params }).subscribe({
+        next: (result: any) => {
+          this.compareResult.set(result);
+          this.compareOpen.set(true);
+          this.compareLoading.set(false);
+        },
+        error: (err) => {
+          this.compareError.set(err?.error?.detail ?? 'Failed to load comparison');
+          this.compareLoading.set(false);
+        },
+      });
+    }
+
+    resetCompare() {
+      this.compareResult.set(null);
+      this.compareError.set('');
+    }
+
+    // ── Rank profiles (standalone, up to 5) ───────────────────────────────
+    readonly MAX_RANK_PROFILES = 5;
+    rpProfiles = signal<any[]>([]);
+    rpLoading = signal(false);
+    rpError = signal('');
+    rpOpen = signal(true);
+
+    rpChrom = signal('chr7');
+    rpResolution = signal<'10kbp' | '50kbp'>('50kbp');
+
+    rpSampleType = signal('');
+    rpLineage = signal('');
+    rpCellType = signal('');
+    rpDisease = signal('');
+    rpCancer = signal('');
+    rpOrgan = signal('');
+
+    rpSampleCount = computed(() => this.metadata().filter(row => {
+      if (this.rpSampleType() && row.AtlasSampleType !== this.rpSampleType()) return false;
+      if (this.rpLineage() && row.AtlasCellLineage !== this.rpLineage()) return false;
+      if (this.rpCellType() && row.AtlasCellType !== this.rpCellType()) return false;
+      if (this.rpDisease() && row.DiseaseType !== this.rpDisease()) return false;
+      if (this.rpCancer() && row.CancerType !== this.rpCancer()) return false;
+      if (this.rpOrgan() && row.AtlasOrgan !== this.rpOrgan()) return false;
+      return true;
+    }).length);
+
+    addRankProfile() {
+      if (this.rpProfiles().length >= this.MAX_RANK_PROFILES) {
+        this.rpError.set(`Maximum ${this.MAX_RANK_PROFILES} rank profiles reached.`);
+        return;
+      }
+      this.rpLoading.set(true);
+      this.rpError.set('');
+
+      const params: any = {
+        chrom: this.rpChrom(),
+        resolution: this.rpResolution(),
+      };
+      if (this.rpSampleType()) params.AtlasSampleType = this.rpSampleType();
+      if (this.rpLineage()) params.AtlasCellLineage = this.rpLineage();
+      if (this.rpCellType()) params.AtlasCellType = this.rpCellType();
+      if (this.rpDisease()) params.DiseaseType = this.rpDisease();
+      if (this.rpCancer()) params.CancerType = this.rpCancer();
+      if (this.rpOrgan()) params.AtlasOrgan = this.rpOrgan();
+
+      this.http.get('/api/v1/compartments/rank_profile', { params }).subscribe({
+        next: (result: any) => {
+          this.rpProfiles.update(items => [...items, result]);
+          this.rpOpen.set(true);
+          this.rpLoading.set(false);
+        },
+        error: (err) => {
+          this.rpError.set(err?.error?.detail ?? 'Failed to load rank profile');
+          this.rpLoading.set(false);
+        },
+      });
+    }
+
+    removeRankProfile(index: number) {
+      this.rpProfiles.update(items => items.filter((_, i) => i !== index));
+    }
+
+    resetRankProfiles() {
+      this.rpProfiles.set([]);
+      this.rpError.set('');
+    }
+
+    resetCompareFilters() {
+      this.groupALineage.set('');
+      this.groupACellType.set('');
+      this.groupAOrgan.set('');
+      this.groupADisease.set('');
+      this.groupACancer.set('');
+      this.groupASampleType.set('');
+      this.groupBLineage.set('');
+      this.groupBCellType.set('');
+      this.groupBOrgan.set('');
+      this.groupBDisease.set('');
+      this.groupBCancer.set('');
+      this.groupBSampleType.set('');
+    }
+
+}

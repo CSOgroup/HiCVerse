@@ -52,6 +52,14 @@
               <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
             </select>
           </label>
+
+          <label>
+            <span>Organ</span>
+            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
+              <option value="">All organs</option>
+              <option *ngFor="let v of organTypes()" [value]="v">{{ v }}</option>
+            </select>
+          </label>
 	</div>
 
 	<div class="query-row">
@@ -102,6 +110,15 @@
 	  >
           {{ loading() ? 'Loading...' : 'Add promoter profile' }}
 	</button>
+
+	<button
+          class="query-button"
+          type="button"
+          (click)="loadHeatmap()"
+          [disabled]="heatmapLoading() || selectedSampleCount() === 0"
+	  >
+          {{ heatmapLoading() ? 'Loading...' : 'Load sample heatmap' }}
+	</button>
       </div>
 
     </div>
@@ -150,6 +167,46 @@
       [anchorName]="geneId()"
     />
 
+  </section>
+
+  <p *ngIf="heatmapError()" class="error-message">{{ heatmapError() }}</p>
+
+  <section *ngIf="heatmapData()" class="result-card">
+    <div class="result-summary">
+      <strong>Sample heatmap: {{ heatmapData()?.gene_id }}</strong>
+      <span>{{ heatmapData()?.n_samples }} samples</span>
+
+      <button class="query-button" type="button" (click)="heatmapOpen.set(!heatmapOpen())">
+        {{ heatmapOpen() ? 'Hide heatmap' : 'Show heatmap' }}
+      </button>
+
+      <button class="query-button" type="button" (click)="resetHeatmap()">
+        Reset heatmap
+      </button>
+    </div>
+
+    <div *ngIf="heatmapOpen()" class="heatmap-sort-row">
+      <span class="sort-label">Sort by</span>
+      <button
+        *ngFor="let opt of [
+          {key: 'lineage', label: 'Cell lineage'},
+          {key: 'cellType', label: 'Cell type'},
+          {key: 'disease', label: 'Disease'},
+          {key: 'organ', label: 'Organ'}
+        ]"
+        class="sort-chip"
+        [class.active]="heatmapSortBy() === opt.key"
+        type="button"
+        (click)="heatmapSortBy.set($any(opt.key))"
+      >{{ opt.label }}</button>
+    </div>
+
+    <app-promoter-heatmap
+      *ngIf="heatmapOpen()"
+      [data]="heatmapData()?.data ?? []"
+      [anchorName]="geneId()"
+      [sortBy]="heatmapSortBy()">
+    </app-promoter-heatmap>
   </section>
 
   <div class="controls-card">
@@ -227,6 +284,292 @@
       [anchorName]="l1Uid()"
       xLabel="Distance from intact L1 bin [in 10kbp bins]">
     </app-promoter-profile-chart>
+  </section>
+
+  <!-- ── Region group comparison ── -->
+  <div class="controls-card" style="margin-top:1.25rem">
+    <div class="compare-header">
+      <p class="eyebrow" style="margin:0">Hi-C Group Comparison</p>
+      <div class="compare-header-actions">
+        <button class="sort-chip" type="button" (click)="resetCompareFilters()">Reset filters</button>
+        <button class="sort-chip" type="button" (click)="compareControlsOpen.set(!compareControlsOpen())">
+          {{ compareControlsOpen() ? 'Hide' : 'Show' }}
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="compareControlsOpen()">
+    <div class="compare-groups-layout">
+
+      <!-- Group A -->
+      <div class="group-panel">
+        <div class="group-label-chip group-a-chip">Group A &nbsp;<strong>{{ groupACount() }} samples</strong></div>
+        <label>
+          <span>Sample type</span>
+          <select [ngModel]="groupASampleType()" (ngModelChange)="groupASampleType.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell lineage</span>
+          <select [ngModel]="groupALineage()" (ngModelChange)="groupALineage.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell type</span>
+          <select [ngModel]="groupACellType()" (ngModelChange)="groupACellType.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Disease type</span>
+          <select [ngModel]="groupADisease()" (ngModelChange)="groupADisease.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cancer type</span>
+          <select [ngModel]="groupACancer()" (ngModelChange)="groupACancer.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Organ</span>
+          <select [ngModel]="groupAOrgan()" (ngModelChange)="groupAOrgan.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of organTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="group-vs">vs</div>
+
+      <!-- Group B -->
+      <div class="group-panel">
+        <div class="group-label-chip group-b-chip">Group B &nbsp;<strong>{{ groupBCount() }} samples</strong></div>
+        <label>
+          <span>Sample type</span>
+          <select [ngModel]="groupBSampleType()" (ngModelChange)="groupBSampleType.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell lineage</span>
+          <select [ngModel]="groupBLineage()" (ngModelChange)="groupBLineage.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell type</span>
+          <select [ngModel]="groupBCellType()" (ngModelChange)="groupBCellType.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Disease type</span>
+          <select [ngModel]="groupBDisease()" (ngModelChange)="groupBDisease.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cancer type</span>
+          <select [ngModel]="groupBCancer()" (ngModelChange)="groupBCancer.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Organ</span>
+          <select [ngModel]="groupBOrgan()" (ngModelChange)="groupBOrgan.set($event)">
+            <option value="">All</option>
+            <option *ngFor="let v of organTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+      </div>
+
+    </div><!-- /compare-groups-layout -->
+
+    <!-- Region + action row -->
+    <div class="compare-region-row">
+      <label>
+        <span>Chromosome</span>
+        <select [ngModel]="compareChrom()" (ngModelChange)="compareChrom.set($event)">
+          <option *ngFor="let c of CHROMOSOMES" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Start (bp)</span>
+        <input type="number" [ngModel]="compareStart()" (ngModelChange)="compareStart.set(+$event)" />
+      </label>
+      <label>
+        <span>End (bp)</span>
+        <input type="number" [ngModel]="compareEnd()" (ngModelChange)="compareEnd.set(+$event)" />
+      </label>
+      <label>
+        <span>Hi-C resolution</span>
+        <select [ngModel]="compareResolution()" (ngModelChange)="compareResolution.set($any($event))">
+          <option value="10kbp">10 kbp</option>
+          <option value="50kbp">50 kbp</option>
+          <option value="100kbp">100 kbp</option>
+        </select>
+      </label>
+      <div class="compare-action">
+        <div *ngIf="compareRegionTooLarge()" class="compare-region-warning">
+          Region too large for {{ compareResolution() }}: max {{ compareRegionLimit() / 1e6 | number:'1.0-0' }} Mb
+        </div>
+        <button
+          class="query-button"
+          type="button"
+          (click)="loadCompare()"
+          [disabled]="compareLoading() || groupACount() === 0 || groupBCount() === 0 || compareRegionTooLarge()"
+        >
+          {{ compareLoading() ? 'Loading...' : 'Compare Hi-C' }}
+        </button>
+      </div>
+    </div>
+    </div><!-- /compareControlsOpen -->
+  </div>
+
+  <p *ngIf="compareError()" class="error-message">{{ compareError() }}</p>
+
+  <section *ngIf="compareResult()" class="result-card">
+    <div class="result-summary">
+      <strong>Group comparison: {{ compareResult()?.chrom }}</strong>
+      <span>A: {{ compareResult()?.group_a?.n_samples }} samples</span>
+      <span>B: {{ compareResult()?.group_b?.n_samples }} samples</span>
+      <button class="query-button" type="button" (click)="compareOpen.set(!compareOpen())">
+        {{ compareOpen() ? 'Hide' : 'Show' }}
+      </button>
+      <button class="query-button" type="button" (click)="resetCompare()">Reset</button>
+    </div>
+
+    <app-region-compare
+      *ngIf="compareOpen()"
+      [result]="compareResult()">
+    </app-region-compare>
+  </section>
+
+  <!-- ── Compartment rank profiles (standalone) ── -->
+  <div class="controls-card" style="margin-top:1.25rem">
+    <div class="compare-header">
+      <p class="eyebrow" style="margin:0">Compartment Rank Profile</p>
+      <div class="compare-header-actions">
+        <button class="sort-chip" type="button" (click)="resetRankProfiles()">Reset all</button>
+      </div>
+    </div>
+
+    <div class="filter-panel">
+      <div class="filter-row top-row">
+        <label>
+          <span>Sample type</span>
+          <select [ngModel]="rpSampleType()" (ngModelChange)="rpSampleType.set($event)">
+            <option value="">All sample types</option>
+            <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell lineage</span>
+          <select [ngModel]="rpLineage()" (ngModelChange)="rpLineage.set($event)">
+            <option value="">All cell lineages</option>
+            <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cell type</span>
+          <select [ngModel]="rpCellType()" (ngModelChange)="rpCellType.set($event)">
+            <option value="">All cell types</option>
+            <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="filter-row bottom-row">
+        <label>
+          <span>Disease type</span>
+          <select [ngModel]="rpDisease()" (ngModelChange)="rpDisease.set($event)">
+            <option value="">All disease types</option>
+            <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Cancer type</span>
+          <select [ngModel]="rpCancer()" (ngModelChange)="rpCancer.set($event)">
+            <option value="">All cancer types</option>
+            <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Organ</span>
+          <select [ngModel]="rpOrgan()" (ngModelChange)="rpOrgan.set($event)">
+            <option value="">All organs</option>
+            <option *ngFor="let v of organTypes()" [value]="v">{{ v }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="rp-query-row">
+      <label>
+        <span>Chromosome</span>
+        <select [ngModel]="rpChrom()" (ngModelChange)="rpChrom.set($event)">
+          <option *ngFor="let c of CHROMOSOMES" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Resolution</span>
+        <select [ngModel]="rpResolution()" (ngModelChange)="rpResolution.set($any($event))">
+          <option value="50kbp">50 kbp</option>
+          <option value="10kbp">10 kbp</option>
+        </select>
+      </label>
+      <div class="compare-action">
+        <div class="sample-count">Selected: <strong>{{ rpSampleCount() }}</strong></div>
+        <button
+          class="query-button"
+          type="button"
+          (click)="addRankProfile()"
+          [disabled]="rpLoading() || rpSampleCount() === 0 || rpProfiles().length >= MAX_RANK_PROFILES"
+        >
+          {{ rpLoading() ? 'Loading...' : 'Add rank profile' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p *ngIf="rpError()" class="error-message">{{ rpError() }}</p>
+
+  <section *ngIf="rpProfiles().length > 0" class="result-card">
+    <div class="result-summary">
+      <strong>Rank profiles: {{ rpProfiles().length }}</strong>
+      <span>max {{ MAX_RANK_PROFILES }}</span>
+      <button class="query-button" type="button" (click)="rpOpen.set(!rpOpen())">
+        {{ rpOpen() ? 'Hide' : 'Show' }}
+      </button>
+      <button class="query-button" type="button" (click)="resetRankProfiles()">Reset</button>
+    </div>
+    <div class="profile-chips">
+      <button
+        class="profile-chip"
+        *ngFor="let p of rpProfiles(); let i = index"
+        type="button"
+        (click)="removeRankProfile(i)"
+      >
+        {{ p.label }} ({{ p.n_matched }}/{{ p.n_samples }}) ×
+      </button>
+    </div>
+    <app-rank-profile
+      *ngIf="rpOpen()"
+      [profiles]="rpProfiles()">
+    </app-rank-profile>
   </section>
 
 </section>

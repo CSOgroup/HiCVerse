@@ -1,0 +1,29 @@
+.rp-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.rp-chart {
+  position: relative;
+  min-height: 160px;
+}
+
+.rp-chart svg {
+  display: block;
+  width: 100%;
+}
+
+.rp-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(10, 11, 16, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8rem;
+  font-family: Inter, system-ui, sans-serif;
+  color: #f5f7ff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 100;
+  white-space: nowrap;
+}
