@@ -1,3 +1,9 @@
+"""
+Async chromosome-level export endpoints backed by Celery.
+
+Clients POST a request, poll the status endpoint, then download the result
+once the task reaches 'success'.
+"""
 from pathlib import Path
 from celery.result import AsyncResult
 
@@ -13,7 +19,15 @@ JOBS_DIR = Path(JOBS_DIR)
 
 router = APIRouter(tags=["exports"])
 
-@router.post("/chromosome")
+@router.post(
+    "/chromosome",
+    summary="Submit a chromosome contact-map export job",
+    description=(
+        "Queue an asynchronous Celery task to export all contacts for a given "
+        "chromosome and sample set as a Parquet file. Returns a task_id that "
+        "can be polled via GET /exports/chromosome/{task_id}."
+    ),
+)
 def export_chromosome(req: ChromosomeExportRequest):
     task = chromosome_export_task.delay(req.model_dump())
 
@@ -22,7 +36,15 @@ def export_chromosome(req: ChromosomeExportRequest):
         "status": "queued",
     }
 
-@router.get("/chromosome/{task_id}")
+@router.get(
+    "/chromosome/{task_id}",
+    summary="Poll the status of an export job",
+    description=(
+        "Check the status of a previously submitted chromosome export task. "
+        "Returns 'pending', 'started', 'success', or 'failure'. On success "
+        "the response includes the export_id and a download_url."
+    ),
+)
 def get_export_status(task_id: str):
     task = AsyncResult(task_id, app=celery_app)
 
@@ -39,7 +61,7 @@ def get_export_status(task_id: str):
             "n_rows": result["n_rows"],
             "n_samples": result["n_samples"],
             "file_name": result["file_name"],
-            "download_url": f"/exports/{result['export_id']}/download",
+            "download_url": f"/api/v1/exports/{result['export_id']}/download",
         }
 
     elif task.failed():
@@ -47,7 +69,14 @@ def get_export_status(task_id: str):
     return response
 
 
-@router.get("/{export_id}/download")
+@router.get(
+    "/{export_id}/download",
+    summary="Download a completed export as Parquet",
+    description=(
+        "Stream the Parquet file produced by a successful export job. "
+        "The export_id is returned in the status response once the task succeeds."
+    ),
+)
 def download_export(export_id: str):
     matches = list(JOBS_DIR.glob(f"*_{export_id}.parquet"))
 

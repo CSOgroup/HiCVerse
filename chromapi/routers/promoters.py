@@ -1,10 +1,6 @@
 """
-Service for querying promoter contacts at high resolution.
+Endpoints for querying promoter contact profiles and gene name autocomplete.
 """
-import os
-import json
-from pathlib import Path
-
 import polars as pl
 
 from fastapi import APIRouter, HTTPException, Query, Depends
@@ -25,26 +21,25 @@ def filter_samples_from_metadata(
     AtlasCellType: str | None = None,
     DiseaseType: str | None = None,
     CancerType: str | None = None,
+    AtlasOrgan: str | None = None,
 ) -> list[str]:
     if state.M_main is None:
         raise HTTPException(500, "Metadata is not loaded")
 
     df = state.M_main
-        
+
     if AtlasSampleType:
         df = df.filter(pl.col("AtlasSampleType") == AtlasSampleType)
-        
     if AtlasCellLineage:
         df = df.filter(pl.col("AtlasCellLineage") == AtlasCellLineage)
-    
     if AtlasCellType:
         df = df.filter(pl.col("AtlasCellType") == AtlasCellType)
-
     if DiseaseType:
         df = df.filter(pl.col("DiseaseType") == DiseaseType)
-        
     if CancerType:
         df = df.filter(pl.col("CancerType") == CancerType)
+    if AtlasOrgan and "AtlasOrgan" in df.columns:
+        df = df.filter(pl.col("AtlasOrgan") == AtlasOrgan)
 
     if "AtlasID" not in df.columns:
         raise HTTPException(500, "Metadata does not contain AtlasID")
@@ -115,15 +110,14 @@ async def query_promoters_high_res(
     ),
 )
 async def query_promoter_profile(
-        gene_id: str = Query(...),
-        max_bin_distance: int = Query(100),
-
+    gene_id: str = Query(...),
+    max_bin_distance: int = Query(100),
     AtlasSampleType: str | None = Query(None),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
-
+    AtlasOrgan: str | None = Query(None),
     state: AppState = Depends(get_app_state),
 ):
     MAX_BIN_DISTANCE = 500
@@ -133,7 +127,6 @@ async def query_promoter_profile(
             400,
             f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}",
         )
-    ## update sample list
     sample_list = filter_samples_from_metadata(
         state=state,
         AtlasSampleType=AtlasSampleType,
@@ -141,6 +134,7 @@ async def query_promoter_profile(
         AtlasCellType=AtlasCellType,
         DiseaseType=DiseaseType,
         CancerType=CancerType,
+        AtlasOrgan=AtlasOrgan,
     )
 
     if not sample_list:
@@ -172,6 +166,7 @@ async def query_promoter_profile(
                 "AtlasCellType": AtlasCellType,
                 "DiseaseType": DiseaseType,
                 "CancerType": CancerType,
+                "AtlasOrgan": AtlasOrgan,
             },
             "n_samples": len(sample_list),
             "samples": sample_list,
@@ -186,30 +181,107 @@ async def query_promoter_profile(
     except Exception as e:
         raise HTTPException(500, str(e))
 
-# routers/promoters.py
-@router.get("/gene_names/autocomplete")
+@router.get(
+    "/query_promoter_heatmap",
+    summary="Query per-sample promoter contact heatmap",
+    description=(
+        "Returns per-sample, per-bin log2 KR_OE values for heatmap visualization "
+        "with metadata annotations (cell lineage, cell type) per sample."
+    ),
+)
+async def query_promoter_heatmap(
+    gene_id: str = Query(...),
+    max_bin_distance: int = Query(50),
+    AtlasSampleType: str | None = Query(None),
+    AtlasCellLineage: str | None = Query(None),
+    AtlasCellType: str | None = Query(None),
+    DiseaseType: str | None = Query(None),
+    CancerType: str | None = Query(None),
+    AtlasOrgan: str | None = Query(None),
+    state: AppState = Depends(get_app_state),
+):
+    MAX_BIN_DISTANCE = 500
+
+    if max_bin_distance > MAX_BIN_DISTANCE:
+        raise HTTPException(400, f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}")
+
+    sample_list = filter_samples_from_metadata(
+        state=state,
+        AtlasSampleType=AtlasSampleType,
+        AtlasCellLineage=AtlasCellLineage,
+        AtlasCellType=AtlasCellType,
+        DiseaseType=DiseaseType,
+        CancerType=CancerType,
+        AtlasOrgan=AtlasOrgan,
+    )
+
+    if not sample_list:
+        raise HTTPException(404, "No samples found for selected metadata filters")
+
+    MAX_HEATMAP_SAMPLES = 300
+    if len(sample_list) > MAX_HEATMAP_SAMPLES:
+        raise HTTPException(
+            400,
+            f"Too many matching samples: {len(sample_list)}. Max {MAX_HEATMAP_SAMPLES}. "
+            "Please add more specific filters.",
+        )
+
+    try:
+        df = await run_in_threadpool(
+            promoters.query_promoter_sample_heatmap,
+            gene_id=gene_id,
+            samples=sample_list,
+            max_bin_distance=max_bin_distance,
+        )
+
+        if df.is_empty():
+            raise HTTPException(404, f"No contacts found for gene '{gene_id}' with the selected filters.")
+
+        meta_cols = [c for c in ["AtlasID", "AtlasCellLineage", "AtlasCellType", "AtlasSampleType",
+                                  "DiseaseType", "CancerType", "AtlasOrgan"]
+                     if c in state.M_main.columns]
+        meta = state.M_main.select(meta_cols).unique(subset=["AtlasID"])
+        df = df.join(meta, on="AtlasID", how="left")
+
+        return {
+            "gene_id": gene_id,
+            "filters": {
+                "AtlasSampleType": AtlasSampleType,
+                "AtlasCellLineage": AtlasCellLineage,
+                "AtlasCellType": AtlasCellType,
+                "DiseaseType": DiseaseType,
+                "CancerType": CancerType,
+                "AtlasOrgan": AtlasOrgan,
+            },
+            "n_samples": df["AtlasID"].n_unique(),
+            "max_bin_distance": max_bin_distance,
+            "data": df.to_dicts(),
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@router.get(
+    "/gene_names/autocomplete",
+    summary="Autocomplete gene names",
+    description=(
+        "Return up to `limit` gene names whose symbol starts with the query string `q`. "
+        "Case-insensitive prefix match against the set of genes with known promoter bins."
+    ),
+)
 def autocomplete_genes(q: str = "", limit: int = 20):
     promoters.ensure_metadata_loaded()
-    
+
     q = q.strip().upper()
     genes = state.PROMOTER_GENES
 
     if not q:
         return {"query": q, "genes": genes[:limit]}
 
-    matches = [
-        gene for gene in genes
-        if gene.upper().startswith(q)
-    ]
+    matches = [gene for gene in genes if gene.upper().startswith(q)]
 
-    return {
-        "query": q,
-        "genes": matches[:limit],
-    }
-
-# TODO: add endpoint for returning promoter contact profiles for
-#multiple genes in one query, to power the heatmap visualization in
-#the frontend. This will be similar to the above endpoint but will
-#take a list of gene_ids and return a combined dataframe with an
-#additional "gene_id" column, which the frontend can then pivot into a
-#heatmap format.  async def query_promoter_profile_heatmap()
+    return {"query": q, "genes": matches[:limit]}

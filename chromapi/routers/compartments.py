@@ -1,11 +1,12 @@
 """
 API endpoints for fetching subcompartment annotations for genomic regions or whole chromosomes.
 """
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from typing import Literal, List
 
 from services import subcomp as comp_service
+from services.common import filter_group_samples
 from fastapi.concurrency import run_in_threadpool
 
 router = APIRouter(tags=["compartments"])
@@ -116,4 +117,146 @@ async def subcomp_chrom(
         )
 
     return df.to_dicts()
+
+
+def _rank_label(**filters: str | None) -> str:
+    parts = [v for v in filters.values() if v]
+    return " · ".join(parts) if parts else "All samples"
+
+
+@router.get(
+    "/rank_profile",
+    summary="Aggregated compartment rank profile for a sample group (whole chromosome)",
+)
+async def rank_profile(
+    chrom: str = Query(...),
+    resolution: Literal["10kbp", "50kbp"] = Query("50kbp"),
+    AtlasCellLineage: str | None = Query(None),
+    AtlasCellType: str | None = Query(None),
+    AtlasOrgan: str | None = Query(None),
+    DiseaseType: str | None = Query(None),
+    CancerType: str | None = Query(None),
+    AtlasSampleType: str | None = Query(None),
+):
+    try:
+        samples = filter_group_samples(
+            AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
+        )
+        if not samples:
+            raise HTTPException(400, "No samples matched the filters")
+
+        df, n_matched = await run_in_threadpool(
+            lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution)
+        )
+
+        if n_matched == 0:
+            raise HTTPException(
+                404,
+                "No subcompartment files found for matching samples. "
+                "Check that parquet_calder directories exist and sample IDs match.",
+            )
+
+        return {
+            "chrom": chrom,
+            "resolution": resolution,
+            "label": _rank_label(
+                lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
+                disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
+            ),
+            "n_samples": len(samples),
+            "n_matched": n_matched,
+            "data": df.to_dicts() if not df.is_empty() else [],
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Internal error: {str(e)}")
+
+
+@router.get(
+    "/compare_rank",
+    summary="Compare mean compartment rank profiles between two sample groups",
+    description=(
+        "Compute mean ± std compartment rank (Calder) over a genomic window for "
+        "two independently filtered sample groups. Returns one profile per group "
+        "for line+band visualisation."
+    ),
+)
+async def compare_rank(
+    chrom: str = Query(...),
+    resolution: Literal["10kbp", "50kbp"] = Query("50kbp"),
+    AtlasCellLineage_A: str | None = Query(None),
+    AtlasCellType_A: str | None = Query(None),
+    AtlasOrgan_A: str | None = Query(None),
+    DiseaseType_A: str | None = Query(None),
+    CancerType_A: str | None = Query(None),
+    AtlasSampleType_A: str | None = Query(None),
+    AtlasCellLineage_B: str | None = Query(None),
+    AtlasCellType_B: str | None = Query(None),
+    AtlasOrgan_B: str | None = Query(None),
+    DiseaseType_B: str | None = Query(None),
+    CancerType_B: str | None = Query(None),
+    AtlasSampleType_B: str | None = Query(None),
+):
+    try:
+        samples_a = filter_group_samples(
+            AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+            DiseaseType_A, CancerType_A, AtlasSampleType_A,
+        )
+        samples_b = filter_group_samples(
+            AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+            DiseaseType_B, CancerType_B, AtlasSampleType_B,
+        )
+
+        if not samples_a:
+            raise HTTPException(400, "Group A matched no samples")
+        if not samples_b:
+            raise HTTPException(400, "Group B matched no samples")
+
+        (df_a, n_matched_a), (df_b, n_matched_b) = await run_in_threadpool(
+            lambda: (
+                comp_service.aggregate_rank_profile(samples_a, chrom, resolution),
+                comp_service.aggregate_rank_profile(samples_b, chrom, resolution),
+            )
+        )
+
+        if n_matched_a == 0 and n_matched_b == 0:
+            raise HTTPException(
+                404,
+                "No subcompartment files found for any sample in either group at this resolution. "
+                "Check that parquet_calder directories exist and sample IDs match.",
+            )
+
+        return {
+            "chrom": chrom,
+            "start": start,
+            "end": end,
+            "resolution": resolution,
+            "group_a": {
+                "label": _rank_label(
+                    lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
+                    organ=AtlasOrgan_A, disease=DiseaseType_A,
+                    cancer=CancerType_A, sample_type=AtlasSampleType_A,
+                ),
+                "n_samples": len(samples_a),
+                "n_matched": n_matched_a,
+                "data": df_a.to_dicts() if not df_a.is_empty() else [],
+            },
+            "group_b": {
+                "label": _rank_label(
+                    lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
+                    organ=AtlasOrgan_B, disease=DiseaseType_B,
+                    cancer=CancerType_B, sample_type=AtlasSampleType_B,
+                ),
+                "n_samples": len(samples_b),
+                "n_matched": n_matched_b,
+                "data": df_b.to_dicts() if not df_b.is_empty() else [],
+            },
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Internal error: {str(e)}")
 

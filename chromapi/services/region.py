@@ -8,7 +8,7 @@ import polars as pl
 from fastapi import HTTPException
 
 from state import state
-from config import MAX_REGION_SIZE, PQ_DB, SUPPORTED_RESOLUTIONS, USE_S3, POLARS_S3_OPTIONS
+from config import MAX_REGION_SIZE, MAX_REGION_SIZE_BY_RESOLUTION, PQ_DB, SUPPORTED_RESOLUTIONS, USE_S3, POLARS_S3_OPTIONS
 from services.common import join_uri, grouped_parquet_path
 
 GROUP_SIZES = {
@@ -141,6 +141,7 @@ def _validate_region(
     end: int,
     resolution: str,
     samples: str | Iterable[str],
+    strict_size: bool = False,
 ) -> tuple[list[str], list[int]]:
     validate_resolution(resolution)
 
@@ -159,10 +160,15 @@ def _validate_region(
             detail="start must be less than end",
         )
 
-    if (end - start) > MAX_REGION_SIZE:
+    limit = MAX_REGION_SIZE_BY_RESOLUTION.get(resolution, MAX_REGION_SIZE) if strict_size else MAX_REGION_SIZE
+    if (end - start) > limit:
         raise HTTPException(
             status_code=400,
-            detail=f"Region too large: {end - start} > {MAX_REGION_SIZE}",
+            detail=(
+                f"Region too large for {resolution}: "
+                f"{(end - start) // 1_000} kb requested, max {limit // 1_000} kb"
+                + (" (200 bins)" if strict_size else "")
+            ),
         )
 
     missing = [s for s in sample_list if s not in sample_to_id]
@@ -370,4 +376,47 @@ def query_region_contacts(
     raise HTTPException(
         status_code=400,
         detail=f"Unsupported format: {format}",
+    )
+
+
+def aggregate_region_contacts(
+    chrom: str,
+    start: int,
+    end: int,
+    samples: list[str],
+    resolution: Literal["10kbp", "50kbp", "100kbp"] = "50kbp",
+    value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "KR_OE",
+) -> pl.DataFrame:
+    """Aggregate contacts for a region across samples, returning median value per bin pair."""
+    _validate_region(chrom, start, end, resolution, samples, strict_size=True)
+    df = query_region_contacts(
+        chrom=chrom,
+        start=start,
+        end=end,
+        samples=samples,
+        resolution=resolution,
+        format="long",
+        value_col=value_col,
+    )
+
+    if df.is_empty():
+        return pl.DataFrame()
+
+    return (
+        df
+        .filter(pl.col(value_col) > 0)
+        .group_by(["start1", "end1", "start2", "end2", "dist"])
+        .agg([
+            pl.col(value_col).median().alias("median_value"),
+            pl.col(value_col).count().alias("n_contacts"),
+            pl.col("AtlasID").n_unique().alias("n_samples"),
+        ])
+        .with_columns([
+            pl.when(pl.col("median_value").is_not_null() & (pl.col("median_value") > 0))
+            .then(pl.col("median_value").log(base=2))
+            .otherwise(None)
+            .alias("log2_median")
+        ])
+        .drop("median_value")
+        .sort("dist")
     )

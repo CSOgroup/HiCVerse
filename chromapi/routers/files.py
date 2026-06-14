@@ -1,8 +1,8 @@
 """
-Files are stored directly on s3 UNIL bucket.
-TODO:
-- move subcompartment bed files to s3.
-- move hic files as well.
+File download endpoints for Hi-C maps and subcompartment tracks.
+
+.mcool files are served via short-lived S3 presigned redirects.
+Subcompartment BigBed files are served directly from local storage.
 """
 import os
 import re
@@ -20,8 +20,8 @@ router = APIRouter(tags=["files"])
 
 ATLAS_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
-S3_BUCKET = os.environ["S3HV_BUCKET"]
-S3_ENDPOINT = os.environ["S3HV_ENDPOINT"]
+S3_BUCKET = os.environ.get("S3HV_BUCKET", "")
+S3_ENDPOINT = os.environ.get("S3HV_ENDPOINT", "")
 S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 
 MCOOL_PREFIXES = [
@@ -79,8 +79,18 @@ def find_mcool_key(s3, atlas_entry: str) -> str:
     )
 
 
-@router.get("/{atlas_id}/mcool")
+@router.get(
+    "/{atlas_id}/mcool",
+    summary="Download .mcool file for a given Atlas ID",
+    description=(
+        "Resolve the Atlas ID to its corresponding .mcool file on S3, "
+        "generate a 1-hour presigned URL, and redirect the client to it. "
+        "Returns 404 if the Atlas ID is unknown or no .mcool file is found."
+    ),
+)
 async def download_mcool(atlas_id: str):
+    if not S3_BUCKET or not S3_ENDPOINT:
+        raise HTTPException(503, "S3 file access is not configured on this instance")
     if not ATLAS_ID_RE.fullmatch(atlas_id):
         raise HTTPException(400, "Invalid AtlasID")
 
@@ -99,83 +109,14 @@ async def download_mcool(atlas_id: str):
 
     return RedirectResponse(url=url, status_code=302)
 
-# """
-# File handling endpoints for the Atlas API.
-# """
-# import os
-# from pathlib import Path
-
-# from fastapi import APIRouter, HTTPException
-# from fastapi.responses import FileResponse
-
-# from state import state, get_app_statoe
-
-# router = APIRouter(tags=["files"])
-# @router.get("/{atlas_id}/mcool",
-#             summary="Download .mcool file for a given Atlas ID.",
-#             description="Download the .mcool file corresponding to the specified Atlas ID. The .mcool file contains the Hi-C contact matrix data for the map associated with the Atlas ID. If the .mcool file is not found for the given Atlas ID, a 404 error is returned."
-# )
-# async def download_mcool(atlas_id: str):
-#     path = os.path.join(MCOOL_ROOT, f"{atlas_id}.mcool")
-
-#     if not os.path.isfile(path):
-#         raise HTTPException(404, f".mcool file for {atlas_id} not found")
-
-#     return FileResponse(
-#         path,
-#         media_type="application/octet-stream",
-#         filename=f"{atlas_id}.mcool",
-#     )
-
-# @router.get("/{atlas_id}/hic")
-# async def download_hic(atlas_id: str):
-#     path = os.path.join(HIC_ROOT, f"{atlas_id}.hic")
-
-#     if not os.path.isfile(path):
-#         raise HTTPException(404, f".hic file for {atlas_id} not found")
-
-#     return FileResponse(
-#         path,
-#         media_type="application/octet-stream",
-#         filename=f"{atlas_id}.hic",
-#     )
-############################################################################
-#################### Subcompartment file endpoint ##########################
-############################################################################
-
-# def find_subcomp_bigbed(atlas_id: str) -> Path:
-#     root = Path(BIGBED_SUBCOMP_ROOT).resolve()
-
-#     if not root.exists():
-#         raise HTTPException(
-#             status_code=500,
-#             detail=f"Subcompartment BigBed directory does not exist: {root}"
-#         )
-
-#     candidates = [
-#         root / f"{atlas_id}.bb",
-#         root / f"{atlas_id}.bigBed",
-#         root / f"{atlas_id}_subcompartments.bb",
-#         root / f"{atlas_id}.subcompartments.bb",
-#     ]
-
-#     for path in candidates:
-#         if path.is_file():
-#             return path.resolve()
-
-#     wildcard_matches = list(root.glob(f"{atlas_id}*.bb"))
-
-#     if wildcard_matches:
-#         return wildcard_matches[0].resolve()
-
-#     raise HTTPException(
-#         status_code=404,
-#         detail=f"Subcompartment BigBed file for {atlas_id} not found"o
-#     )
 
 @router.get(
     "/{atlas_id}/subcompartments.bb",
-    summary="Download subcompartment BigBed file for a given Atlas ID.",
+    summary="Download subcompartment BigBed file for a given Atlas ID",
+    description=(
+        "Return the subcompartment annotation BigBed (.bb) file for the given "
+        "Atlas ID from local storage. Returns 404 if no file is found."
+    ),
 )
 async def download_subcomp_bigbed(atlas_id: str):
 

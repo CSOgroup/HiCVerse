@@ -42,6 +42,14 @@ ATLAS_ID_FILE = META_DIR / "atlas_id.tsv"
 
 MAX_PIXEL_QUERY_SIZE = 200
 MAX_REGION_SIZE = 50_000_000
+
+# Per-resolution region size limits (200 bins each → manageable scan + SVG load)
+MAX_REGION_SIZE_BY_RESOLUTION: dict[str, int] = {
+    "10kbp":  2_000_000,   # 200 bins
+    "50kbp":  10_000_000,  # 200 bins
+    "100kbp": 20_000_000,  # 200 bins
+}
+
 DEFAULT_RESOLUTION = 50000
 
 SUPPORTED_RESOLUTIONS = ["10kbp", "50kbp", "100kbp"]

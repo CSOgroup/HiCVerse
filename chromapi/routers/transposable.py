@@ -1,3 +1,6 @@
+"""
+Endpoints for querying intact L1 transposable element contact profiles.
+"""
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Depends
 from starlette.concurrency import run_in_threadpool
@@ -120,6 +123,10 @@ async def query_l1intact_profile(
 @router.get(
     "/l1_ids/autocomplete",
     summary="Autocomplete L1INTACT UIDs",
+    description=(
+        "Return up to `limit` intact L1 UIDs whose identifier starts with the query string `q`. "
+        "With an empty query, returns the first `limit` UIDs in sorted order."
+    ),
 )
 def autocomplete_l1_ids(
     q: str = "",

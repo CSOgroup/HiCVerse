@@ -23,8 +23,6 @@ async def lifespan(app: FastAPI):
     state.load()
     yield
 
-## what is lifesapn?
-
 app = FastAPI(
     lifespan=lifespan,
     title="chromAPI",
@@ -61,6 +59,11 @@ app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["region
 app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
 app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
 
-@app.get("/api/v1")
+@app.get(
+    "/api/v1",
+    summary="API health check",
+    description="Returns service name and version. Useful for confirming the API is reachable.",
+    tags=["metadata"],
+)
 def api_root():
     return {"status": "ok", "service": "chromAPI", "version": "1.0.0"}

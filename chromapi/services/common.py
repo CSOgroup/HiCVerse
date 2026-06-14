@@ -1,9 +1,49 @@
+import random
 from pathlib import Path
 from typing import Any, Iterable
 
+import polars as pl
 from fastapi import HTTPException
 
 from state import state
+
+MAX_GROUP_SAMPLES = 300
+
+
+def filter_group_samples(
+    AtlasCellLineage: str | None = None,
+    AtlasCellType: str | None = None,
+    AtlasOrgan: str | None = None,
+    DiseaseType: str | None = None,
+    CancerType: str | None = None,
+    AtlasSampleType: str | None = None,
+) -> list[str]:
+    """Return AtlasIDs matching the given metadata filters, capped at MAX_GROUP_SAMPLES."""
+    if state.M_main is None:
+        raise HTTPException(500, "Metadata is not loaded")
+
+    df = state.M_main
+
+    if AtlasSampleType:
+        df = df.filter(pl.col("AtlasSampleType") == AtlasSampleType)
+    if AtlasCellLineage:
+        df = df.filter(pl.col("AtlasCellLineage") == AtlasCellLineage)
+    if AtlasCellType:
+        df = df.filter(pl.col("AtlasCellType") == AtlasCellType)
+    if DiseaseType:
+        df = df.filter(pl.col("DiseaseType") == DiseaseType)
+    if CancerType:
+        df = df.filter(pl.col("CancerType") == CancerType)
+    if AtlasOrgan and "AtlasOrgan" in df.columns:
+        df = df.filter(pl.col("AtlasOrgan") == AtlasOrgan)
+
+    if "AtlasID" not in df.columns:
+        raise HTTPException(500, "Metadata does not contain AtlasID")
+
+    samples = df["AtlasID"].drop_nulls().unique().to_list()
+    if len(samples) > MAX_GROUP_SAMPLES:
+        samples = random.sample(samples, MAX_GROUP_SAMPLES)
+    return samples
 
 
 def ensure_state_loaded() -> None:
