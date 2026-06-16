@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -70,6 +70,7 @@ export class PromoterProfileComponent implements OnInit {
     l1Error = signal('');
 
     promoterOpen = signal(true);
+    promoterControlsOpen = signal(true);
     l1Open = signal(true);
 
     heatmapData = signal<any | null>(null);
@@ -99,6 +100,8 @@ export class PromoterProfileComponent implements OnInit {
 	this.selectedBins = bins;
     }
 
+  readonly PIXEL_QUERY_LIMIT = 600;
+
   constructor(private http: HttpClient) {
     // When any metadata filter dropdown changes, re-run existing profiles automatically.
     // Gene / L1-UID text inputs are NOT watched here — those only reload on explicit click.
@@ -114,22 +117,70 @@ export class PromoterProfileComponent implements OnInit {
       debounceTime(250), // coalesce rapid multi-filter changes into one request
       takeUntilDestroyed(),
     ).subscribe(() => {
+      const count = this.selectedSampleCount();
+      const withinLimit = count > 0 && count <= this.PIXEL_QUERY_LIMIT;
+
       if (this.profiles().length > 0) {
-        const prevGenes = this.profiles().map((p: any) => p.geneId as string);
-        this.resetProfiles();
-        this.loading.set(true);
-        prevGenes.forEach(geneId => this.doLoadProfile(geneId));
+        if (withinLimit) {
+          const prevGenes = this.profiles().map((p: any) => p.geneId as string);
+          this.resetProfiles();
+          this.loading.set(true);
+          prevGenes.forEach(geneId => this.doLoadProfile(geneId));
+        }
+        // If out of limit, leave existing profiles untouched
       }
       if (this.l1Profiles().length > 0) {
-        const prevUids = this.l1Profiles().map((p: any) => p.uid as string);
-        this.resetL1Profiles();
-        this.l1Loading.set(true);
-        prevUids.forEach(uid => this.doLoadL1Profile(uid));
+        if (withinLimit) {
+          const prevUids = this.l1Profiles().map((p: any) => p.uid as string);
+          this.resetL1Profiles();
+          this.l1Loading.set(true);
+          prevUids.forEach(uid => this.doLoadL1Profile(uid));
+        }
       }
-      if (this.heatmapData() !== null) {
+      if (this.heatmapData() !== null && withinLimit) {
         this.loadHeatmap();
       }
     });
+
+    effect(() => {
+      const o = this.mainOpts();
+      if (this.atlasSampleType() && !o.sampleTypes.includes(this.atlasSampleType())) this.atlasSampleType.set('');
+      if (this.atlasCellLineage() && !o.lineages.includes(this.atlasCellLineage()))  this.atlasCellLineage.set('');
+      if (this.atlasCellType()    && !o.cellTypes.includes(this.atlasCellType()))    this.atlasCellType.set('');
+      if (this.diseaseType()      && !o.diseases.includes(this.diseaseType()))       this.diseaseType.set('');
+      if (this.cancerType()       && !o.cancers.includes(this.cancerType()))         this.cancerType.set('');
+      if (this.atlasOrgan()       && !o.organs.includes(this.atlasOrgan()))          this.atlasOrgan.set('');
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      const o = this.groupAOpts();
+      if (this.groupASampleType() && !o.sampleTypes.includes(this.groupASampleType())) this.groupASampleType.set('');
+      if (this.groupALineage()    && !o.lineages.includes(this.groupALineage()))        this.groupALineage.set('');
+      if (this.groupACellType()   && !o.cellTypes.includes(this.groupACellType()))      this.groupACellType.set('');
+      if (this.groupADisease()    && !o.diseases.includes(this.groupADisease()))        this.groupADisease.set('');
+      if (this.groupACancer()     && !o.cancers.includes(this.groupACancer()))          this.groupACancer.set('');
+      if (this.groupAOrgan()      && !o.organs.includes(this.groupAOrgan()))            this.groupAOrgan.set('');
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      const o = this.groupBOpts();
+      if (this.groupBSampleType() && !o.sampleTypes.includes(this.groupBSampleType())) this.groupBSampleType.set('');
+      if (this.groupBLineage()    && !o.lineages.includes(this.groupBLineage()))        this.groupBLineage.set('');
+      if (this.groupBCellType()   && !o.cellTypes.includes(this.groupBCellType()))      this.groupBCellType.set('');
+      if (this.groupBDisease()    && !o.diseases.includes(this.groupBDisease()))        this.groupBDisease.set('');
+      if (this.groupBCancer()     && !o.cancers.includes(this.groupBCancer()))          this.groupBCancer.set('');
+      if (this.groupBOrgan()      && !o.organs.includes(this.groupBOrgan()))            this.groupBOrgan.set('');
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      const o = this.rpOpts();
+      if (this.rpSampleType() && !o.sampleTypes.includes(this.rpSampleType())) this.rpSampleType.set('');
+      if (this.rpLineage()    && !o.lineages.includes(this.rpLineage()))        this.rpLineage.set('');
+      if (this.rpCellType()   && !o.cellTypes.includes(this.rpCellType()))      this.rpCellType.set('');
+      if (this.rpDisease()    && !o.diseases.includes(this.rpDisease()))        this.rpDisease.set('');
+      if (this.rpCancer()     && !o.cancers.includes(this.rpCancer()))          this.rpCancer.set('');
+      if (this.rpOrgan()      && !o.organs.includes(this.rpOrgan()))            this.rpOrgan.set('');
+    }, { allowSignalWrites: true });
   }
 
   ngOnInit() {
@@ -392,6 +443,7 @@ export class PromoterProfileComponent implements OnInit {
     compareLoading = signal(false);
     compareError = signal('');
     compareOpen = signal(true);
+    compareDiff = signal(false);
     compareControlsOpen = signal(true);
 
     readonly CHROMOSOMES = [
@@ -488,6 +540,7 @@ export class PromoterProfileComponent implements OnInit {
     resetCompare() {
       this.compareResult.set(null);
       this.compareError.set('');
+      this.compareDiff.set(false);
     }
 
     // ── Rank profiles (standalone, up to 5) ───────────────────────────────
@@ -497,8 +550,11 @@ export class PromoterProfileComponent implements OnInit {
     rpError = signal('');
     rpOpen = signal(true);
 
+    rpControlsOpen = signal(true);
     rpChrom = signal('chr7');
     rpResolution = signal<'10kbp' | '50kbp'>('50kbp');
+    rpStart = signal<number | null>(null);
+    rpEnd = signal<number | null>(null);
 
     rpSampleType = signal('');
     rpLineage = signal('');
@@ -517,6 +573,62 @@ export class PromoterProfileComponent implements OnInit {
       return true;
     }).length);
 
+    mainOpts = computed(() => {
+      const s = this.atlasSampleType(), ln = this.atlasCellLineage(),
+            ct = this.atlasCellType(),   di = this.diseaseType(),
+            ca = this.cancerType(),      or = this.atlasOrgan();
+      return {
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
+        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+      };
+    });
+
+    groupAOpts = computed(() => {
+      const s = this.groupASampleType(), ln = this.groupALineage(),
+            ct = this.groupACellType(),   di = this.groupADisease(),
+            ca = this.groupACancer(),     or = this.groupAOrgan();
+      return {
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
+        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+      };
+    });
+
+    groupBOpts = computed(() => {
+      const s = this.groupBSampleType(), ln = this.groupBLineage(),
+            ct = this.groupBCellType(),   di = this.groupBDisease(),
+            ca = this.groupBCancer(),     or = this.groupBOrgan();
+      return {
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
+        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+      };
+    });
+
+    rpOpts = computed(() => {
+      const s = this.rpSampleType(), ln = this.rpLineage(),
+            ct = this.rpCellType(),   di = this.rpDisease(),
+            ca = this.rpCancer(),     or = this.rpOrgan();
+      return {
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
+        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+      };
+    });
+
     addRankProfile() {
       if (this.rpProfiles().length >= this.MAX_RANK_PROFILES) {
         this.rpError.set(`Maximum ${this.MAX_RANK_PROFILES} rank profiles reached.`);
@@ -529,6 +641,8 @@ export class PromoterProfileComponent implements OnInit {
         chrom: this.rpChrom(),
         resolution: this.rpResolution(),
       };
+      if (this.rpStart() !== null) params.start = this.rpStart();
+      if (this.rpEnd() !== null) params.end = this.rpEnd();
       if (this.rpSampleType()) params.AtlasSampleType = this.rpSampleType();
       if (this.rpLineage()) params.AtlasCellLineage = this.rpLineage();
       if (this.rpCellType()) params.AtlasCellType = this.rpCellType();
@@ -571,6 +685,24 @@ export class PromoterProfileComponent implements OnInit {
       this.groupBDisease.set('');
       this.groupBCancer.set('');
       this.groupBSampleType.set('');
+    }
+
+    private availFor(
+      field: string,
+      f: { sampleType?: string; lineage?: string; cellType?: string;
+           disease?: string; cancer?: string; organ?: string }
+    ): string[] {
+      const COL: Record<string, string> = {
+        sampleType: 'AtlasSampleType', lineage: 'AtlasCellLineage',
+        cellType: 'AtlasCellType', disease: 'DiseaseType',
+        cancer: 'CancerType', organ: 'AtlasOrgan',
+      };
+      const rows = this.metadata().filter(row =>
+        Object.entries(f).every(([k, v]) => !v || row[COL[k]] === v)
+      );
+      const col = COL[field] ?? field;
+      return [...new Set(rows.map((r: any) => r[col]).filter((v: any) => v?.trim()))]
+        .sort() as string[];
     }
 
 }

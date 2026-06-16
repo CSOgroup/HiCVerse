@@ -4,6 +4,91 @@
   overflow-x: auto;
 }
 
+.rc-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.4rem 0 0.5rem;
+}
+
+.range-control {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.range-label {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.range-value {
+  font-weight: 700;
+  color: #e2e8f0;
+  min-width: 2.6rem;
+  display: inline-block;
+}
+
+.range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.15);
+  outline: none;
+  cursor: pointer;
+}
+.range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: #a78bfa;
+  cursor: pointer;
+}
+.range-slider::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: #a78bfa;
+  border: none;
+  cursor: pointer;
+}
+
+.range-reset {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 5px;
+  border: 1px solid rgba(167,139,250,0.4);
+  background: rgba(167,139,250,0.1);
+  color: #a78bfa;
+  cursor: pointer;
+}
+.range-reset:hover { background: rgba(167,139,250,0.2); }
+
+.palette-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: #b7bdd3;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.palette-btn:hover { background: rgba(255,255,255,0.1); }
+
+.palette-swatch {
+  display: inline-block;
+  width: 28px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
 .rc-chart {
   position: relative;
   min-height: 200px;

@@ -8,6 +8,13 @@ import {
 } from '@angular/core';
 import * as d3 from 'd3';
 
+type HmPalette = 'rdbu' | 'hicverse';
+
+function hicverseInterp(t: number): string {
+  if (t <= 0.5) return d3.interpolateRgb('#5b21b6', '#f8f8f8')(t * 2);
+  return d3.interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
+}
+
 type HeatmapRow = {
   AtlasID: string;
   relative_bin: number;
@@ -40,6 +47,40 @@ export class PromoterHeatmapComponent implements OnChanges {
 
   @ViewChild('chart', { static: true })
   chartRef!: ElementRef<HTMLDivElement>;
+
+  currentPalette: HmPalette = 'rdbu';
+  autoMaxAbs = 1;
+  userMaxAbs: number | null = null;
+
+  cyclePalette(): void {
+    this.currentPalette = this.currentPalette === 'rdbu' ? 'hicverse' : 'rdbu';
+    this.draw();
+  }
+
+  sliderMax(): number {
+    return Math.max(3, Math.round(this.autoMaxAbs * 2 * 10) / 10);
+  }
+
+  onRangeInput(event: Event): void {
+    this.userMaxAbs = parseFloat((event.target as HTMLInputElement).value);
+    this.draw();
+  }
+
+  resetRange(): void {
+    this.userMaxAbs = null;
+    this.draw();
+  }
+
+  paletteLabel(): string {
+    return this.currentPalette === 'rdbu' ? 'RdBu palette' : 'HiCverse palette';
+  }
+
+  paletteSwatch(): string {
+    const interp = this.currentPalette === 'hicverse' ? hicverseInterp
+      : (t: number) => d3.interpolateRdBu(t);
+    const stops = [0, 0.25, 0.5, 0.75, 1].map(t => interp(t)).join(', ');
+    return `linear-gradient(to right, ${stops})`;
+  }
 
   @HostListener('window:resize')
   onResize(): void { this.draw(); }
@@ -139,13 +180,16 @@ export class PromoterHeatmapComponent implements OnChanges {
       .map(d => d.log2_KR_OE)
       .filter((v): v is number => v !== null && isFinite(v));
 
-    const maxAbs = allVals.length ? allVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
+    this.autoMaxAbs = allVals.length ? allVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
+    const maxAbs = this.userMaxAbs ?? this.autoMaxAbs;
 
-    // blue = depleted, red = enriched
+    // blue/purple depleted → white → red/orange enriched; gray for no data
+    const pal = this.currentPalette;
+    const heatInterp = pal === 'hicverse' ? hicverseInterp : (t: number) => d3.interpolateRdBu(1 - t);
     const heatColor = (v: number | null): string => {
-      if (v === null || !isFinite(v)) return 'rgba(255,255,255,0.05)';
+      if (v === null || !isFinite(v)) return '#6b7280';
       const t = Math.max(0, Math.min(1, (v + maxAbs) / (2 * maxAbs)));
-      return d3.interpolateRdBu(1 - t);
+      return heatInterp(t);
     };
 
     // ---- Annotation color scales ----
@@ -159,9 +203,24 @@ export class PromoterHeatmapComponent implements OnChanges {
       .range(['#8dd3c7','#ffffb3','#bebada','#fb8072','#80b1d3','#fdb462',
               '#b3de69','#fccde5','#d9d9d9','#bc80bd','#ccebc5','#ffed6f']);
 
-    const diseaseColor = d3.scaleOrdinal<string>()
-      .domain(diseases)
-      .range(['#4ade80','#f87171','#fb923c','#60a5fa','#e879f9','#facc15','#94a3b8']);
+    // Semantic disease colors: cancer/tumor → red, healthy/normal → green, others → palette
+    const _diseaseExtra = ['#fb923c','#60a5fa','#e879f9','#facc15','#94a3b8','#a5b4fc','#fdba74'];
+    let _extraIdx = 0;
+    const _diseaseCache = new Map<string, string>();
+    const diseaseColor = (d: string): string => {
+      if (_diseaseCache.has(d)) return _diseaseCache.get(d)!;
+      const lower = d.toLowerCase();
+      let color: string;
+      if (lower.includes('cancer') || lower.includes('tumor') || lower.includes('tumour') || lower.includes('malignant')) {
+        color = '#ef4444'; // red-500
+      } else if (lower.includes('healthy') || lower.includes('normal') || lower.includes('control') || lower.includes('benign')) {
+        color = '#22c55e'; // green-500
+      } else {
+        color = _diseaseExtra[_extraIdx++ % _diseaseExtra.length];
+      }
+      _diseaseCache.set(d, color);
+      return color;
+    };
 
     const organColor = d3.scaleOrdinal<string>()
       .domain(organs)
@@ -202,7 +261,7 @@ export class PromoterHeatmapComponent implements OnChanges {
           ${meta.lineage} · ${meta.cellType}<br>
           ${meta.organ} · ${meta.disease}<br>
           bin: ${d.b}<br>
-          log₂ KR OE: ${d.v !== null ? d.v.toFixed(3) : 'n/a'}
+          log₂ KR OE: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
         `);
       })
       .on('mousemove', (event: MouseEvent) => {
@@ -309,10 +368,9 @@ export class PromoterHeatmapComponent implements OnChanges {
     const defs = svg.append('defs');
     const grad = defs.append('linearGradient').attr('id', 'hm-grad');
     d3.range(21).forEach(i => {
-      const t = i / 20;
       grad.append('stop')
-        .attr('offset', `${t * 100}%`)
-        .attr('stop-color', heatColor(-maxAbs + t * 2 * maxAbs));
+        .attr('offset', `${i * 5}%`)
+        .attr('stop-color', heatInterp(i / 20));
     });
 
     const legG = g.append('g').attr('transform', `translate(${legendX},${legendY})`);

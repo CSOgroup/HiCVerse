@@ -356,6 +356,34 @@ select option {
   font-size: 0.82rem;
 }
 
+.compare-result-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(167, 139, 250, 0.06);
+  border: 1px solid rgba(167, 139, 250, 0.15);
+}
+
+.compare-result-meta {
+  flex: 1;
+  color: #b7bdd3;
+  font-size: 0.85rem;
+}
+
+.compare-result-meta strong {
+  color: #f5f7ff;
+}
+
+.sort-chip.active {
+  background: rgba(167, 139, 250, 0.25);
+  border-color: rgba(167, 139, 250, 0.5);
+  color: #e9d5ff;
+}
+
 @media (max-width: 900px) {
 
   .controls-layout {
@@ -492,6 +520,13 @@ select option {
   background: #333;
 }
 
+.filter-dim {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.filter-dim span { color: #64748b !important; }
+
 /* ── Region group comparison ── */
 
 .compare-header {
@@ -561,10 +596,17 @@ select option {
 
 .rp-query-row {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr 1fr 1fr auto;
   gap: 1rem;
   align-items: end;
   margin-top: 0.75rem;
+}
+
+.rp-query-row label em {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-left: 0.25rem;
 }
 
 .compare-action {

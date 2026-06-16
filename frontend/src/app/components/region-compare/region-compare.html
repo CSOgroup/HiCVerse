@@ -1,3 +1,26 @@
 <div class="rc-wrap">
+  <div class="rc-toolbar">
+    <button class="palette-btn" (click)="cyclePalette()">
+      <span class="palette-swatch" [style.background]="paletteSwatch()"></span>
+      {{ paletteLabel() }}
+    </button>
+
+    <div class="range-control">
+      <label class="range-label">
+        Color range ±
+        <span class="range-value">{{ (userMaxAbs ?? autoMaxAbs).toFixed(2) }}</span>
+      </label>
+      <input
+        class="range-slider"
+        type="range"
+        [min]="0.1"
+        [max]="sliderMax()"
+        [step]="0.05"
+        [value]="userMaxAbs ?? autoMaxAbs"
+        (input)="onRangeInput($event)"
+      />
+      <button class="range-reset" *ngIf="userMaxAbs !== null" (click)="resetRange()">auto</button>
+    </div>
+  </div>
   <div #chart class="rc-chart"></div>
 </div>
