@@ -218,7 +218,7 @@ async def query_promoter_heatmap(
     if not sample_list:
         raise HTTPException(404, "No samples found for selected metadata filters")
 
-    MAX_HEATMAP_SAMPLES = 300
+    MAX_HEATMAP_SAMPLES = 600
     if len(sample_list) > MAX_HEATMAP_SAMPLES:
         raise HTTPException(
             400,

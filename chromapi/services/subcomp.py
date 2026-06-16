@@ -69,8 +69,10 @@ def aggregate_rank_profile(
     samples: list[str],
     chrom: str,
     resolution: str = "50kbp",
+    start: int | None = None,
+    end: int | None = None,
 ) -> tuple[pl.DataFrame, int]:
-    """Mean ± std compartment rank per bin across whole chromosome.
+    """Mean ± std compartment rank per bin. Optionally restricted to [start, end).
 
     Returns (df, n_matched_samples).
     """
@@ -80,6 +82,12 @@ def aggregate_rank_profile(
         return pl.DataFrame(), 0
 
     df = fetch_subcomp_chrom(matched, chrom, resolution)
+
+    if df.is_empty():
+        return pl.DataFrame(), len(matched)
+
+    if start is not None and end is not None:
+        df = df.filter((pl.col("start") >= start) & (pl.col("end") <= end))
 
     if df.is_empty():
         return pl.DataFrame(), len(matched)

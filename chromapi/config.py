@@ -40,7 +40,7 @@ BIGBED_SUBCOMP_ROOT = META_DIR / "subcomp_bigBed"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
 ATLAS_ID_FILE = META_DIR / "atlas_id.tsv"
 
-MAX_PIXEL_QUERY_SIZE = 200
+MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 
 # Per-resolution region size limits (200 bins each → manageable scan + SVG load)

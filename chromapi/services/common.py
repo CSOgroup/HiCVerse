@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from state import state
 
-MAX_GROUP_SAMPLES = 300
+MAX_GROUP_SAMPLES = 600
 
 
 def filter_group_samples(

@@ -252,7 +252,21 @@ def query_promoter_contact_profile(
         .otherwise(None)
         .alias("log2_median_KR_OE")
     ])
-    
+
+    # Fill missing bins with 0 so the profile line has no gaps (data sparsity)
+    full_range = pl.DataFrame({"relative_bin": list(range(-max_bin_distance, max_bin_distance + 1))})
+    out = (
+        full_range
+        .join(out, on="relative_bin", how="left")
+        .with_columns([
+            pl.col("log2_median_KR_OE").fill_null(0.0),
+            pl.col("median_KR_OE").fill_null(0.0),
+            pl.col("n_contacts").fill_null(0),
+            pl.col("n_samples").fill_null(0),
+        ])
+        .sort("relative_bin")
+    )
+
     return out
 
 def query_promoter_sample_heatmap(

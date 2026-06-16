@@ -131,6 +131,8 @@ def _rank_label(**filters: str | None) -> str:
 async def rank_profile(
     chrom: str = Query(...),
     resolution: Literal["10kbp", "50kbp"] = Query("50kbp"),
+    start: int | None = Query(None, description="Region start bp (optional, defaults to whole chromosome)"),
+    end: int | None = Query(None, description="Region end bp (optional)"),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
     AtlasOrgan: str | None = Query(None),
@@ -146,7 +148,7 @@ async def rank_profile(
             raise HTTPException(400, "No samples matched the filters")
 
         df, n_matched = await run_in_threadpool(
-            lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution)
+            lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
         )
 
         if n_matched == 0:
