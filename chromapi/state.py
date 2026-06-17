@@ -12,6 +12,7 @@ from config import (
     META_MASTER,
     MCOOL_FILE_ATT,
     META_HIGLASS,
+    META_HIGLASS_UUIDS,
     LOOKUP_DIR,
 )
 
@@ -43,6 +44,10 @@ class AppState:
             )
         ).join(
             pl.read_csv(META_HIGLASS, separator="\t"),
+            on="AtlasID",
+            how="left"
+        ).join(
+            pl.read_csv(META_HIGLASS_UUIDS, separator="\t").select(["AtlasID", "mcool_UUID", "subcomp_UUID"]),
             on="AtlasID",
             how="left"
         )
