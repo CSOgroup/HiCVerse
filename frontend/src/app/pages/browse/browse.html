@@ -204,7 +204,7 @@
               <a [href]="mcoolDownloadLink(row)" download>mcool</a>
             </td>
 	    <td>
-	      <button class="btn btn-secondary" type="button" (click)="openHiglass(row)">
+	      <button class="btn btn-secondary" type="button" (click)="openHiglass(row)" [disabled]="!row.mcool_UUID">
 		View in HiGlass
 	      </button>
 	    </td>	    

@@ -40,8 +40,10 @@ type BrowseRow = {
   cis_qc: string;
   trans_total: number | null;
   Resolutions_MCOOL: string;
-    Normalizations_MCOOL: string;
-    HiGlassUID: string;
+  Normalizations_MCOOL: string;
+  HiGlassUID: string;
+  mcool_UUID?: string;
+  subcomp_UUID?: string;
 };
 
 type ColumnDef = {
@@ -193,8 +195,10 @@ export class Browse implements OnInit {
           cis_qc: row.cis_qc ?? '',
           trans_total: this.toNumber(row.trans_total),
           Resolutions_MCOOL: row.Resolutions_MCOOL ?? '',
-            Normalizations_MCOOL: row.Normalizations_MCOOL ?? '',
-	    			HiGlassUID: row.HiGlassUID ?? '',
+          Normalizations_MCOOL: row.Normalizations_MCOOL ?? '',
+          HiGlassUID: row.HiGlassUID ?? '',
+          mcool_UUID: row.mcool_UUID || undefined,
+          subcomp_UUID: row.subcomp_UUID || undefined,
         }));
 
         this.allData.set(mappedData);
@@ -345,16 +349,12 @@ export class Browse implements OnInit {
       this.currentPage.update(page => page + 1);
     }
   }
-    openHiglass(row: BrowseRow): void {
-  if (!row.HiGlassUID) {
-    console.error(`Missing HiGlassUID for ${row.AtlasID}`);
-    return;
+  openHiglass(row: BrowseRow): void {
+    if (!row.mcool_UUID) return;
+    const params = new URLSearchParams({ uuid: row.mcool_UUID });
+    if (row.subcomp_UUID) params.set('calder', row.subcomp_UUID);
+    window.open(`/hic-viewer?${params}`, '_blank');
   }
-
-	const higlassUrl = `http://localhost:12100/app/?config=${encodeURIComponent(row.HiGlassUID)}`;
-
-  window.open(higlassUrl, '_blank');
-}
      
   mcoolDownloadLink(row: BrowseRow): string {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;

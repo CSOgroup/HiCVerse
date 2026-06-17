@@ -1,0 +1,40 @@
+<div class="gb-wrap">
+  <div class="gb-toolbar">
+    <select class="gb-select" [ngModel]="chromLocal" (ngModelChange)="chromLocal = $event; onChromChange()">
+      <option *ngFor="let c of CHROMOSOMES" [value]="c">{{ c }}</option>
+    </select>
+
+    <input
+      class="gb-locus"
+      type="text"
+      [ngModel]="locusText"
+      (ngModelChange)="locusText = $event"
+      (keydown.enter)="onLocusEnter()"
+      placeholder="chr6:1-171,115,067"
+      spellcheck="false"
+    />
+
+    <button class="gb-zoom-btn" type="button" (click)="zoomIn()"  title="Zoom in">+</button>
+    <button class="gb-zoom-btn" type="button" (click)="zoomOut()" title="Zoom out">−</button>
+    <button class="gb-zoom-btn gb-full-btn" type="button" (click)="fitToChrom()" title="Fit to chromosome">⊡</button>
+    <button class="gb-zoom-btn gb-clear-btn" type="button" (click)="clearRequest.emit()" title="Clear all tracks">🖌</button>
+
+    <button class="gb-toggle-btn" type="button"
+            [class.gb-toggle-on]="showGenes"
+            (click)="toggleGenes()"
+            title="Toggle RefSeq gene annotations">
+      Genes
+    </button>
+
+    <div class="gb-legend">
+      <span *ngFor="let k of CALDER_ORDER" class="gb-legend-chip"
+            [style.background]="CALDER_COLORS[k]"
+            [style.color]="k.startsWith('B') ? '#fff' : '#111'"
+            title="{{ k }}">{{ k }}</span>
+    </div>
+
+    <div *ngIf="loading" class="gb-loading-dot"></div>
+  </div>
+
+  <div #chart class="gb-chart"></div>
+</div>

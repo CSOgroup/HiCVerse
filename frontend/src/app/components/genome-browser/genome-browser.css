@@ -1,0 +1,153 @@
+.gb-wrap {
+  width: 100%;
+}
+
+.gb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0 0.75rem;
+}
+
+.gb-select {
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(18,19,28,0.96);
+  color: #f5f7ff;
+  font-size: 0.88rem;
+  outline: none;
+  min-width: 90px;
+}
+
+.gb-locus {
+  flex: 1;
+  min-width: 260px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(18,19,28,0.96);
+  color: #f5f7ff;
+  font-size: 0.88rem;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  outline: none;
+}
+
+.gb-locus:focus {
+  border-color: rgba(249,115,22,0.5);
+  box-shadow: 0 0 0 3px rgba(249,115,22,0.1);
+}
+
+.gb-zoom-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.05);
+  color: #f5f7ff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gb-zoom-btn:hover {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(249,115,22,0.4);
+}
+
+.gb-full-btn {
+  font-size: 1rem;
+}
+
+.gb-clear-btn {
+  font-size: 1rem;
+  border-color: rgba(219,39,119,0.25);
+}
+
+.gb-clear-btn:hover {
+  background: rgba(219,39,119,0.12);
+  border-color: rgba(219,39,119,0.5);
+}
+
+.gb-toggle-btn {
+  padding: 0 0.7rem;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(96,165,250,0.25);
+  background: rgba(96,165,250,0.06);
+  color: #93c5fd;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gb-toggle-btn:hover {
+  background: rgba(96,165,250,0.14);
+  border-color: rgba(96,165,250,0.45);
+}
+
+.gb-toggle-btn.gb-toggle-on {
+  background: rgba(96,165,250,0.22);
+  border-color: rgba(96,165,250,0.6);
+  color: #bfdbfe;
+}
+
+.gb-legend {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  margin-left: 0.5rem;
+}
+
+.gb-legend-chip {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.gb-loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f97316;
+  animation: gb-pulse 1s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes gb-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.7); }
+}
+
+.gb-chart {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+:host ::ng-deep .gb-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(10,11,18,0.96);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  color: #f5f7ff;
+  font-size: 11px;
+  font-family: Inter, system-ui, sans-serif;
+  line-height: 1.65;
+  z-index: 100;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}

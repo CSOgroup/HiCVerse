@@ -1,0 +1,94 @@
+<div class="viewer-page">
+
+  <!-- Left panel: sample selector -->
+  <div class="sample-panel">
+    <div class="panel-header">
+      <span class="panel-title">Samples</span>
+      <span class="panel-count">{{ filteredSamples().length }}</span>
+    </div>
+
+    <div class="panel-filters">
+      <input
+        class="filter-input"
+        type="text"
+        placeholder="Search by sample name…"
+        [value]="filterSearch()"
+        (input)="filterSearch.set($any($event.target).value)"
+      />
+      <select class="filter-select" [ngModel]="filterOrgan()" (ngModelChange)="filterOrgan.set($event)">
+        <option value="">All organs</option>
+        <option *ngFor="let o of organs()" [value]="o">{{ o }}</option>
+      </select>
+      <select class="filter-select" [ngModel]="filterLineage()" (ngModelChange)="filterLineage.set($event)">
+        <option value="">All cell lineages</option>
+        <option *ngFor="let l of lineages()" [value]="l">{{ l }}</option>
+      </select>
+      <select class="filter-select" [ngModel]="filterCellType()" (ngModelChange)="filterCellType.set($event)">
+        <option value="">All cell types</option>
+        <option *ngFor="let c of cellTypes()" [value]="c">{{ c }}</option>
+      </select>
+      <select class="filter-select" [ngModel]="filterDisease()" (ngModelChange)="filterDisease.set($event)">
+        <option value="">All diseases</option>
+        <option *ngFor="let d of diseases()" [value]="d">{{ d }}</option>
+      </select>
+      <button class="btn-reset" (click)="resetFilters()">Reset filters</button>
+    </div>
+
+    <div class="sample-list">
+      <ng-container *ngIf="metaLoading()">
+        <div class="sample-empty">Loading samples…</div>
+      </ng-container>
+      <ng-container *ngIf="!metaLoading()">
+        <div
+          *ngFor="let s of filteredSamples()"
+          class="sample-row"
+          [class.active]="activeSampleId() === s['AtlasID']"
+          (click)="selectSample(s)"
+          [title]="s['AtlasEntry']"
+        >
+          <span class="sample-id">{{ s['AtlasID'] }}</span>
+          <span class="sample-name">{{ s['AtlasEntry'] }}</span>
+        </div>
+        <div *ngIf="filteredSamples().length === 0" class="sample-empty">
+          No samples with Hi-C UUIDs match the filters.
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- Manual UUID entry (collapsed) -->
+    <div class="manual-section">
+      <button class="btn-toggle-manual" (click)="showManual.set(!showManual())">
+        {{ showManual() ? 'Hide manual entry' : 'Manual UUID entry' }}
+      </button>
+      <div *ngIf="showManual()" class="manual-inputs">
+        <input
+          class="uuid-input"
+          type="text"
+          placeholder="mcool UUID"
+          [(ngModel)]="inputMcool"
+          (keydown)="onKey($event)"
+        />
+        <input
+          class="uuid-input"
+          type="text"
+          placeholder="Calder UUID (optional)"
+          [(ngModel)]="inputCalder"
+          (keydown)="onKey($event)"
+        />
+        <button class="btn-load" (click)="loadManual()">Load</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel: HiGlass viewer -->
+  <div class="matrix-wrapper">
+    @if (viewconf()) {
+      <app-higlass-embed [viewconf]="viewconf()" />
+    } @else {
+      <div class="empty-state">
+        Select a sample from the panel to view its Hi-C contact matrix.
+      </div>
+    }
+  </div>
+
+</div>

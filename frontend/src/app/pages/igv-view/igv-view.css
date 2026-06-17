@@ -30,9 +30,50 @@
   overflow: hidden;
 }
 
-.igv-container {
-  height: 720px;
-  background: #ffffff;
+.viewer-panel {
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.viewer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f97316;
+}
+
+.viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.res-select {
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(18,19,28,0.96);
+  color: #f5f7ff;
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.track-count-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(147,51,234,0.2), rgba(217,70,239,0.14));
+  border: 1px solid rgba(217,70,239,0.25);
+  color: #e9d5ff;
 }
 
 .track-panel {

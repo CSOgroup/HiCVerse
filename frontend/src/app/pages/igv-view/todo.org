@@ -1,0 +1,2 @@
+* z-index issue with the igv
+* smae for annotaiton (ref-seq alos z index)

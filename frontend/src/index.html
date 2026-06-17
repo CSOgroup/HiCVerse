@@ -6,8 +6,20 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="https://unpkg.com/higlass@1.13.6/dist/hglib.css">
 </head>
 <body>
+  <script src="https://unpkg.com/react@16/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@16/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/pixi.js@5/dist/pixi.min.js"></script>
+  <script src="https://unpkg.com/higlass@1.13.6/dist/hglib.js"></script>
+  <script>
+    console.log('[hicVerse] React:', typeof React);
+    console.log('[hicVerse] ReactDOM:', typeof ReactDOM);
+    console.log('[hicVerse] hglib type:', typeof hglib);
+    console.log('[hicVerse] hglib keys:', typeof hglib !== 'undefined' ? Object.keys(hglib) : 'N/A');
+    console.log('[hicVerse] hglib.viewer:', typeof hglib !== 'undefined' ? typeof hglib.viewer : 'N/A');
+  </script>
   <app-root></app-root>
 </body>
 </html>

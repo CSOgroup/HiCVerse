@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.matrix-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  color: var(--hg-text, #c4c9e2);
+  background: rgba(5, 5, 7, 0.6);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.overlay.error {
+  color: #f87171;
+}
+
+.tile-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 3;
+  background: linear-gradient(90deg, transparent 0%, #a78bfa 40%, #f9a8d4 60%, transparent 100%);
+  background-size: 200% 100%;
+  animation: tile-sweep 1.2s linear infinite;
+}
+
+@keyframes tile-sweep {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}

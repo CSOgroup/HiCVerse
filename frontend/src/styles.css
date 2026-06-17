@@ -9,3 +9,21 @@ body {
 body {
   overflow-x: hidden;
 }
+
+/* ── HiC viewer theme variables ────────────────────────────────────────── */
+
+body.theme-night {
+  --hg-bg:      #050507;
+  --hg-surface: rgba(17, 18, 24, 0.88);
+  --hg-border:  #2a2d3a;
+  --hg-text:    #c4c9e2;
+  --hg-accent:  #a855f7;
+}
+
+body.theme-day {
+  --hg-bg:      #ffffff;
+  --hg-surface: #f0f1f5;
+  --hg-border:  #dde1e7;
+  --hg-text:    #1a1a2e;
+  --hg-accent:  #dc2626;
+}
