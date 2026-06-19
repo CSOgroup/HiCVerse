@@ -41,6 +41,7 @@ const CHROMOSOMES = [
 const IDEO_H = 16;   // pill ideogram height
 const CYT_H  = 14;  // view-scale cytoband annotation row
 const GENE_H = 38;  // gene track height (two lanes: + upper, − lower)
+const ANN_H  = 28;  // annotation bar track height
 
 function subColor(d: any): string {
   // Named compartment label takes priority
@@ -65,18 +66,19 @@ function subLabel(d: any): string {
   return d.subName ?? d.Sub_name ?? d.sub_name ?? d.compartment ?? '–';
 }
 
-// Giemsa stain palette: lighter bands = gray/white for visibility; darker = purple.
+// Giemsa stain palette — gray bands kept as visible gray on dark background;
+// dense (gpos75/100) kept as near-black dark purple per IGV convention.
 function stainColor(gieStain: string): string {
   switch (gieStain) {
-    case 'gneg':    return 'rgba(255,255,255,0.06)';   // no band — nearly invisible
-    case 'gpos25':  return 'rgba(210,210,215,0.32)';   // light gray
-    case 'gpos50':  return 'rgba(170,165,185,0.55)';   // gray with slight purple tint
-    case 'gpos75':  return 'rgba(139,92,246,0.70)';    // medium violet
-    case 'gpos100': return 'rgba(109,40,217,0.88)';    // deep purple
-    case 'acen':    return '#db2777';                  // centromere — dark pink
-    case 'gvar':    return 'rgba(139,92,246,0.52)';
-    case 'stalk':   return 'rgba(195,190,210,0.38)';   // light gray-purple
-    default:        return 'rgba(255,255,255,0.06)';
+    case 'gneg':    return '#9ca3af';   // gray-400 — clearly visible on dark bg
+    case 'gpos25':  return '#6b7280';   // gray-500
+    case 'gpos50':  return '#52476b';   // muted gray-purple
+    case 'gpos75':  return '#3b0764';   // violet-950
+    case 'gpos100': return '#1a0030';   // near-black dark purple
+    case 'acen':    return '#db2777';   // centromere — dark pink
+    case 'gvar':    return '#6d28d9';   // violet-700
+    case 'stalk':   return '#9ca3af';   // gray-400 (same as gneg)
+    default:        return '#374151';   // gray-700 fallback
   }
 }
 
@@ -103,6 +105,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   @Input() start = 127_000_000;
   @Input() end   = 128_000_000;
   @Input() loading = false;
+  // Annotation bar: pre-fetched values from /api/v1/bins/annotations/{res}/region
+  @Input() annBar: { label: string; color: string; values: { start: number; end: number; value: number }[] } | null = null;
 
   @Output() regionChange  = new EventEmitter<RegionChangeEvent>();
   @Output() clearRequest  = new EventEmitter<void>();
@@ -126,6 +130,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   private genesCovChrom   = '';   // chrom of cached genesData
   private genesCovStart   = 0;    // fetched window start (wider than view)
   private genesCovEnd     = 0;    // fetched window end
+
+  bedIntervals: { chrom: string; start: number; end: number; name: string; strand: string }[] = [];
+  bedLabel = '';
 
   private ready           = false;
   private viewStart       = 0;
@@ -235,12 +242,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.genesCovChrom   = '';
     if (this.ready) this.draw();
 
-    const fetchSpan = fetchE - fetchS;
-    const maxItems  = fetchSpan > 50_000_000 ? 25
-                    : fetchSpan > 20_000_000 ? 50
-                    : fetchSpan > 10_000_000 ? 100
-                    : 200;
-    const url = `https://api.genome.ucsc.edu/getData/track?genome=hg38&track=ncbiRefSeqCurated&chrom=${chrom}&start=${fetchS}&end=${fetchE}&maxItemsOutput=${maxItems}`;
+    const url = `https://api.genome.ucsc.edu/getData/track?genome=hg38&track=ncbiRefSeqCurated&chrom=${chrom}&start=${fetchS}&end=${fetchE}&maxItemsOutput=500`;
     this.http.get<any>(url).subscribe({
       next: res => {
         if (this.genesLoadingKey !== key) return; // superseded by newer request
@@ -251,7 +253,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         // - if UCSC truncated the result (returned == limit), genes only cover up to the
         //   last returned gene's end — beyond that there may be more genes we didn't get
         // - if result was NOT truncated, the entire fetch window is covered (rest is gene desert)
-        const wasTruncated = genes.length >= maxItems;
+        const wasTruncated = genes.length >= 500;
         if (wasTruncated && genes.length > 0) {
           const lastEnd = genes.reduce((m: number, g: any) =>
             Math.max(m, g.txEnd ?? g.chromEnd ?? fetchE), 0);
@@ -326,6 +328,43 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     }
   }
 
+  // ── BED track ─────────────────────────────────────────────────────────────
+
+  onBedFile(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    this.bedLabel = file.name.replace(/\.(bed|txt)$/i, '');
+    const reader = new FileReader();
+    reader.onload = e => {
+      this.parseBed((e.target as FileReader).result as string);
+    };
+    reader.readAsText(file);
+    (event.target as HTMLInputElement).value = ''; // allow re-uploading same file
+  }
+
+  clearBed(): void {
+    this.bedIntervals = [];
+    this.bedLabel     = '';
+    if (this.ready) this.draw();
+  }
+
+  private parseBed(text: string): void {
+    const rows: typeof this.bedIntervals = [];
+    for (const line of text.split('\n')) {
+      const l = line.trim();
+      if (!l || l.startsWith('#') || l.startsWith('track ') || l.startsWith('browser ')) continue;
+      const f = l.split('\t');
+      if (f.length < 3) continue;
+      const start = parseInt(f[1]);
+      const end   = parseInt(f[2]);
+      if (isNaN(start) || isNaN(end) || end <= start) continue;
+      rows.push({ chrom: f[0].trim(), start, end,
+                  name: f[3]?.trim() ?? '', strand: f[5]?.trim() ?? '.' });
+    }
+    this.bedIntervals = rows;
+    if (this.ready) this.draw();
+  }
+
   zoomIn(): void {
     const mid  = (this.viewStart + this.viewEnd) / 2;
     const half = (this.viewEnd - this.viewStart) / 4;
@@ -388,14 +427,16 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
     const trackH  = 36;
     const labelW  = 160;
-    const cytOff  = hasCyto ? CYT_H + 4 : 0;  // vertical offset for annotation tracks
+    const cytOff  = hasCyto ? CYT_H + 4 : 0;
     const nTracks = this.tracks.length;
-    const innerH  = cytOff + Math.max(1, nTracks) * trackH;
+    const hasBed  = this.bedIntervals.length > 0;
+    const innerH  = cytOff + Math.max(1, nTracks) * trackH + (hasBed ? trackH : 0);
 
+    const hasAnn = !!(this.annBar && this.annBar.values.length > 0);
     const margin = {
       top:    IDEO_H + 10,
       right:  8,
-      bottom: 36 + (this.showGenes ? GENE_H + 12 : 0),
+      bottom: 36 + (this.showGenes ? GENE_H + 12 : 0) + (hasAnn ? ANN_H + 10 : 0),
       left:   labelW,
     };
 
@@ -415,10 +456,14 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .style('cursor', 'grab')
       .style('user-select', 'none');
 
-    // Single clip path for the inner annotation area (tracks + cytoband row)
+    // Clip paths: one for the main track area, one for the ann bar row
     const defs = svg.append('defs');
     defs.append('clipPath').attr('id', 'gb-clip')
       .append('rect').attr('width', this.innerW).attr('height', innerH);
+    defs.append('clipPath').attr('id', 'gb-clip-ann')
+      .append('rect')
+        .attr('y', innerH + 36 + 4)
+        .attr('width', this.innerW).attr('height', ANN_H + 2);
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
@@ -444,9 +489,16 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         .text('Select samples and click Load tracks');
       this.attachWheelDrag(svg, g, xScale);
       this.drawAxis(g, xScale, innerH);
+      if (hasAnn) this.drawAnnBar(g, svg, xScale, innerH, margin);
       if (this.showGenes) {
-        if (this.genesData.length) this.drawGenes(g, svg, xScale, innerH, margin);
-        else this.drawGenesPlaceholder(g, svg, xScale, innerH, margin);
+        const viewSpan = this.viewEnd - this.viewStart;
+        const annOff   = hasAnn ? ANN_H + 10 : 0;
+        const covered  = this.genesData.length > 0 &&
+                         this.genesCovChrom === this.chromLocal &&
+                         this.viewStart >= this.genesCovStart &&
+                         this.viewEnd   <= this.genesCovEnd;
+        if (covered && viewSpan <= 50_000_000) this.drawGenes(g, svg, xScale, innerH, margin, annOff);
+        else this.drawGenesPlaceholder(g, svg, xScale, innerH, margin, annOff);
       }
       return;
     }
@@ -519,14 +571,67 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         .attr('stroke', 'rgba(255,255,255,0.06)');
     }
 
+    // ── BED track ────────────────────────────────────────────────────────────
+    if (hasBed) {
+      const bedY = cytOff + Math.max(1, nTracks) * trackH;
+      g.append('rect')
+        .attr('x', 0).attr('y', bedY)
+        .attr('width', this.innerW).attr('height', trackH)
+        .attr('fill', 'rgba(20,184,166,0.05)');
+      g.append('line')
+        .attr('x1', 0).attr('x2', this.innerW)
+        .attr('y1', bedY).attr('y2', bedY)
+        .attr('stroke', 'rgba(20,184,166,0.18)');
+
+      svg.append('text')
+        .attr('x', margin.left - 6)
+        .attr('y', margin.top + bedY + trackH / 2 + 3)
+        .attr('text-anchor', 'end').attr('fill', '#14b8a6')
+        .attr('font-size', 9).attr('font-weight', '700')
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text((this.bedLabel.length > 18 ? this.bedLabel.slice(0, 17) + '…' : this.bedLabel) || 'BED');
+
+      const bedG = g.append('g').attr('clip-path', 'url(#gb-clip)');
+      const visibleBed = this.bedIntervals
+        .filter(d => d.chrom === this.chromLocal && d.end >= this.viewStart && d.start <= this.viewEnd)
+        .slice(0, 2000);
+
+      visibleBed.forEach(d => {
+        const bx = xScale(d.start);
+        const bw = Math.max(1, xScale(d.end) - bx);
+        const bc = d.strand === '+' ? '#14b8a6' : d.strand === '-' ? '#fb7185' : '#a78bfa';
+        bedG.append('rect')
+          .attr('x', bx).attr('y', bedY + 5)
+          .attr('width', bw).attr('height', trackH - 10)
+          .attr('fill', bc).attr('opacity', 0.80).attr('rx', 1.5);
+        if (bw > 24 && d.name) {
+          bedG.append('text')
+            .attr('x', bx + bw / 2).attr('y', bedY + trackH / 2 + 4)
+            .attr('text-anchor', 'middle').attr('fill', '#fff').attr('font-size', 8)
+            .attr('font-family', 'Inter, system-ui, sans-serif')
+            .text(d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name);
+        }
+      });
+    }
+
     this.drawAxis(g, xScale, innerH);
+
+    // ── Annotation bar ───────────────────────────────────────────────────────
+    if (hasAnn) {
+      this.drawAnnBar(g, svg, xScale, innerH, margin);
+    }
 
     // ── Gene track ───────────────────────────────────────────────────────────
     if (this.showGenes) {
-      if (this.genesData.length) {
-        this.drawGenes(g, svg, xScale, innerH, margin);
+      const viewSpan = this.viewEnd - this.viewStart;
+      const annOff   = hasAnn ? ANN_H + 10 : 0;
+      const covered  = this.genesCovChrom === this.chromLocal &&
+                       this.viewStart >= this.genesCovStart &&
+                       this.viewEnd   <= this.genesCovEnd;
+      if (covered && viewSpan <= 50_000_000) {
+        this.drawGenes(g, svg, xScale, innerH, margin, annOff);
       } else {
-        this.drawGenesPlaceholder(g, svg, xScale, innerH, margin);
+        this.drawGenesPlaceholder(g, svg, xScale, innerH, margin, annOff);
       }
     }
 
@@ -700,8 +805,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     xScale: d3.ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
+    annOff: number = 0,
   ): void {
-    const yOff = innerH + 36 + 6;
+    const yOff = innerH + 36 + 6 + annOff;
     const span = this.viewEnd - this.viewStart;
     const msg  = span > 50_000_000 ? 'Zoom in < 50 Mb to load gene annotations' : 'Loading genes…';
 
@@ -727,8 +833,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     xScale: d3.ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
+    annOff: number = 0,
   ): void {
-    const yOff  = innerH + 36 + 6;
+    const yOff  = innerH + 36 + 6 + annOff;
     const geneG = g.append('g').attr('transform', `translate(0, ${yOff})`);
 
     // Label
@@ -770,6 +877,10 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       })
       .slice(0, 80);
 
+    // Track drawn gene symbols per lane to avoid duplicate labels for multi-transcript genes
+    const drawnNamesPlus  = new Set<string>();
+    const drawnNamesMinus = new Set<string>();
+
     visible.forEach((gene: any) => {
       const txS  = gene.txStart  ?? gene.chromStart ?? 0;
       const txE  = gene.txEnd    ?? gene.chromEnd   ?? 0;
@@ -810,9 +921,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
           : `${aw + 6},${ymid - 3} ${aw},${ymid} ${aw + 6},${ymid + 3}`)
         .attr('fill', color).attr('opacity', 0.80);
 
-      // Gene name above/below the lane
-      const name = gene.name2 ?? gene.geneName ?? gene.name ?? '';
-      if (w > 20 && name) {
+      // Gene name — only draw once per gene symbol per strand (UCSC returns one row per transcript)
+      const name       = gene.name2 ?? gene.geneName ?? gene.name ?? '';
+      const drawnNames = isPlus ? drawnNamesPlus : drawnNamesMinus;
+      if (w > 20 && name && !drawnNames.has(name)) {
+        drawnNames.add(name);
         const lx = Math.max(2, Math.min((x1 + x2) / 2, this.innerW - 2));
         const ly = isPlus ? ymid - Math.floor(barH / 2) - 3 : ymid + Math.floor(barH / 2) + 9;
         geneG.append('text')
@@ -822,6 +935,67 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
           .attr('font-family', 'Inter, system-ui, sans-serif')
           .text(name.length > 14 ? name.slice(0, 13) + '…' : name);
       }
+    });
+  }
+
+  // ── Annotation bar ────────────────────────────────────────────────────────
+
+  private drawAnnBar(
+    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
+    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: d3.ScaleLinear<number, number>,
+    innerH: number,
+    margin: { top: number; left: number },
+  ): void {
+    if (!this.annBar) return;
+    const { label, color, values } = this.annBar;
+    const yOff = innerH + 36 + 4;  // sits just below the axis
+    const h    = ANN_H;
+
+    // Normalize values to [0, 1] for bar height
+    const nums   = values.map(d => d.value).filter(v => isFinite(v));
+    const maxVal = Math.max(...nums);
+    if (maxVal <= 0) return;
+
+    // Row background
+    g.append('rect')
+      .attr('x', 0).attr('y', yOff)
+      .attr('width', this.innerW).attr('height', h)
+      .attr('fill', 'rgba(255,255,255,0.02)');
+
+    // Label
+    svg.append('text')
+      .attr('x', margin.left - 6)
+      .attr('y', margin.top + yOff + h / 2 + 3)
+      .attr('text-anchor', 'end')
+      .attr('fill', color)
+      .attr('font-size', 9)
+      .attr('font-weight', '700')
+      .attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(label.length > 16 ? label.slice(0, 15) + '…' : label);
+
+    // Baseline
+    g.append('line')
+      .attr('x1', 0).attr('x2', this.innerW)
+      .attr('y1', yOff + h).attr('y2', yOff + h)
+      .attr('stroke', 'rgba(255,255,255,0.06)');
+
+    const barG = g.append('g').attr('clip-path', 'url(#gb-clip-ann)');
+
+    // Per-bin bars
+    const visible = values.filter(d =>
+      d.end >= this.viewStart && d.start <= this.viewEnd
+    );
+    visible.forEach(d => {
+      const x  = Math.max(0, xScale(d.start));
+      const x2 = Math.min(this.innerW, xScale(d.end));
+      const w  = Math.max(1, x2 - x);
+      const bh = Math.max(1, Math.round((d.value / maxVal) * (h - 2)));
+      barG.append('rect')
+        .attr('x', x).attr('y', yOff + h - bh)
+        .attr('width', w).attr('height', bh)
+        .attr('fill', color).attr('opacity', 0.75)
+        .attr('shape-rendering', 'crispEdges');
     });
   }
 
@@ -927,6 +1101,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         }
         if (this.isDragging) {
           this.isDragging = false;
+          this.lastInteractionMs = Date.now();
           this.emitImmediate();
         }
       });

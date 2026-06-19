@@ -26,6 +26,17 @@
       Genes
     </button>
 
+    <input #bedInput type="file" accept=".bed,.txt" style="display:none"
+           (change)="onBedFile($event)">
+    <button class="gb-toggle-btn" [class.gb-toggle-on]="bedIntervals.length > 0"
+            type="button" (click)="bedInput.click()" title="Load custom BED track">
+      {{ bedIntervals.length > 0 ? '📂 ' + bedLabel : '📂 BED' }}
+    </button>
+    <button *ngIf="bedIntervals.length > 0" class="gb-zoom-btn gb-clear-btn"
+            type="button" (click)="clearBed()" title="Remove BED track" style="font-size:0.75rem">
+      ✕
+    </button>
+
     <div class="gb-legend">
       <span *ngFor="let k of CALDER_ORDER" class="gb-legend-chip"
             [style.background]="CALDER_COLORS[k]"

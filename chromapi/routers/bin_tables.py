@@ -7,15 +7,36 @@ Resources:
 """
 
 from pathlib import Path
+from typing import Optional
 
 import polars as pl
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
 
-from config import PQ_DB, SUPPORTED_RESOLUTIONS
+from config import PQ_DB, META_DIR, SUPPORTED_RESOLUTIONS
 from models.common import TableFormat
 
 BIN_TABLES_ROOT = Path(PQ_DB) / "bin_tables"
+ANN_BINS_ROOT   = META_DIR / "bin_tables"
+
+# Curated numeric columns available for the genome browser annotation bar.
+# Keys are the column names in the parquet; values are display labels.
+ANN_TRACK_COLUMNS: dict[str, str] = {
+    "GC_Content":              "GC content",
+    "Gene-Density":            "Gene density",
+    "Promoter-Density":        "Promoters",
+    "Consensus_ATAC-Density":  "ATAC-seq (consensus)",
+    "Enhancer-Density":        "Enhancers (ENCODE)",
+    "dELS-Density":            "Distal enhancers (dELS)",
+    "pELS-Density":            "Proximal enhancers (pELS)",
+    "met_score":               "Methylation score",
+    "LINE-Density":            "LINE repeats",
+    "SINE-Density":            "SINE repeats",
+    "LTR-Density":             "LTR retrotransposons",
+    "lncRNA-Density":          "lncRNA density",
+    "HouseKeep-Density":       "Housekeeping genes",
+}
 
 router = APIRouter(tags=["bins"])
 
@@ -127,3 +148,62 @@ async def fetch_annotations(
         ftype=ftype,
         filename=f"ann_bins_{res}",
     )
+
+
+@router.get(
+    "/annotations/{res}/columns",
+    summary="List available annotation track columns",
+    description="Returns the curated list of numeric columns available for the genome browser annotation bar.",
+)
+async def list_annotation_columns(res: str):
+    _validate_resolution(res)
+    path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
+    if not path.is_file():
+        raise HTTPException(404, f"Annotation table not found for resolution {res}")
+    return [{"column": col, "label": label} for col, label in ANN_TRACK_COLUMNS.items()]
+
+
+@router.get(
+    "/annotations/{res}/region",
+    summary="Fetch annotation track values for a genomic region",
+    description=(
+        "Returns per-bin annotation values for a specific region. "
+        "Use the `column` param to select which track (e.g. GC_Content, Gene-Density). "
+        "Returns [{start, end, value}] with nulls dropped."
+    ),
+)
+async def fetch_annotation_region(
+    res:    str,
+    chrom:  str,
+    start:  int,
+    end:    int,
+    column: str = Query(..., description="Annotation column name (see /columns endpoint)"),
+):
+    _validate_resolution(res)
+
+    if column not in ANN_TRACK_COLUMNS:
+        raise HTTPException(
+            400,
+            f"Unknown column '{column}'. Available: {', '.join(ANN_TRACK_COLUMNS)}",
+        )
+
+    path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
+    if not path.is_file():
+        raise HTTPException(404, f"Annotation table not found for resolution {res}")
+
+    def _query():
+        return (
+            pl.scan_parquet(str(path))
+            .filter(
+                (pl.col("chrom") == chrom) &
+                (pl.col("start") <  end) &
+                (pl.col("end")   >  start)
+            )
+            .select(["start", "end", column])
+            .rename({column: "value"})
+            .drop_nulls("value")
+            .collect()
+        )
+
+    df = await run_in_threadpool(_query)
+    return df.to_dicts()

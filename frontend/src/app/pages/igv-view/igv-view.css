@@ -34,6 +34,57 @@
   padding: 1rem 1.25rem 1.25rem;
 }
 
+.ann-track-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0 0.5rem;
+}
+
+.ann-track-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.ann-track-select {
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(18,19,28,0.96);
+  color: #f5f7ff;
+  font-size: 0.82rem;
+  outline: none;
+  min-width: 200px;
+  cursor: pointer;
+}
+
+.ann-track-select:focus {
+  border-color: rgba(249,115,22,0.4);
+}
+
+.ann-error-msg {
+  font-size: 0.78rem;
+  color: #f87171;
+  font-weight: 600;
+}
+
+.ann-loading-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f97316;
+  animation: ann-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ann-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.35; transform: scale(0.65); }
+}
+
 .viewer-header {
   display: flex;
   align-items: center;

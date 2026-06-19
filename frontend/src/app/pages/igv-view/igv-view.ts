@@ -5,6 +5,22 @@ import { FormsModule } from '@angular/forms';
 
 import { GenomeBrowserComponent, BrowserTrack, RegionChangeEvent } from '../../components/genome-browser/genome-browser';
 
+const ANN_TRACKS = [
+  { column: 'GC_Content',             label: 'GC content',               color: '#a78bfa' },
+  { column: 'Gene-Density',           label: 'Gene density',             color: '#60a5fa' },
+  { column: 'Promoter-Density',       label: 'Promoters',                color: '#34d399' },
+  { column: 'Consensus_ATAC-Density', label: 'ATAC-seq (consensus)',     color: '#f97316' },
+  { column: 'Enhancer-Density',       label: 'Enhancers (ENCODE)',       color: '#fb923c' },
+  { column: 'dELS-Density',           label: 'Distal enhancers (dELS)',  color: '#fbbf24' },
+  { column: 'pELS-Density',           label: 'Proximal enhancers (pELS)',color: '#facc15' },
+  { column: 'met_score',              label: 'Methylation score',        color: '#f472b6' },
+  { column: 'LINE-Density',           label: 'LINE repeats',             color: '#94a3b8' },
+  { column: 'SINE-Density',           label: 'SINE repeats',             color: '#7dd3fc' },
+  { column: 'LTR-Density',            label: 'LTR retrotransposons',     color: '#86efac' },
+  { column: 'lncRNA-Density',         label: 'lncRNA density',           color: '#c084fc' },
+  { column: 'HouseKeep-Density',      label: 'Housekeeping genes',       color: '#67e8f9' },
+];
+
 type MetadataRow = {
   [key: string]: any;
   AtlasID: string;
@@ -60,6 +76,13 @@ export class IgvView implements OnInit {
   browserData    = signal<any[]>([]);
   browserLoading = signal(false);
   browserError   = signal('');
+
+  // ── annotation bar ────────────────────────────────────────────────────────
+  readonly annTracks      = ANN_TRACKS;
+  selectedAnnColumn       = signal('');
+  annBar                  = signal<{ label: string; color: string; values: { start: number; end: number; value: number }[] } | null>(null);
+  annLoading              = signal(false);
+  annError                = signal('');
 
   // ── computed ──────────────────────────────────────────────────────────────
   matchingRows = computed(() =>
@@ -174,6 +197,9 @@ export class IgvView implements OnInit {
     this.selectedAtlasIds.set(new Set());
     this.browserData.set([]);
     this.browserError.set('');
+    this.annBar.set(null);
+    this.annError.set('');
+    this.selectedAnnColumn.set('');
   }
 
   resetFilters(): void {
@@ -190,6 +216,54 @@ export class IgvView implements OnInit {
     this.browserStart.set(evt.start);
     this.browserEnd.set(evt.end);
     this.queryRegion();
+    if (this.selectedAnnColumn()) this.loadAnnTrack();
+  }
+
+  onAnnColumnChange(column: string): void {
+    this.selectedAnnColumn.set(column);
+    this.annError.set('');
+    if (column) this.loadAnnTrack();
+    else this.annBar.set(null);
+  }
+
+  loadAnnTrack(): void {
+    const column = this.selectedAnnColumn();
+    if (!column) return;
+
+    const meta = ANN_TRACKS.find(t => t.column === column);
+    if (!meta) return;
+
+    const res = this.browserResolution;
+    this.annLoading.set(true);
+    this.annError.set('');
+
+    const params = new HttpParams()
+      .set('chrom',  this.browserChrom())
+      .set('start',  String(this.browserStart()))
+      .set('end',    String(this.browserEnd()))
+      .set('column', column);
+
+    this.http.get<{ start: number; end: number; value: number }[]>(
+      `/api/v1/bins/annotations/${res}/region`, { params }
+    ).subscribe({
+      next: values => {
+        this.annBar.set({ label: meta.label, color: meta.color, values });
+        this.annLoading.set(false);
+      },
+      error: err => {
+        console.error('Annotation track load failed:', err);
+        this.annBar.set(null);
+        this.annLoading.set(false);
+        const status = err?.status;
+        if (status === 404) {
+          this.annError.set(`Annotation table not found for resolution ${res}. Check that ann_bins_${res}.parquet exists in bin_tables/.`);
+        } else if (status === 0) {
+          this.annError.set('Cannot reach backend (is it running?)');
+        } else {
+          this.annError.set(err?.error?.detail ?? `Annotation load failed (HTTP ${status})`);
+        }
+      },
+    });
   }
 
   queryRegion(): void {

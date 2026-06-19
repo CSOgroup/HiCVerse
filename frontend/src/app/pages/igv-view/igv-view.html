@@ -9,6 +9,18 @@
       </span>
     </div>
 
+    <div class="ann-track-bar">
+      <span class="ann-track-label">Annotation track</span>
+      <select class="ann-track-select"
+              [ngModel]="selectedAnnColumn()"
+              (ngModelChange)="onAnnColumnChange($event)">
+        <option value="">— none —</option>
+        <option *ngFor="let t of annTracks" [value]="t.column">{{ t.label }}</option>
+      </select>
+      <span *ngIf="annLoading()" class="ann-loading-dot"></span>
+      <span *ngIf="annError()" class="ann-error-msg">{{ annError() }}</span>
+    </div>
+
     <app-genome-browser
       [tracks]="loadedTracks()"
       [data]="browserData()"
@@ -16,6 +28,7 @@
       [start]="browserStart()"
       [end]="browserEnd()"
       [loading]="browserLoading()"
+      [annBar]="annBar()"
       (regionChange)="onRegionChange($event)"
       (clearRequest)="clearTracks()">
     </app-genome-browser>
