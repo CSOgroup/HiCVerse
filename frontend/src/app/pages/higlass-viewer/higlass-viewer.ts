@@ -139,7 +139,7 @@ export class HiglassViewer implements OnInit {
       server: chromServer,
       tilesetUid: hg38chromsizes,
       uid: shortUid(),
-      options: { color: '#a0a0b0', stroke: '#1a1a2e', fontSize: 12, fontIsLeftAligned: false },
+      options: { color: '#111827', stroke: '#ffffff', fontSize: 12, fontIsLeftAligned: false },
       height: 30,
     };
     const chromLeft = { ...chromTop, uid: shortUid(), width: 30 };

@@ -17,6 +17,14 @@ export interface RegionChangeEvent {
 export interface BrowserTrack {
   atlasId: string;
   label: string;
+  meta?: {
+    atlasEntry: string;
+    cellType: string;
+    lineage: string;
+    disease: string;
+    cancer: string;
+    sampleType: string;
+  };
 }
 
 const CALDER_COLORS: Record<string, string> = {
@@ -106,10 +114,13 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   @Input() end   = 128_000_000;
   @Input() loading = false;
   // Annotation bar: pre-fetched values from /api/v1/bins/annotations/{res}/region
-  @Input() annBar: { label: string; color: string; values: { start: number; end: number; value: number }[] } | null = null;
+  @Input() annBar: { label: string; color: string; style?: 'bar' | 'line'; values: { start: number; end: number; value: number }[] } | null = null;
+  // Promoter bins: pre-fetched from /api/v1/bins/annotations/{res}/promoters
+  @Input() promoterBins: { start: number; end: number; count: number; ids: string[] }[] | null = null;
 
-  @Output() regionChange  = new EventEmitter<RegionChangeEvent>();
-  @Output() clearRequest  = new EventEmitter<void>();
+  @Output() regionChange    = new EventEmitter<RegionChangeEvent>();
+  @Output() clearRequest    = new EventEmitter<void>();
+  @Output() trackRemoveRequest = new EventEmitter<string>(); // emits atlasId
 
   @ViewChild('chart', { static: false }) chartRef!: ElementRef<HTMLDivElement>;
 
@@ -119,7 +130,6 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
   locusText  = '';
   chromLocal = 'chr6';
-  showGenes  = true;
 
   private hasAutoFit = false;
 
@@ -133,6 +143,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
   bedIntervals: { chrom: string; start: number; end: number; name: string; strand: string }[] = [];
   bedLabel = '';
+  ctxMenu: { x: number; y: number; track: BrowserTrack; index: number } | null = null;
 
   private ready           = false;
   private viewStart       = 0;
@@ -157,6 +168,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.chromLocal = this.chrom;
     this.syncLocus();
     this.loadCytobands(this.chrom);
+    this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
     this.draw();
   }
 
@@ -183,7 +195,18 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
   ngOnDestroy(): void {
     clearTimeout(this.emitTimer);
-    d3.select(document).on('mousemove.gb', null).on('mouseup.gb', null);
+    d3.select(document).on('mousemove.gb', null).on('mouseup.gb', null).on('click.gbctx', null);
+  }
+
+  removeCtxTrack(): void {
+    if (this.ctxMenu) {
+      this.trackRemoveRequest.emit(this.ctxMenu.track.atlasId);
+      this.ctxMenu = null;
+    }
+  }
+
+  dismissCtxMenu(): void {
+    this.ctxMenu = null;
   }
 
   // ── Reference data (UCSC REST) ────────────────────────────────────────────
@@ -316,17 +339,6 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.emitImmediate();
   }
 
-  toggleGenes(): void {
-    this.showGenes = !this.showGenes;
-    if (this.showGenes) {
-      this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
-    } else {
-      this.genesData       = [];
-      this.genesLoadingKey = '';
-      this.genesCovChrom   = '';
-      this.draw();
-    }
-  }
 
   // ── BED track ─────────────────────────────────────────────────────────────
 
@@ -392,7 +404,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       start: Math.round(this.viewStart),
       end:   Math.round(this.viewEnd),
     });
-    if (this.showGenes) {
+    if (true) {
       this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
     }
     this.draw();
@@ -407,7 +419,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         start: Math.round(this.viewStart),
         end:   Math.round(this.viewEnd),
       });
-      if (this.showGenes) {
+      if (true) {
         this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
       }
     }, 100);
@@ -432,11 +444,12 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     const hasBed  = this.bedIntervals.length > 0;
     const innerH  = cytOff + Math.max(1, nTracks) * trackH + (hasBed ? trackH : 0);
 
-    const hasAnn = !!(this.annBar && this.annBar.values.length > 0);
+    const hasAnn  = !!(this.annBar && this.annBar.values.length > 0);
+    const hasProm = !!(this.promoterBins && this.promoterBins.length > 0);
     const margin = {
       top:    IDEO_H + 10,
       right:  8,
-      bottom: 36 + (this.showGenes ? GENE_H + 12 : 0) + (hasAnn ? ANN_H + 10 : 0),
+      bottom: 36 + (true ? GENE_H + 12 : 0) + (hasAnn ? ANN_H + 10 : 0) + (hasProm ? ANN_H + 10 : 0),
       left:   labelW,
     };
 
@@ -464,6 +477,10 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .append('rect')
         .attr('y', innerH + 36 + 4)
         .attr('width', this.innerW).attr('height', ANN_H + 2);
+    defs.append('clipPath').attr('id', 'gb-clip-prom')
+      .append('rect')
+        .attr('y', innerH + 36 + 4 + (hasAnn ? ANN_H + 10 : 0))
+        .attr('width', this.innerW).attr('height', ANN_H + 2);
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
@@ -489,12 +506,12 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         .text('Select samples and click Load tracks');
       this.attachWheelDrag(svg, g, xScale);
       this.drawAxis(g, xScale, innerH);
-      if (hasAnn) this.drawAnnBar(g, svg, xScale, innerH, margin);
-      if (this.showGenes) {
+      if (hasAnn)  this.drawAnnBar(g, svg, xScale, innerH, margin, 0);
+      if (hasProm) this.drawPromoterTrack(g, svg, xScale, innerH, margin, hasAnn ? ANN_H + 10 : 0);
+      if (true) {
         const viewSpan = this.viewEnd - this.viewStart;
-        const annOff   = hasAnn ? ANN_H + 10 : 0;
-        const covered  = this.genesData.length > 0 &&
-                         this.genesCovChrom === this.chromLocal &&
+        const annOff   = (hasAnn ? ANN_H + 10 : 0) + (hasProm ? ANN_H + 10 : 0);
+        const covered  = this.genesCovChrom === this.chromLocal &&
                          this.viewStart >= this.genesCovStart &&
                          this.viewEnd   <= this.genesCovEnd;
         if (covered && viewSpan <= 50_000_000) this.drawGenes(g, svg, xScale, innerH, margin, annOff);
@@ -513,10 +530,22 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       const y = cytOff + ti * trackH;
       const trackData = this.data.filter(d => d.AtlasID === track.atlasId);
 
+      const onCtx = (event: MouseEvent) => {
+        event.preventDefault();
+        const elRect = el.getBoundingClientRect();
+        this.ctxMenu = {
+          x: event.clientX - elRect.left,
+          y: event.clientY - elRect.top,
+          track,
+          index: ti,
+        };
+      };
+
       g.append('rect')
         .attr('x', 0).attr('y', y)
         .attr('width', this.innerW).attr('height', trackH)
-        .attr('fill', ti % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'transparent');
+        .attr('fill', ti % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'transparent')
+        .on('contextmenu', onCtx);
 
       svg.append('text')
         .attr('x', margin.left - 6)
@@ -525,7 +554,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         .attr('fill', '#94a3b8')
         .attr('font-size', 10)
         .attr('font-family', 'Inter, system-ui, sans-serif')
-        .text(track.label.length > 22 ? track.label.slice(0, 20) + '…' : track.label);
+        .style('cursor', 'context-menu')
+        .text(track.label.length > 22 ? track.label.slice(0, 20) + '…' : track.label)
+        .on('contextmenu', onCtx);
 
       if (!trackData.length) {
         g.append('text')
@@ -617,14 +648,13 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.drawAxis(g, xScale, innerH);
 
     // ── Annotation bar ───────────────────────────────────────────────────────
-    if (hasAnn) {
-      this.drawAnnBar(g, svg, xScale, innerH, margin);
-    }
+    if (hasAnn)  this.drawAnnBar(g, svg, xScale, innerH, margin, 0);
+    if (hasProm) this.drawPromoterTrack(g, svg, xScale, innerH, margin, hasAnn ? ANN_H + 10 : 0);
 
     // ── Gene track ───────────────────────────────────────────────────────────
-    if (this.showGenes) {
+    if (true) {
       const viewSpan = this.viewEnd - this.viewStart;
-      const annOff   = hasAnn ? ANN_H + 10 : 0;
+      const annOff   = (hasAnn ? ANN_H + 10 : 0) + (hasProm ? ANN_H + 10 : 0);
       const covered  = this.genesCovChrom === this.chromLocal &&
                        this.viewStart >= this.genesCovStart &&
                        this.viewEnd   <= this.genesCovEnd;
@@ -946,10 +976,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     xScale: d3.ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
+    promOff: number = 0,
   ): void {
     if (!this.annBar) return;
-    const { label, color, values } = this.annBar;
-    const yOff = innerH + 36 + 4;  // sits just below the axis
+    const { label, color, style, values } = this.annBar;
+    const yOff = innerH + 36 + 4 + promOff;
     const h    = ANN_H;
 
     // Normalize values to [0, 1] for bar height
@@ -980,22 +1011,135 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .attr('y1', yOff + h).attr('y2', yOff + h)
       .attr('stroke', 'rgba(255,255,255,0.06)');
 
-    const barG = g.append('g').attr('clip-path', 'url(#gb-clip-ann)');
+    const trackG = g.append('g').attr('clip-path', 'url(#gb-clip-ann)');
 
-    // Per-bin bars
     const visible = values.filter(d =>
       d.end >= this.viewStart && d.start <= this.viewEnd
     );
+
+    if (style === 'line') {
+      // Area/line chart for 0-1 range tracks (e.g. methylation score)
+      const pts = visible.map(d => {
+        const cx = (xScale(d.start) + xScale(d.end)) / 2;
+        const cy = yOff + h - Math.max(1, (d.value / maxVal) * (h - 2));
+        return [cx, cy] as [number, number];
+      });
+      if (pts.length > 1) {
+        // Fill area
+        const area = d3.area<[number, number]>()
+          .x(d => d[0])
+          .y0(yOff + h)
+          .y1(d => d[1])
+          .curve(d3.curveMonotoneX);
+        trackG.append('path')
+          .datum(pts)
+          .attr('d', area)
+          .attr('fill', color)
+          .attr('opacity', 0.30);
+        // Line on top
+        const line = d3.line<[number, number]>()
+          .x(d => d[0])
+          .y(d => d[1])
+          .curve(d3.curveMonotoneX);
+        trackG.append('path')
+          .datum(pts)
+          .attr('d', line)
+          .attr('fill', 'none')
+          .attr('stroke', color)
+          .attr('stroke-width', 1.2)
+          .attr('opacity', 0.85);
+      }
+    } else {
+      visible.forEach(d => {
+        const x  = Math.max(0, xScale(d.start));
+        const x2 = Math.min(this.innerW, xScale(d.end));
+        const w  = Math.max(1, x2 - x);
+        const bh = Math.max(1, Math.round((d.value / maxVal) * (h - 2)));
+        trackG.append('rect')
+          .attr('x', x).attr('y', yOff + h - bh)
+          .attr('width', w).attr('height', bh)
+          .attr('fill', color).attr('opacity', 0.75)
+          .attr('shape-rendering', 'crispEdges');
+      });
+    }
+  }
+
+  // ── Promoter track ────────────────────────────────────────────────────────
+
+  private drawPromoterTrack(
+    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
+    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: d3.ScaleLinear<number, number>,
+    innerH: number,
+    margin: { top: number; left: number },
+    yExtra: number = 0,
+  ): void {
+    if (!this.promoterBins?.length) return;
+    const color = '#34d399';
+    const yOff  = innerH + 36 + 4 + yExtra;
+    const h     = ANN_H;
+
+    g.append('rect')
+      .attr('x', 0).attr('y', yOff)
+      .attr('width', this.innerW).attr('height', h)
+      .attr('fill', 'rgba(52,211,153,0.03)');
+
+    svg.append('text')
+      .attr('x', margin.left - 6)
+      .attr('y', margin.top + yOff + h / 2 + 3)
+      .attr('text-anchor', 'end')
+      .attr('fill', color).attr('font-size', 9).attr('font-weight', '700')
+      .attr('font-family', 'Inter, system-ui, sans-serif')
+      .text('Promoters');
+
+    g.append('line')
+      .attr('x1', 0).attr('x2', this.innerW)
+      .attr('y1', yOff + h).attr('y2', yOff + h)
+      .attr('stroke', 'rgba(255,255,255,0.06)');
+
+    const el      = this.chartRef.nativeElement;
+    const tooltip = d3.select(el).select<HTMLDivElement>('.gb-tooltip');
+    const hasOwnTooltip = tooltip.empty();
+    const tip = hasOwnTooltip
+      ? d3.select(el).append('div').attr('class', 'gb-tooltip').style('display', 'none')
+      : tooltip;
+
+    const promG = g.append('g').attr('clip-path', 'url(#gb-clip-prom)');
+
+    const maxCount = Math.max(...this.promoterBins.map(d => d.count));
+    const visible = this.promoterBins.filter(d =>
+      d.end >= this.viewStart && d.start <= this.viewEnd
+    );
+
     visible.forEach(d => {
       const x  = Math.max(0, xScale(d.start));
       const x2 = Math.min(this.innerW, xScale(d.end));
       const w  = Math.max(1, x2 - x);
-      const bh = Math.max(1, Math.round((d.value / maxVal) * (h - 2)));
-      barG.append('rect')
+      const bh = Math.max(3, Math.round((d.count / maxCount) * (h - 4)));
+
+      promG.append('rect')
         .attr('x', x).attr('y', yOff + h - bh)
         .attr('width', w).attr('height', bh)
-        .attr('fill', color).attr('opacity', 0.75)
-        .attr('shape-rendering', 'crispEdges');
+        .attr('fill', color).attr('opacity', 0.70)
+        .attr('rx', 1)
+        .attr('shape-rendering', 'crispEdges')
+        .on('mousemove', (event: MouseEvent) => {
+          const idList = d.ids.slice(0, 10).join('<br>') + (d.ids.length > 10 ? `<br>…+${d.ids.length - 10} more` : '');
+          tip.style('display', 'block')
+            .html(`<span style="color:${color};font-weight:700">${d.count} promoter${d.count !== 1 ? 's' : ''}</span><br>${idList}`);
+          const rect = el.getBoundingClientRect();
+          tip.style('left', `${event.clientX - rect.left + 14}px`)
+             .style('top',  `${event.clientY - rect.top - 10}px`);
+        })
+        .on('mouseleave', () => tip.style('display', 'none'));
+
+      if (w > 30 && d.count > 0) {
+        promG.append('text')
+          .attr('x', x + w / 2).attr('y', yOff + h - bh - 2)
+          .attr('text-anchor', 'middle').attr('fill', color)
+          .attr('font-size', 7).attr('font-family', 'Inter, system-ui, sans-serif')
+          .text(String(d.count));
+      }
     });
   }
 
@@ -1040,6 +1184,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       this.scheduleEmit();
       this.draw();
     }, { passive: false });
+
+    svg.on('click.gbctx', () => { this.ctxMenu = null; });
 
     svg.on('mousedown', (event: MouseEvent) => {
       this.isDragging = true;

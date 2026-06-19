@@ -349,13 +349,6 @@ export class Browse implements OnInit {
       this.currentPage.update(page => page + 1);
     }
   }
-  openHiglass(row: BrowseRow): void {
-    if (!row.mcool_UUID) return;
-    const params = new URLSearchParams({ uuid: row.mcool_UUID });
-    if (row.subcomp_UUID) params.set('calder', row.subcomp_UUID);
-    window.open(`/hic-viewer?${params}`, '_blank');
-  }
-     
   mcoolDownloadLink(row: BrowseRow): string {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;
   }

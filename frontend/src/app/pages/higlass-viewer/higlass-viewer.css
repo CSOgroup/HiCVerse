@@ -3,10 +3,48 @@
   height: 100%;
 }
 
+.viewer-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ── page header ─────────────────────────────────────────────────────── */
+
+.viewer-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #050507;
+  border-bottom: 1px solid #2a2d3a;
+  flex-shrink: 0;
+}
+
+.viewer-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a855f7;
+}
+
+.viewer-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #c4c9e2;
+}
+
+.viewer-sub {
+  font-size: 0.78rem;
+  color: #4b5060;
+}
+
 .viewer-page {
   display: flex;
   flex-direction: row;
-  height: calc(100vh - 60px);
+  flex: 1;
+  min-height: 0;
   background: #ffffff;
 }
 

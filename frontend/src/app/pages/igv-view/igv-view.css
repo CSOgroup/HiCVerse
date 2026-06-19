@@ -66,6 +66,23 @@
   border-color: rgba(249,115,22,0.4);
 }
 
+.ann-toggle-btn {
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(18,19,28,0.96);
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ann-toggle-btn.active {
+  border-color: #34d399;
+  color: #34d399;
+  background: rgba(52,211,153,0.10);
+}
+
 .ann-error-msg {
   font-size: 0.78rem;
   color: #f87171;

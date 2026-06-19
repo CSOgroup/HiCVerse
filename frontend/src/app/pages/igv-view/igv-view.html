@@ -19,6 +19,10 @@
       </select>
       <span *ngIf="annLoading()" class="ann-loading-dot"></span>
       <span *ngIf="annError()" class="ann-error-msg">{{ annError() }}</span>
+      <button class="ann-toggle-btn" [class.active]="showPromoters()" (click)="togglePromoters()">
+        Promoters
+      </button>
+      <span *ngIf="promoterLoading()" class="ann-loading-dot"></span>
     </div>
 
     <app-genome-browser
@@ -29,8 +33,10 @@
       [end]="browserEnd()"
       [loading]="browserLoading()"
       [annBar]="annBar()"
+      [promoterBins]="promoterBins()"
       (regionChange)="onRegionChange($event)"
-      (clearRequest)="clearTracks()">
+      (clearRequest)="clearTracks()"
+      (trackRemoveRequest)="removeTrackByAtlasId($event)">
     </app-genome-browser>
 
     <p *ngIf="browserError()" class="error-text" style="margin:0.5rem 0 0">{{ browserError() }}</p>

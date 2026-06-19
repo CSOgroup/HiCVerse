@@ -154,8 +154,7 @@ async def rank_profile(
         if n_matched == 0:
             raise HTTPException(
                 404,
-                "No subcompartment files found for matching samples. "
-                "Check that parquet_calder directories exist and sample IDs match.",
+                "No subcompartment data found for matching samples at this resolution.",
             )
 
         return {
@@ -226,14 +225,11 @@ async def compare_rank(
         if n_matched_a == 0 and n_matched_b == 0:
             raise HTTPException(
                 404,
-                "No subcompartment files found for any sample in either group at this resolution. "
-                "Check that parquet_calder directories exist and sample IDs match.",
+                "No subcompartment data found for any sample in either group at this resolution.",
             )
 
         return {
             "chrom": chrom,
-            "start": start,
-            "end": end,
             "resolution": resolution,
             "group_a": {
                 "label": _rank_label(

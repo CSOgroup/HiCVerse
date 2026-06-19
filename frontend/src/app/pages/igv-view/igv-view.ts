@@ -5,20 +5,21 @@ import { FormsModule } from '@angular/forms';
 
 import { GenomeBrowserComponent, BrowserTrack, RegionChangeEvent } from '../../components/genome-browser/genome-browser';
 
-const ANN_TRACKS = [
-  { column: 'GC_Content',             label: 'GC content',               color: '#a78bfa' },
+const ANN_TRACKS: { column: string; label: string; color: string; style?: 'bar' | 'line' }[] = [
+  { column: 'met_score',              label: 'Methylation score',        color: '#f472b6', style: 'line' },
   { column: 'Gene-Density',           label: 'Gene density',             color: '#60a5fa' },
-  { column: 'Promoter-Density',       label: 'Promoters',                color: '#34d399' },
+  { column: 'Promoter-Density',       label: 'Promoter density',         color: '#34d399' },
+  { column: 'HouseKeep-Density',      label: 'Housekeeping genes',       color: '#67e8f9' },
+  { column: 'Exons-Density',          label: 'Exon density',             color: '#a3e635' },
   { column: 'Consensus_ATAC-Density', label: 'ATAC-seq (consensus)',     color: '#f97316' },
-  { column: 'Enhancer-Density',       label: 'Enhancers (ENCODE)',       color: '#fb923c' },
-  { column: 'dELS-Density',           label: 'Distal enhancers (dELS)',  color: '#fbbf24' },
-  { column: 'pELS-Density',           label: 'Proximal enhancers (pELS)',color: '#facc15' },
-  { column: 'met_score',              label: 'Methylation score',        color: '#f472b6' },
+  { column: 'AbcProm-Density',        label: 'ABC enhancers',            color: '#fb923c' },
+  { column: 'lncRNA-Density',         label: 'lncRNA density',           color: '#c084fc' },
   { column: 'LINE-Density',           label: 'LINE repeats',             color: '#94a3b8' },
   { column: 'SINE-Density',           label: 'SINE repeats',             color: '#7dd3fc' },
   { column: 'LTR-Density',            label: 'LTR retrotransposons',     color: '#86efac' },
-  { column: 'lncRNA-Density',         label: 'lncRNA density',           color: '#c084fc' },
-  { column: 'HouseKeep-Density',      label: 'Housekeeping genes',       color: '#67e8f9' },
+  { column: 'DNA-Density',            label: 'DNA transposons',          color: '#fda4af' },
+  { column: 'LINE_L1-Density',        label: 'L1 elements',              color: '#a8a29e' },
+  { column: 'SINE_Alu-Density',       label: 'Alu elements',             color: '#93c5fd' },
 ];
 
 type MetadataRow = {
@@ -80,9 +81,12 @@ export class IgvView implements OnInit {
   // ── annotation bar ────────────────────────────────────────────────────────
   readonly annTracks      = ANN_TRACKS;
   selectedAnnColumn       = signal('');
-  annBar                  = signal<{ label: string; color: string; values: { start: number; end: number; value: number }[] } | null>(null);
+  annBar                  = signal<{ label: string; color: string; style?: 'bar' | 'line'; values: { start: number; end: number; value: number }[] } | null>(null);
   annLoading              = signal(false);
   annError                = signal('');
+  showPromoters           = signal(false);
+  promoterBins            = signal<{ start: number; end: number; count: number; ids: string[] }[] | null>(null);
+  promoterLoading         = signal(false);
 
   // ── computed ──────────────────────────────────────────────────────────────
   matchingRows = computed(() =>
@@ -165,6 +169,14 @@ export class IgvView implements OnInit {
       .map(row => ({
         atlasId: row.AtlasID,
         label: this.buildLabel(row),
+        meta: {
+          atlasEntry:  row.AtlasEntry       ?? '',
+          cellType:    row.AtlasCellType     ?? '',
+          lineage:     row.AtlasCellLineage  ?? '',
+          disease:     row.DiseaseType       ?? '',
+          cancer:      row.CancerType        ?? '',
+          sampleType:  row.AtlasSampleType   ?? '',
+        },
       }));
 
     if (!toAdd.length) {
@@ -177,8 +189,13 @@ export class IgvView implements OnInit {
   }
 
   private buildLabel(row: MetadataRow): string {
-    return [row.AtlasID, row.AtlasEntry, row.AtlasCellType, row.DiseaseType]
-      .filter(Boolean).join(' · ');
+    const parts = (row.AtlasEntry ?? '').split('_');
+    return parts.slice(0, 2).join('_');
+  }
+
+  removeTrackByAtlasId(atlasId: string): void {
+    const index = this.loadedTracks().findIndex(t => t.atlasId === atlasId);
+    if (index >= 0) this.removeTrack(index);
   }
 
   removeTrack(index: number): void {
@@ -197,9 +214,8 @@ export class IgvView implements OnInit {
     this.selectedAtlasIds.set(new Set());
     this.browserData.set([]);
     this.browserError.set('');
-    this.annBar.set(null);
-    this.annError.set('');
-    this.selectedAnnColumn.set('');
+    this.promoterBins.set(null);
+    this.showPromoters.set(false);
   }
 
   resetFilters(): void {
@@ -217,6 +233,28 @@ export class IgvView implements OnInit {
     this.browserEnd.set(evt.end);
     this.queryRegion();
     if (this.selectedAnnColumn()) this.loadAnnTrack();
+    if (this.showPromoters()) this.loadPromoterBins();
+  }
+
+  togglePromoters(): void {
+    this.showPromoters.update(v => !v);
+    if (this.showPromoters()) this.loadPromoterBins();
+    else this.promoterBins.set(null);
+  }
+
+  loadPromoterBins(): void {
+    const res = this.browserResolution;
+    this.promoterLoading.set(true);
+    const params = new HttpParams()
+      .set('chrom', this.browserChrom())
+      .set('start', String(this.browserStart()))
+      .set('end',   String(this.browserEnd()));
+    this.http.get<{ start: number; end: number; count: number; ids: string[] }[]>(
+      `/api/v1/bins/annotations/${res}/promoters`, { params }
+    ).subscribe({
+      next: bins => { this.promoterBins.set(bins); this.promoterLoading.set(false); },
+      error: () => { this.promoterBins.set(null); this.promoterLoading.set(false); },
+    });
   }
 
   onAnnColumnChange(column: string): void {
@@ -247,7 +285,7 @@ export class IgvView implements OnInit {
       `/api/v1/bins/annotations/${res}/region`, { params }
     ).subscribe({
       next: values => {
-        this.annBar.set({ label: meta.label, color: meta.color, values });
+        this.annBar.set({ label: meta.label, color: meta.color, style: meta.style, values });
         this.annLoading.set(false);
       },
       error: err => {

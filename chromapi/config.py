@@ -35,12 +35,9 @@ META_DIR = DATA_ROOT / "metadata"
 # Metadata local storage
 LOOKUP_DIR = META_DIR / "lookup_tables"
 META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
-META_HIGLASS = META_DIR / "MasterTable_HiGlass_viewconfigs.tsv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
 BIGBED_SUBCOMP_ROOT = META_DIR / "subcomp_bigBed"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
-ATLAS_ID_FILE = META_DIR / "atlas_id.tsv"
-
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 

@@ -10,7 +10,6 @@ import { PromoterHeatmapComponent } from '../../components/promoter-heatmap/prom
 import { RegionCompareComponent } from '../../components/region-compare/region-compare';
 import { RankProfileComponent } from '../../components/rank-profile/rank-profile';
 
-import { ConstellationChartComponent, ConstellationPoint } from '../../components/constellation-chart/constellation-chart';
 
 type MetadataRow = {
   [key: string]: any;
@@ -32,7 +31,6 @@ type MetadataRow = {
 	      PromoterHeatmapComponent,
 	      RegionCompareComponent,
 	      RankProfileComponent,
-	      ConstellationChartComponent,
 	     ],
   templateUrl: './visualization.html',
   styleUrl: './visualization.css'
@@ -93,12 +91,6 @@ export class PromoterProfileComponent implements OnInit {
 	    return true;
 	}).length;
     });
-
-    selectedBins: ConstellationPoint[] = [];
-    
-    onSelectedBins(bins: ConstellationPoint[]): void {
-	this.selectedBins = bins;
-    }
 
   readonly PIXEL_QUERY_LIMIT = 600;
 
@@ -704,5 +696,7 @@ export class PromoterProfileComponent implements OnInit {
       return [...new Set(rows.map((r: any) => r[col]).filter((v: any) => v?.trim()))]
         .sort() as string[];
     }
+
+  onSelectedBins(_bins: any[]): void {}
 
 }

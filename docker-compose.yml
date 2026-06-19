@@ -85,8 +85,8 @@ services:
     image: higlass/higlass-docker
     container_name: higlass-hicverse
     volumes:
-      - "./higlass/prod_db/data:/data"
-      - "./higlass/prod_db/tmp:/tmp"
+      - "./hgapi/prod_db/data:/data"
+      - "./hgapi/prod_db/tmp:/tmp"
     environment:
       - "SITE_URL=${HIGLASS_URL}"
     restart: unless-stopped

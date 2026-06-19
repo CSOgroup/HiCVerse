@@ -36,11 +36,3 @@ class ChromosomeExportRequest(BaseModel):
 
     resolve_loci: bool = True
 
-
-class ChromosomeExportResponse(BaseModel):
-    export_id: str
-    status: str
-    n_rows: int
-    n_samples: int
-    file_name: str
-    download_url: str

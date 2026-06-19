@@ -19,14 +19,7 @@
     <button class="gb-zoom-btn gb-full-btn" type="button" (click)="fitToChrom()" title="Fit to chromosome">⊡</button>
     <button class="gb-zoom-btn gb-clear-btn" type="button" (click)="clearRequest.emit()" title="Clear all tracks">🖌</button>
 
-    <button class="gb-toggle-btn" type="button"
-            [class.gb-toggle-on]="showGenes"
-            (click)="toggleGenes()"
-            title="Toggle RefSeq gene annotations">
-      Genes
-    </button>
-
-    <input #bedInput type="file" accept=".bed,.txt" style="display:none"
+<input #bedInput type="file" accept=".bed,.txt" style="display:none"
            (change)="onBedFile($event)">
     <button class="gb-toggle-btn" [class.gb-toggle-on]="bedIntervals.length > 0"
             type="button" (click)="bedInput.click()" title="Load custom BED track">
@@ -48,4 +41,20 @@
   </div>
 
   <div #chart class="gb-chart"></div>
+
+  <!-- Track context menu -->
+  <div *ngIf="ctxMenu"
+       class="gb-ctx-menu"
+       [style.left.px]="ctxMenu.x"
+       [style.top.px]="ctxMenu.y">
+    <div class="gb-ctx-header">{{ ctxMenu.track.meta?.atlasEntry ?? ctxMenu.track.atlasId }}</div>
+    <div class="gb-ctx-row" *ngIf="ctxMenu.track.meta?.cellType"><span class="gb-ctx-key">Cell type</span> {{ ctxMenu.track.meta?.cellType }}</div>
+    <div class="gb-ctx-row" *ngIf="ctxMenu.track.meta?.lineage"><span class="gb-ctx-key">Lineage</span> {{ ctxMenu.track.meta?.lineage }}</div>
+    <div class="gb-ctx-row" *ngIf="ctxMenu.track.meta?.disease"><span class="gb-ctx-key">Disease</span> {{ ctxMenu.track.meta?.disease }}</div>
+    <div class="gb-ctx-row" *ngIf="ctxMenu.track.meta?.cancer"><span class="gb-ctx-key">Cancer</span> {{ ctxMenu.track.meta?.cancer }}</div>
+    <div class="gb-ctx-row" *ngIf="ctxMenu.track.meta?.sampleType"><span class="gb-ctx-key">Type</span> {{ ctxMenu.track.meta?.sampleType }}</div>
+    <div class="gb-ctx-row"><span class="gb-ctx-key">AtlasID</span> {{ ctxMenu.track.atlasId }}</div>
+    <hr class="gb-ctx-sep">
+    <button class="gb-ctx-action" (click)="removeCtxTrack()">Remove track</button>
+  </div>
 </div>

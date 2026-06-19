@@ -7,7 +7,6 @@ Resources:
 """
 
 from pathlib import Path
-from typing import Optional
 
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query
@@ -23,19 +22,20 @@ ANN_BINS_ROOT   = META_DIR / "bin_tables"
 # Curated numeric columns available for the genome browser annotation bar.
 # Keys are the column names in the parquet; values are display labels.
 ANN_TRACK_COLUMNS: dict[str, str] = {
-    "GC_Content":              "GC content",
-    "Gene-Density":            "Gene density",
-    "Promoter-Density":        "Promoters",
-    "Consensus_ATAC-Density":  "ATAC-seq (consensus)",
-    "Enhancer-Density":        "Enhancers (ENCODE)",
-    "dELS-Density":            "Distal enhancers (dELS)",
-    "pELS-Density":            "Proximal enhancers (pELS)",
     "met_score":               "Methylation score",
+    "Gene-Density":            "Gene density",
+    "Promoter-Density":        "Promoter density",
+    "HouseKeep-Density":       "Housekeeping genes",
+    "Exons-Density":           "Exon density",
+    "Consensus_ATAC-Density":  "ATAC-seq (consensus)",
+    "AbcProm-Density":         "ABC enhancers",
+    "lncRNA-Density":          "lncRNA density",
     "LINE-Density":            "LINE repeats",
     "SINE-Density":            "SINE repeats",
     "LTR-Density":             "LTR retrotransposons",
-    "lncRNA-Density":          "lncRNA density",
-    "HouseKeep-Density":       "Housekeeping genes",
+    "DNA-Density":             "DNA transposons",
+    "LINE_L1-Density":         "L1 elements",
+    "SINE_Alu-Density":        "Alu elements",
 }
 
 router = APIRouter(tags=["bins"])
@@ -207,3 +207,47 @@ async def fetch_annotation_region(
 
     df = await run_in_threadpool(_query)
     return df.to_dicts()
+
+
+@router.get(
+    "/annotations/{res}/promoters",
+    summary="Fetch promoter IDs per bin for a genomic region",
+    description=(
+        "Returns bins that contain promoters, with the list of promoter IDs "
+        "(from Promoter-IDs-list column, comma-separated string). "
+        "Returns [{start, end, count, ids}] with empty bins dropped."
+    ),
+)
+async def fetch_promoter_bins(
+    res:   str,
+    chrom: str,
+    start: int,
+    end:   int,
+):
+    _validate_resolution(res)
+    path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
+    if not path.is_file():
+        raise HTTPException(404, f"Annotation table not found for resolution {res}")
+
+    def _query():
+        return (
+            pl.scan_parquet(str(path))
+            .filter(
+                (pl.col("chrom") == chrom) &
+                (pl.col("start") <  end) &
+                (pl.col("end")   >  start)
+            )
+            .select(["start", "end", "Promoter-Count", "Promoter-IDs-list"])
+            .drop_nulls("Promoter-IDs-list")
+            .filter(pl.col("Promoter-Count") > 0)
+            .collect()
+        )
+
+    df = await run_in_threadpool(_query)
+    rows = []
+    for r in df.to_dicts():
+        ids = [i.strip() for i in (r["Promoter-IDs-list"] or "").split(",") if i.strip()]
+        if ids:
+            rows.append({"start": r["start"], "end": r["end"],
+                         "count": r["Promoter-Count"], "ids": ids})
+    return rows

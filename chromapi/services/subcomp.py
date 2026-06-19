@@ -1,47 +1,41 @@
 """
 Fetch subcompartment ranks for given samples and genomic region.
+
+Layout: {SUB_PQ}/{resolution}/{chrom}.parquet
+        One file per chrom, AtlasID column identifies the sample.
+        Sorted by (AtlasID, start) for predicate-pushdown efficiency.
 """
 from pathlib import Path
 import polars as pl
-from fastapi import HTTPException
-from fastapi.concurrency import run_in_threadpool
 
-from config import MAX_REGION_SIZE, SUB_PQ
+from config import SUB_PQ
 
-def _get_files(base_path, chrom, samples=None):
-    if samples:
-        return [
-            base_path / s / f"{chrom}.parquet"
-            for s in samples
-            if (base_path / s / f"{chrom}.parquet").exists()
-        ]
-    return list(base_path.glob(f"*/{chrom}.parquet"))
+
+def _chrom_path(resolution: str, chrom: str) -> Path:
+    return Path(SUB_PQ) / resolution / f"{chrom}.parquet"
 
 
 def available_subcomp_samples(resolution: str = "50kbp") -> set[str]:
-    """Return the set of sample directory names present at the given resolution."""
-    base_path = Path(SUB_PQ) / resolution
-    if not base_path.exists():
+    """Return the set of AtlasIDs present in the merged parquet for this resolution."""
+    files = sorted((Path(SUB_PQ) / resolution).glob("chr*.parquet"))
+    if not files:
         return set()
-    return {p.name for p in base_path.iterdir() if p.is_dir()}
+    return set(
+        pl.scan_parquet(str(files[0]))
+        .select("AtlasID")
+        .collect()["AtlasID"]
+        .to_list()
+    )
+
 
 def fetch_subcomp_long(samples, chrom, start, end, resolution="50kbp"):
     """Fetch subcompartment bins for a specific region (used by /region endpoint)."""
-    base_path = Path(SUB_PQ) / resolution
-    files = _get_files(base_path, chrom, samples)
-
-    if not files:
+    path = _chrom_path(resolution, chrom)
+    if not path.exists():
         return pl.DataFrame()
-
-    dfs = [
-        pl.scan_parquet(str(f)).with_columns(
-            pl.lit(f.parent.name).alias("AtlasID")
-        )
-        for f in files
-    ]
-
     return (
-        pl.concat(dfs)
+        pl.scan_parquet(str(path))
+        .filter(pl.col("AtlasID").is_in(samples))
         .filter((pl.col("start") <= end) & (pl.col("end") >= start))
         .collect(engine="streaming")
     )
@@ -49,20 +43,14 @@ def fetch_subcomp_long(samples, chrom, start, end, resolution="50kbp"):
 
 def fetch_subcomp_chrom(samples, chrom, resolution="50kbp"):
     """Fetch all bins on a chromosome — no region filter."""
-    base_path = Path(SUB_PQ) / resolution
-    files = _get_files(base_path, chrom, samples)
-
-    if not files:
+    path = _chrom_path(resolution, chrom)
+    if not path.exists():
         return pl.DataFrame()
-
-    dfs = [
-        pl.scan_parquet(str(f)).with_columns(
-            pl.lit(f.parent.name).alias("AtlasID")
-        )
-        for f in files
-    ]
-
-    return pl.concat(dfs).collect(engine="streaming")
+    return (
+        pl.scan_parquet(str(path))
+        .filter(pl.col("AtlasID").is_in(samples))
+        .collect(engine="streaming")
+    )
 
 
 def aggregate_rank_profile(
@@ -105,19 +93,14 @@ def aggregate_rank_profile(
     return result, len(matched)
 
 
+def pivot_to_matrix(df: pl.DataFrame) -> pl.DataFrame:
+    """Pivot long-format subcomp data to a wide sample × bin matrix."""
+    return df.pivot(index=["chrom", "start", "end"], on="AtlasID", values="Rank")
+
+
 def chr_subcomp_mat(chrom, resolution="50kbp"):
-    base_path = Path(SUB_PQ) / resolution
-    files = _get_files(base_path, chrom)
-
-    if not files:
+    """Fetch all samples × all bins for a chromosome (used by matrix exports)."""
+    path = _chrom_path(resolution, chrom)
+    if not path.exists():
         return pl.DataFrame()
-
-    dfs = [
-        pl.scan_parquet(str(f)).with_columns(
-            pl.lit(f.parent.name).alias("AtlasID")
-        )
-        for f in files
-    ]
-    return pl.concat(dfs).collect(engine="streaming")
-
-
+    return pl.scan_parquet(str(path)).collect(engine="streaming")

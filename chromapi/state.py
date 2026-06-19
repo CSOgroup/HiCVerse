@@ -11,7 +11,6 @@ from config import (
     BIN_TABLES_PATHS,
     META_MASTER,
     MCOOL_FILE_ATT,
-    META_HIGLASS,
     META_HIGLASS_UUIDS,
     LOOKUP_DIR,
 )
@@ -42,10 +41,6 @@ class AppState:
             .with_columns(
                 pl.col(pl.Float64).fill_null(0)
             )
-        ).join(
-            pl.read_csv(META_HIGLASS, separator="\t"),
-            on="AtlasID",
-            how="left"
         ).join(
             pl.read_csv(META_HIGLASS_UUIDS, separator="\t").select(["AtlasID", "mcool_UUID", "subcomp_UUID"]),
             on="AtlasID",
