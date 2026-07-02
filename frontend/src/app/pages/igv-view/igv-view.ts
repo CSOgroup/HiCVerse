@@ -3,23 +3,47 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-import { GenomeBrowserComponent, BrowserTrack, RegionChangeEvent } from '../../components/genome-browser/genome-browser';
+import { GenomeBrowserComponent, BrowserTrack, RegionChangeEvent, AnnBar } from '../../components/genome-browser/genome-browser';
 
-const ANN_TRACKS: { column: string; label: string; color: string; style?: 'bar' | 'line' }[] = [
-  { column: 'met_score',              label: 'Methylation score',        color: '#f472b6', style: 'line' },
-  { column: 'Gene-Density',           label: 'Gene density',             color: '#60a5fa' },
-  { column: 'Promoter-Density',       label: 'Promoter density',         color: '#34d399' },
-  { column: 'HouseKeep-Density',      label: 'Housekeeping genes',       color: '#67e8f9' },
-  { column: 'Exons-Density',          label: 'Exon density',             color: '#a3e635' },
-  { column: 'Consensus_ATAC-Density', label: 'ATAC-seq (consensus)',     color: '#f97316' },
-  { column: 'AbcProm-Density',        label: 'ABC enhancers',            color: '#fb923c' },
-  { column: 'lncRNA-Density',         label: 'lncRNA density',           color: '#c084fc' },
-  { column: 'LINE-Density',           label: 'LINE repeats',             color: '#94a3b8' },
-  { column: 'SINE-Density',           label: 'SINE repeats',             color: '#7dd3fc' },
-  { column: 'LTR-Density',            label: 'LTR retrotransposons',     color: '#86efac' },
-  { column: 'DNA-Density',            label: 'DNA transposons',          color: '#fda4af' },
-  { column: 'LINE_L1-Density',        label: 'L1 elements',              color: '#a8a29e' },
-  { column: 'SINE_Alu-Density',       label: 'Alu elements',             color: '#93c5fd' },
+const ANN_CATEGORIES: {
+  id: string; label: string; color: string;
+  resolutionRequired?: '10kbp' | '50kbp';
+  tracks: { column: string; label: string; color: string; style?: 'bar' | 'line' }[];
+}[] = [
+  { id: 'repeats', label: 'Repeats', color: '#94a3b8',
+    tracks: [
+      { column: 'LINE-Density',     label: 'LINE',            color: '#94a3b8' },
+      { column: 'SINE-Density',     label: 'SINE',            color: '#7dd3fc' },
+      { column: 'LTR-Density',      label: 'LTR',             color: '#86efac' },
+      { column: 'DNA-Density',      label: 'DNA transposons', color: '#fda4af' },
+      { column: 'LINE_L1-Density',  label: 'L1',              color: '#a8a29e' },
+      { column: 'SINE_Alu-Density', label: 'Alu',             color: '#93c5fd' },
+    ]},
+  { id: 'gene', label: 'Gene-associated', color: '#60a5fa',
+    tracks: [
+      { column: 'Gene-Density',      label: 'Gene density', color: '#60a5fa' },
+      { column: 'Promoter-Density',  label: 'Promoters',    color: '#34d399' },
+      { column: 'HouseKeep-Density', label: 'Housekeeping', color: '#67e8f9' },
+      { column: 'Exons-Density',     label: 'Exons',        color: '#a3e635' },
+      { column: 'lncRNA-Density',    label: 'lncRNA',       color: '#c084fc' },
+      { column: 'miRNA-Density',     label: 'miRNA',        color: '#e879f9' },
+    ]},
+  { id: 'score', label: 'Score', color: '#f472b6',
+    tracks: [
+      { column: 'met_score', label: 'Methylation', color: '#f472b6', style: 'line' as const },
+    ]},
+  { id: 'regulatory', label: 'ATAC / Regulatory', color: '#f97316',
+    tracks: [
+      { column: 'Consensus_ATAC-Density', label: 'ATAC-seq', color: '#f97316' },
+    ]},
+  { id: 'enhancers', label: 'Enhancers', color: '#fb923c', resolutionRequired: '10kbp',
+    tracks: [
+      { column: 'AbcProm-Density',        label: 'ABC promoters',    color: '#fb923c' },
+      { column: 'AbcShort-Density',       label: 'ABC short',        color: '#fdba74' },
+      { column: 'AbcMid-Density',         label: 'ABC mid',          color: '#fcd34d' },
+      { column: 'AbcLong-Density',        label: 'ABC long',         color: '#fde68a' },
+      { column: 'AbcExtremeLong-Density', label: 'ABC extreme-long', color: '#fef3c7' },
+    ]},
 ];
 
 type MetadataRow = {
@@ -69,24 +93,27 @@ export class IgvView implements OnInit {
   browserStart = signal(0);
   browserEnd   = signal(171_115_067);
 
-  private get browserResolution(): '10kbp' | '50kbp' {
-    return (this.browserEnd() - this.browserStart()) <= 2_000_000 ? '10kbp' : '50kbp';
-  }
+  readonly browserResolution = computed<'10kbp' | '50kbp'>(() =>
+    (this.browserEnd() - this.browserStart()) <= 2_000_000 ? '10kbp' : '50kbp'
+  );
 
   // ── browser data ──────────────────────────────────────────────────────────
   browserData    = signal<any[]>([]);
   browserLoading = signal(false);
   browserError   = signal('');
 
-  // ── annotation bar ────────────────────────────────────────────────────────
-  readonly annTracks      = ANN_TRACKS;
-  selectedAnnColumn       = signal('');
-  annBar                  = signal<{ label: string; color: string; style?: 'bar' | 'line'; values: { start: number; end: number; value: number }[] } | null>(null);
-  annLoading              = signal(false);
-  annError                = signal('');
-  showPromoters           = signal(false);
-  promoterBins            = signal<{ start: number; end: number; count: number; ids: string[] }[] | null>(null);
-  promoterLoading         = signal(false);
+  // ── annotation bars ───────────────────────────────────────────────────────
+  readonly annCategories   = ANN_CATEGORIES;
+  selectedAnnColumns       = signal<Record<string, string>>({ repeats: '', gene: '', score: '', regulatory: '', enhancers: '' });
+  private _annBarMap       = signal<Partial<Record<string, AnnBar>>>({});
+  annBars                  = computed<AnnBar[]>(() =>
+    ANN_CATEGORIES.map(cat => this._annBarMap()[cat.id]).filter((b): b is AnnBar => !!b)
+  );
+  annLoadingCats           = signal<Set<string>>(new Set());
+  annError                 = signal('');
+  showPromoters            = signal(false);
+  promoterBins             = signal<{ start: number; end: number; count: number; ids: string[] }[] | null>(null);
+  promoterLoading          = signal(false);
 
   // ── computed ──────────────────────────────────────────────────────────────
   matchingRows = computed(() =>
@@ -232,7 +259,7 @@ export class IgvView implements OnInit {
     this.browserStart.set(evt.start);
     this.browserEnd.set(evt.end);
     this.queryRegion();
-    if (this.selectedAnnColumn()) this.loadAnnTrack();
+    this.loadAllAnnTracks();
     if (this.showPromoters()) this.loadPromoterBins();
   }
 
@@ -243,7 +270,7 @@ export class IgvView implements OnInit {
   }
 
   loadPromoterBins(): void {
-    const res = this.browserResolution;
+    const res = this.browserResolution();
     this.promoterLoading.set(true);
     const params = new HttpParams()
       .set('chrom', this.browserChrom())
@@ -257,22 +284,24 @@ export class IgvView implements OnInit {
     });
   }
 
-  onAnnColumnChange(column: string): void {
-    this.selectedAnnColumn.set(column);
+  onCategoryChange(catId: string, column: string): void {
+    this.selectedAnnColumns.update(m => ({ ...m, [catId]: column }));
     this.annError.set('');
-    if (column) this.loadAnnTrack();
-    else this.annBar.set(null);
+    if (!column) {
+      this._annBarMap.update(m => { const n = { ...m }; delete n[catId]; return n; });
+    } else {
+      this.loadCategoryTrack(catId, column);
+    }
   }
 
-  loadAnnTrack(): void {
-    const column = this.selectedAnnColumn();
+  private loadCategoryTrack(catId: string, column: string): void {
     if (!column) return;
+    const cat = ANN_CATEGORIES.find(c => c.id === catId);
+    const trackMeta = cat?.tracks.find(t => t.column === column);
+    if (!trackMeta) return;
 
-    const meta = ANN_TRACKS.find(t => t.column === column);
-    if (!meta) return;
-
-    const res = this.browserResolution;
-    this.annLoading.set(true);
+    const res = this.browserResolution();
+    this.annLoadingCats.update(s => { const n = new Set(s); n.add(catId); return n; });
     this.annError.set('');
 
     const params = new HttpParams()
@@ -285,16 +314,17 @@ export class IgvView implements OnInit {
       `/api/v1/bins/annotations/${res}/region`, { params }
     ).subscribe({
       next: values => {
-        this.annBar.set({ label: meta.label, color: meta.color, style: meta.style, values });
-        this.annLoading.set(false);
+        this.annLoadingCats.update(s => { const n = new Set(s); n.delete(catId); return n; });
+        this._annBarMap.update(m => ({
+          ...m,
+          [catId]: { label: trackMeta.label, color: trackMeta.color, style: trackMeta.style, values },
+        }));
       },
       error: err => {
-        console.error('Annotation track load failed:', err);
-        this.annBar.set(null);
-        this.annLoading.set(false);
+        this.annLoadingCats.update(s => { const n = new Set(s); n.delete(catId); return n; });
         const status = err?.status;
         if (status === 404) {
-          this.annError.set(`Annotation table not found for resolution ${res}. Check that ann_bins_${res}.parquet exists in bin_tables/.`);
+          this.annError.set(`Annotation table not found for resolution ${res}. Check that ann_bins_${res}.parquet exists.`);
         } else if (status === 0) {
           this.annError.set('Cannot reach backend (is it running?)');
         } else {
@@ -302,6 +332,19 @@ export class IgvView implements OnInit {
         }
       },
     });
+  }
+
+  loadAllAnnTracks(): void {
+    const res = this.browserResolution();
+    for (const cat of ANN_CATEGORIES) {
+      if (cat.resolutionRequired && cat.resolutionRequired !== res) {
+        // clear bars for resolution-incompatible categories silently
+        this._annBarMap.update(m => { const n = { ...m }; delete n[cat.id]; return n; });
+        continue;
+      }
+      const col = this.selectedAnnColumns()[cat.id];
+      if (col) this.loadCategoryTrack(cat.id, col);
+    }
   }
 
   queryRegion(): void {
@@ -315,7 +358,7 @@ export class IgvView implements OnInit {
       .set('chrom',      this.browserChrom())
       .set('start',      String(this.browserStart()))
       .set('end',        String(this.browserEnd()))
-      .set('resolution', this.browserResolution)
+      .set('resolution', this.browserResolution())
       .set('format',     'long');
 
     for (const t of tracks) {

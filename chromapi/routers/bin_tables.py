@@ -28,14 +28,39 @@ ANN_TRACK_COLUMNS: dict[str, str] = {
     "HouseKeep-Density":       "Housekeeping genes",
     "Exons-Density":           "Exon density",
     "Consensus_ATAC-Density":  "ATAC-seq (consensus)",
-    "AbcProm-Density":         "ABC enhancers",
+    "AbcProm-Density":         "ABC promoters",
+    "AbcShort-Density":        "ABC short",
+    "AbcMid-Density":          "ABC mid",
+    "AbcLong-Density":         "ABC long",
+    "AbcExtremeLong-Density":  "ABC extreme-long",
     "lncRNA-Density":          "lncRNA density",
+    "miRNA-Density":           "miRNA density",
     "LINE-Density":            "LINE repeats",
     "SINE-Density":            "SINE repeats",
     "LTR-Density":             "LTR retrotransposons",
     "DNA-Density":             "DNA transposons",
     "LINE_L1-Density":         "L1 elements",
     "SINE_Alu-Density":        "Alu elements",
+}
+
+# Map density column → companion IDs column (if present in parquet)
+IDS_COL_MAP: dict[str, str] = {
+    "Gene-Density":            "Gene-IDs-list",
+    "HouseKeep-Density":       "HouseKeep-IDs-list",
+    "miRNA-Density":           "miRNA-IDs",
+    "snRNA-Density":           "snRNA-IDs",
+    "lncRNA-Density":          "lncRNA-IDs",
+    "LINE-Density":            "LINE-IDs",
+    "SINE-Density":            "SINE-IDs",
+    "LTR-Density":             "LTR-IDs",
+    "DNA-Density":             "DNA-IDs",
+    "LINE_L1-Density":         "LINE_L1-IDs",
+    "SINE_Alu-Density":        "SINE_Alu-IDs",
+    "AbcProm-Density":         "AbcProm-IDs",
+    "AbcShort-Density":        "AbcShort-IDs",
+    "AbcMid-Density":          "AbcMid-IDs",
+    "AbcLong-Density":         "AbcLong-IDs",
+    "AbcExtremeLong-Density":  "AbcExtremeLong-IDs",
 }
 
 router = APIRouter(tags=["bins"])
@@ -191,22 +216,37 @@ async def fetch_annotation_region(
     if not path.is_file():
         raise HTTPException(404, f"Annotation table not found for resolution {res}")
 
+    ids_col = IDS_COL_MAP.get(column)
+
     def _query():
-        return (
+        # Determine which IDs column to fetch (if any) and whether it exists in parquet
+        schema = pl.read_parquet_schema(str(path))
+        select_cols = ["start", "end", column]
+        has_ids = ids_col is not None and ids_col in schema
+        if has_ids:
+            select_cols.append(ids_col)
+
+        df = (
             pl.scan_parquet(str(path))
             .filter(
                 (pl.col("chrom") == chrom) &
                 (pl.col("start") <  end) &
                 (pl.col("end")   >  start)
             )
-            .select(["start", "end", column])
+            .select(select_cols)
             .rename({column: "value"})
             .drop_nulls("value")
             .collect()
         )
 
-    df = await run_in_threadpool(_query)
-    return df.to_dicts()
+        rows = []
+        for r in df.to_dicts():
+            raw_ids = r.get(ids_col, "") if has_ids else ""
+            ids = [i.strip() for i in (raw_ids or "").split(",") if i.strip()]
+            rows.append({"start": r["start"], "end": r["end"], "value": r["value"], "ids": ids})
+        return rows
+
+    return await run_in_threadpool(_query)
 
 
 @router.get(

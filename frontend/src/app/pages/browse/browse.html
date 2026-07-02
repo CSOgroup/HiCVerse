@@ -6,6 +6,27 @@
     </p>
   </div>
 
+  <div class="collection-tabs">
+    <button
+      type="button"
+      class="collection-tab"
+      [class.active]="activeTab() === 'numbers'"
+      (click)="activeTab.set('numbers')"
+    >Collection in numbers</button>
+    <button
+      type="button"
+      class="collection-tab"
+      [class.active]="activeTab() === 'explore'"
+      (click)="activeTab.set('explore')"
+    >Explore &amp; download</button>
+    <button
+      type="button"
+      class="collection-tab"
+      [class.active]="activeTab() === 'request'"
+      (click)="activeTab.set('request')"
+    >Request addition</button>
+  </div>
+
   <div *ngIf="loading()" class="status-box status-loading">
     Loading metadata...
   </div>
@@ -14,6 +35,13 @@
     {{ error() }}
   </div>
 
+  <!-- ── Collection in numbers ── -->
+  <div class="overview-section" *ngIf="activeTab() === 'numbers' && !loading() && !error() && allData().length > 0">
+    <app-collection-overview [data]="allData()"></app-collection-overview>
+  </div>
+
+  <!-- ── Explore & download ── -->
+  <div *ngIf="activeTab() === 'explore'">
   <div class="panel filter-panel">
     <div class="filter-grid">
       <div class="field-group">
@@ -84,7 +112,7 @@
 	  </button>
 	</div>
       </div>
-      
+
     </div>
   </div>
 
@@ -234,5 +262,10 @@
       </button>
     </div>
   </div>
-</div>
+  </div><!-- /explore tab -->
 
+  <!-- ── Request addition ── -->
+  <div *ngIf="activeTab() === 'request'" class="panel request-panel">
+    <app-sample-request [data]="allData()"></app-sample-request>
+  </div>
+</div>

@@ -9,20 +9,28 @@
       </span>
     </div>
 
-    <div class="ann-track-bar">
-      <span class="ann-track-label">Annotation track</span>
-      <select class="ann-track-select"
-              [ngModel]="selectedAnnColumn()"
-              (ngModelChange)="onAnnColumnChange($event)">
-        <option value="">— none —</option>
-        <option *ngFor="let t of annTracks" [value]="t.column">{{ t.label }}</option>
-      </select>
-      <span *ngIf="annLoading()" class="ann-loading-dot"></span>
-      <span *ngIf="annError()" class="ann-error-msg">{{ annError() }}</span>
-      <button class="ann-toggle-btn" [class.active]="showPromoters()" (click)="togglePromoters()">
-        Promoters
-      </button>
-      <span *ngIf="promoterLoading()" class="ann-loading-dot"></span>
+    <div class="ann-categories-bar">
+      <div class="ann-cat" *ngFor="let cat of annCategories">
+        <span class="ann-cat-label" [style.color]="cat.color">{{ cat.label }}</span>
+        <select class="ann-track-select"
+                [ngModel]="selectedAnnColumns()[cat.id]"
+                (ngModelChange)="onCategoryChange(cat.id, $event)"
+                [disabled]="!!(cat.resolutionRequired && browserResolution() !== cat.resolutionRequired)">
+          <option value="">— off —</option>
+          <option *ngFor="let t of cat.tracks" [value]="t.column">{{ t.label }}</option>
+        </select>
+        <span class="ann-loading-dot" *ngIf="annLoadingCats().has(cat.id)"></span>
+        <span class="ann-res-hint" *ngIf="cat.resolutionRequired && browserResolution() !== cat.resolutionRequired">
+          {{ cat.resolutionRequired }} only
+        </span>
+      </div>
+      <div class="ann-cat-extras">
+        <button class="ann-toggle-btn" [class.active]="showPromoters()" (click)="togglePromoters()">
+          Promoters
+        </button>
+        <span *ngIf="promoterLoading()" class="ann-loading-dot"></span>
+        <span *ngIf="annError()" class="ann-error-msg">{{ annError() }}</span>
+      </div>
     </div>
 
     <app-genome-browser
@@ -32,7 +40,7 @@
       [start]="browserStart()"
       [end]="browserEnd()"
       [loading]="browserLoading()"
-      [annBar]="annBar()"
+      [annBars]="annBars()"
       [promoterBins]="promoterBins()"
       (regionChange)="onRegionChange($event)"
       (clearRequest)="clearTracks()"

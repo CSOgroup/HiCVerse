@@ -36,6 +36,23 @@ type MetadataRow = {
   styleUrl: './visualization.css'
 })
 export class PromoterProfileComponent implements OnInit {
+    // Which visualization tool is currently open. null = show the gallery.
+    activeTool = signal<'promoter' | 'region' | 'rank' | null>(null);
+
+    readonly TOOLS: { key: 'promoter' | 'region' | 'rank'; title: string; description: string; icon: string }[] = [
+      { key: 'promoter', title: 'Promoter Contact Profiles', description: 'Aggregate promoter contact profiles and per-sample heatmaps for a gene.', icon: '🧬' },
+      { key: 'region',   title: 'Compare Regions',           description: 'Split contact matrix comparing two sample groups over a genomic region.', icon: '🔲' },
+      { key: 'rank',     title: 'Compartment Rank Profile',  description: 'Calder subcompartment rank profiles across chromosomal bins.', icon: '📈' },
+    ];
+
+    openTool(tool: 'promoter' | 'region' | 'rank') {
+      this.activeTool.set(tool);
+    }
+
+    closeTool() {
+      this.activeTool.set(null);
+    }
+
     geneId = signal('BRCA1');
     maxBinDistance = signal(100);
 

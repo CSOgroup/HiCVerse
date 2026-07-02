@@ -3,6 +3,31 @@
     <p class="eyebrow">hicVerse</p>
     <h2>Hi-C Atlas Visualization</h2>
   </header>
+
+  <!-- ── Tool gallery ── -->
+  <div *ngIf="activeTool() === null" class="tool-gallery">
+    <button
+      class="tool-card"
+      *ngFor="let tool of TOOLS"
+      type="button"
+      (click)="openTool(tool.key)"
+    >
+      <span class="tool-icon">{{ tool.icon }}</span>
+      <span class="tool-title">{{ tool.title }}</span>
+      <span class="tool-desc">{{ tool.description }}</span>
+    </button>
+  </div>
+
+  <!-- ── Back navigation ── -->
+  <button
+    *ngIf="activeTool() !== null"
+    class="tool-back"
+    type="button"
+    (click)="closeTool()"
+  >← All visualizations</button>
+
+  <!-- ── Promoter contact profiles ── -->
+  <div *ngIf="activeTool() === 'promoter'">
   <div class="controls-card">
     <div class="compare-header">
       <p class="eyebrow" style="margin:0">Compare Promoter Contact Profiles</p>
@@ -210,10 +235,10 @@
   </section>
 
   <!-- L1 section hidden -->
-
-
+  </div><!-- /activeTool promoter -->
 
   <!-- ── Region group comparison ── -->
+  <div *ngIf="activeTool() === 'region'">
   <div class="controls-card" style="margin-top:1.25rem">
     <div class="compare-header">
       <p class="eyebrow" style="margin:0">Compare Regions</p>
@@ -390,7 +415,10 @@
     </div><!-- /compareControlsOpen -->
   </div>
 
+  </div><!-- /activeTool region -->
+
   <!-- ── Compartment rank profiles (standalone) ── -->
+  <div *ngIf="activeTool() === 'rank'">
   <div class="controls-card" style="margin-top:1.25rem">
     <div class="compare-header">
       <p class="eyebrow" style="margin:0">Compartment Rank Profile</p>
@@ -525,5 +553,6 @@
       [profiles]="rpProfiles()">
     </app-rank-profile>
   </section>
+  </div><!-- /activeTool rank -->
 
 </section>

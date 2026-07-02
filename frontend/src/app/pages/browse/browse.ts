@@ -11,6 +11,9 @@ import {
 
 import { FormsModule } from '@angular/forms';
 
+import { CollectionOverviewComponent } from '../../components/collection-overview/collection-overview';
+import { SampleRequestComponent } from '../../components/sample-request/sample-request';
+
 type BrowseRow = {
   [key: string]: any;
 
@@ -65,7 +68,9 @@ type ColumnDef = {
     DecimalPipe,
     NgSwitch,
     NgSwitchCase,
-    NgSwitchDefault
+    NgSwitchDefault,
+    CollectionOverviewComponent,
+    SampleRequestComponent
   ],
   templateUrl: './browse.html',
   styleUrl: './browse.css',
@@ -91,6 +96,9 @@ export class Browse implements OnInit {
   loading = signal(false);
   error = signal('');
   showColumnPanel = signal(false);
+
+  // Which section of the Collection page is active.
+  activeTab = signal<'numbers' | 'explore' | 'request'>('explore');
 
   currentPage = signal(1);
   pageSize = signal(50);
