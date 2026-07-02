@@ -1,0 +1,112 @@
+services:
+  traefik:
+    image: traefik:v3.0
+    container_name: hicverse-traefik
+    command:
+      - "--api.dashboard=${TRAEFIK_DASHBOARD:-false}"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-80}:80"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: hicverse-frontend
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+
+  chromapi:
+    build:
+      context: ./chromapi
+    container_name: hicverse-chromapi
+    volumes:
+      - "./data:/data"
+      - "${HOME}/.aws:/root/.aws:ro"
+    environment:
+      - "PYTHONPATH=/app"
+      - "APP_MODE=${APP_MODE}"
+      - "DATA_ROOT=${DATA_ROOT:-/data}"
+      - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      - "REDIS_URL=redis://redis:6379/0"
+      - "USE_S3=${USE_S3:-0}"
+      - "S3HV_BUCKET=${S3HV_BUCKET}"
+      - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
+      - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.chromapi.rule=PathPrefix(`/api`)"
+      - "traefik.http.routers.chromapi.entrypoints=web"
+      - "traefik.http.routers.chromapi.priority=10"
+      - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    container_name: hicverse-redis
+    restart: unless-stopped
+
+  celery-worker:
+    build:
+      context: ./chromapi
+    container_name: hicverse-celery
+    working_dir: /app
+    command: >
+      celery -A worker:celery_app worker
+      --loglevel=INFO
+      --pool=threads
+      --concurrency=${CELERY_CONCURRENCY:-2}
+    volumes:
+      - "./data:/data"
+      - "./chromapi:/app"
+    environment:
+      - "PYTHONPATH=/app"
+      - "REDIS_URL=redis://redis:6379/0"
+      - "DATA_ROOT=${DATA_ROOT:-/data}"
+      - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  # Slim HiGlass tile server — API only, no React frontend, no internal nginx.
+  # Served at /hg/api/v1/... — Traefik strips /hg before forwarding to Django.
+  # Angular HiCverse component calls /hg/api/v1/tiles/ etc.
+  higlass-api:
+    build:
+      context: ./hgapi
+      dockerfile: Dockerfile
+    container_name: hicverse-higlass-api
+    volumes:
+      # Existing DB (SQLite) and media — all ingested UUIDs are preserved here
+      - "./hgapi/prod_db/data:/data"
+      # Existing mcool files registered as /tmp/* at ingest time — keep same path
+      - "./hgapi/prod_db/tmp:/tmp"
+      # New mcool mount for future ingestion with clean paths
+      # Set HG_MCOOL_DIR in .env, e.g.:
+      #   HG_MCOOL_DIR=/mnt/ndata/karol/atlas_hic_public/main_collection/mcool
+      - "${HG_MCOOL_DIR:-./hgapi/mcool}:/mcool:ro"
+    environment:
+      - "HIGLASS_SERVER_BASE_DIR=/data"
+      - "WORKERS=${HG_WORKERS:-4}"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`)"
+      - "traefik.http.routers.higlass-api.entrypoints=web"
+      - "traefik.http.routers.higlass-api.priority=15"
+      - "traefik.http.routers.higlass-api.middlewares=strip-hg"
+      - "traefik.http.services.higlass-api.loadbalancer.server.port=8000"
+      # Strip /hg prefix — Django sees /api/v1/tiles/ etc., no conflict with chromapi /api/
+      - "traefik.http.middlewares.strip-hg.stripprefix.prefixes=/hg"

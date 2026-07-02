@@ -7,8 +7,9 @@ __pycache__/
 *.pyc
 .venv/
 
-# Env
-.env
+# Env (all variants)
+.env*
+!.env.example
 
 # Data
 data/
@@ -19,4 +20,25 @@ bak/
 .DS_Store
 
 # Dev scripts
-**/test*.py.env.prod
+**/test*.py
+
+# Local tooling / Syncthing
+.claude/
+.stfolder/
+.stignore
+
+# Scratch / backups / temp / personal
+backup/
+chromapi/tmp/
+claude_todo/
+cv_upd
+nasdcsr/
+frontend/Docker_back
+**/todo.org
+
+# hgapi large / generated data (keep code if it's yours)
+hgapi/prod_db/
+hgapi/tilesets/
+hgapi/fragments/
+hgapi/viewconfs/
+hgapi/output_tilesets.txt

@@ -1,0 +1,136 @@
+:host {
+  display: block;
+  color: #f5f7ff;
+}
+
+/* Headline numbers */
+.overview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.14), rgba(217, 70, 239, 0.10));
+  border: 1px solid rgba(168, 85, 247, 0.22);
+}
+
+.stat-num {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.stat-lbl {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #aeb6d3;
+}
+
+/* Field selector */
+.field-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-bottom: 20px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f97316;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-chip {
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+
+.field-chip:hover {
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #e2e8f0;
+}
+
+.field-chip.active {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.3), rgba(217, 70, 239, 0.2));
+  border-color: rgba(168, 85, 247, 0.6);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
+}
+
+.chart-card {
+  background: linear-gradient(180deg, rgba(24, 26, 34, 0.96), rgba(14, 15, 22, 0.98));
+  border: 1px solid #2a2d3a;
+  border-radius: 22px;
+  padding: 20px;
+  overflow: hidden;
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.chart-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.52),
+    0 0 24px rgba(168, 85, 247, 0.12);
+}
+
+.chart-card-wide {
+  margin-bottom: 8px;
+}
+
+/* SVGs scale to their card */
+svg {
+  width: 100%;
+  height: auto;
+}
+
+svg text {
+  fill: #d9def7;
+  font-size: 12px;
+}
+
+.domain,
+.tick line {
+  stroke: #4a4f66;
+}
+
+.tick text {
+  fill: #b7bdd8;
+}

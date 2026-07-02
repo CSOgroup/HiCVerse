@@ -1,0 +1,53 @@
+<div class="request-intro">
+  <p>
+    Describe a sample you'd like added to the collection. Fields are saved into a CSV
+    sample sheet — add several samples if you like, then download it or email it to the
+    atlas maintainer. The Atlas ID is auto-suggested as the next ID in the collection.
+  </p>
+</div>
+
+<div class="request-form">
+  <label class="request-field" *ngFor="let f of fields">
+    <span class="request-label" [class.glow]="!(entry[f.key] || '').trim()">{{ f.label }}</span>
+    <input
+      type="text"
+      [(ngModel)]="entry[f.key]"
+      [placeholder]="f.key"
+      autocomplete="off"
+      [attr.list]="suggestions[f.key] ? 'dl-' + f.key : null"
+    />
+    <datalist *ngIf="suggestions[f.key]" [id]="'dl-' + f.key">
+      <option *ngFor="let v of suggestions[f.key]" [value]="v"></option>
+    </datalist>
+    <small class="request-hint" *ngIf="f.hint">{{ f.hint }}</small>
+  </label>
+</div>
+
+<div class="request-actions">
+  <button type="button" class="btn btn-primary" (click)="addSample()">Add sample to sheet</button>
+  <button type="button" class="btn btn-secondary" (click)="downloadCsv()">Download CSV</button>
+  <button type="button" class="btn btn-secondary" (click)="emailCsv()">Email to maintainer</button>
+  <button type="button" class="btn btn-secondary" *ngIf="rows().length > 0" (click)="clearAll()">Clear sheet</button>
+</div>
+
+<p class="request-message" *ngIf="message()">{{ message() }}</p>
+
+<div class="request-sheet" *ngIf="rows().length > 0">
+  <h3 class="sheet-title">Sample sheet · {{ rows().length }} row{{ rows().length === 1 ? '' : 's' }}</h3>
+  <div class="sheet-scroll">
+    <table class="sheet-table">
+      <thead>
+        <tr>
+          <th *ngFor="let f of fields">{{ f.key }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows(); let i = index">
+          <td *ngFor="let f of fields">{{ row[f.key] || '—' }}</td>
+          <td><button type="button" class="row-remove" (click)="removeRow(i)">×</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

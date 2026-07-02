@@ -1,0 +1,25 @@
+<div class="overview-stats" *ngIf="totalSamples > 0">
+  <div class="stat-pill"><span class="stat-num">{{ totalSamples }}</span><span class="stat-lbl">samples</span></div>
+  <div class="stat-pill"><span class="stat-num">{{ nOrgans }}</span><span class="stat-lbl">organs</span></div>
+  <div class="stat-pill"><span class="stat-num">{{ nLineages }}</span><span class="stat-lbl">cell lineages</span></div>
+  <div class="stat-pill"><span class="stat-num">{{ nAssays }}</span><span class="stat-lbl">assays</span></div>
+</div>
+
+<div class="field-groups">
+  <div class="field-group" *ngFor="let group of groups">
+    <span class="group-name">{{ group.name }}</span>
+    <div class="chips">
+      <button
+        *ngFor="let f of group.fields"
+        type="button"
+        class="field-chip"
+        [class.active]="selectedField === f.key"
+        (click)="selectField(f.key)"
+      >{{ f.label }}</button>
+    </div>
+  </div>
+</div>
+
+<div class="chart-card chart-card-wide">
+  <div class="chart-main"></div>
+</div>

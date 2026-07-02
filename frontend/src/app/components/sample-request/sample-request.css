@@ -1,0 +1,194 @@
+:host {
+  display: block;
+  color: #f5f7ff;
+}
+
+.request-intro p {
+  margin: 0 0 1.25rem;
+  color: #000000;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  max-width: 70ch;
+}
+
+.request-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.request-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.request-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f97316;
+  letter-spacing: 0.02em;
+  width: fit-content;
+  border-radius: 6px;
+  transition: text-shadow 0.3s ease;
+}
+
+/* Glow while the field is still empty; stops once the user fills it. */
+.request-label.glow {
+  animation: label-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes label-glow {
+  0%, 100% {
+    text-shadow: 0 0 2px rgba(249, 115, 22, 0.35);
+  }
+  50% {
+    text-shadow:
+      0 0 10px rgba(249, 115, 22, 0.95),
+      0 0 18px rgba(249, 115, 22, 0.55);
+  }
+}
+
+.request-form input {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
+  color: #f5f7ff;
+  font-size: 0.92rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.request-form input::placeholder {
+  color: #64748b;
+}
+
+.request-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-style: italic;
+  color: #475569;
+}
+
+.request-form input:focus {
+  border-color: rgba(217, 70, 239, 0.55);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.request-message {
+  margin: 0.25rem 0 1rem;
+  color: #fca5a5;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* Buttons (scoped here — component view encapsulation blocks page-level .btn). */
+.btn {
+  appearance: none;
+  border: none;
+  border-radius: 14px;
+  padding: 0.82rem 1.15rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #6d28d9 0%, #9333ea 35%, #d946ef 68%, #ff8f6b 100%);
+  color: #ffffff;
+  box-shadow:
+    0 0 14px rgba(168, 85, 247, 0.38),
+    0 0 30px rgba(236, 72, 153, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, rgba(36, 38, 48, 0.98), rgba(20, 22, 30, 0.99));
+  color: #f5f7ff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.request-sheet {
+  margin-top: 1rem;
+}
+
+.sheet-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sheet-scroll {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid #2a2d3a;
+}
+
+.sheet-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.sheet-table th,
+.sheet-table td {
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sheet-table th {
+  color: #f97316;
+  font-weight: 800;
+  background: rgba(18, 19, 27, 0.9);
+  position: sticky;
+  top: 0;
+}
+
+.sheet-table td {
+  color: #d9def7;
+}
+
+.row-remove {
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  background: rgba(127, 29, 29, 0.18);
+  color: #fca5a5;
+  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.row-remove:hover {
+  background: rgba(127, 29, 29, 0.32);
+}
