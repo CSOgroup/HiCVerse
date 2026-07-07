@@ -20,6 +20,7 @@ type MetadataRow = {
   CancerType: string;
   AtlasSampleType: string;
   AtlasOrgan: string;
+  total_cis_contacts: number | null;
 };
 
 @Component({
@@ -42,8 +43,45 @@ export class PromoterProfileComponent implements OnInit {
     readonly TOOLS: { key: 'promoter' | 'region' | 'rank'; title: string; description: string; icon: string }[] = [
       { key: 'promoter', title: 'Promoter Contact Profiles', description: 'Aggregate promoter contact profiles and per-sample heatmaps for a gene.', icon: '🧬' },
       { key: 'region',   title: 'Compare Regions',           description: 'Split contact matrix comparing two sample groups over a genomic region.', icon: '🔲' },
-      { key: 'rank',     title: 'Compartment Rank Profile',  description: 'Calder subcompartment rank profiles across chromosomal bins.', icon: '📈' },
+      { key: 'rank',     title: 'Compartment Rank Profile',  description: 'Calder subcompartment rank profiles across biological groups.', icon: '📈' },
     ];
+
+    // ── Card miniatures (small preview art on the gallery cards) ──
+    // A per-sample heatmap grid (promoter card) — values in [0,1].
+    readonly miniHeat: number[][] = [
+      [0.15, 0.35, 0.65, 0.90, 0.70, 0.45, 0.25],
+      [0.25, 0.50, 0.80, 0.75, 0.55, 0.35, 0.20],
+      [0.40, 0.70, 0.95, 0.60, 0.40, 0.25, 0.15],
+      [0.20, 0.45, 0.70, 0.85, 0.60, 0.40, 0.30],
+    ];
+    // Two 4×4 heatmaps for the "heatmap vs heatmap" region-compare card.
+    readonly miniHeatA: number[][] = [
+      [0.2, 0.5, 0.8, 0.6],
+      [0.4, 0.9, 0.7, 0.4],
+      [0.7, 0.6, 0.4, 0.3],
+      [0.3, 0.4, 0.6, 0.2],
+    ];
+    readonly miniHeatB: number[][] = [
+      [0.7, 0.4, 0.3, 0.5],
+      [0.5, 0.3, 0.6, 0.8],
+      [0.3, 0.5, 0.8, 0.9],
+      [0.6, 0.7, 0.5, 0.4],
+    ];
+
+    /** hicVerse palette ramp: violet → white → orange for a value in [0,1]. */
+    heatColor(v: number): string {
+      const t = Math.max(0, Math.min(1, v));
+      return t < 0.5
+        ? this.mixHex('#5b21b6', '#ffffff', t / 0.5)
+        : this.mixHex('#ffffff', '#ff4500', (t - 0.5) / 0.5);
+    }
+
+    private mixHex(a: string, b: string, t: number): string {
+      const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+      const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+      const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+      return `rgb(${c[0]},${c[1]},${c[2]})`;
+    }
 
     openTool(tool: 'promoter' | 'region' | 'rank') {
       this.activeTool.set(tool);
@@ -96,7 +134,67 @@ export class PromoterProfileComponent implements OnInit {
     geneSuggestions = signal<string[]>([]);
     geneSuggestLoading = signal(false);
 
+    // ── Heatmap QC filter (min total_cis_contacts) ──
+    heatmapMinCis = signal<number | null>(null);         // pending (slider/input)
+    heatmapMinCisApplied = signal<number | null>(null);  // committed on Apply
+    cisFormat = signal<'compact' | 'absolute'>('compact');
+
+    // Classic cis-contact cutoffs shown as clickable markers on the slider.
+    readonly CIS_PRESETS = [1e6, 5e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 5e8, 1e9];
+
     metadata = signal<MetadataRow[]>([]);
+
+    // AtlasID → total_cis_contacts (finite values only), for the heatmap QC filter.
+    cisLookup = computed<Map<string, number>>(() => {
+      const m = new Map<string, number>();
+      for (const row of this.metadata()) {
+        const v = row.total_cis_contacts;
+        if (v !== null && Number.isFinite(v)) m.set(row.AtlasID, v as number);
+      }
+      return m;
+    });
+
+    // Min/max cis over the samples currently in the loaded heatmap — bounds the slider.
+    cisRange = computed<{ min: number; max: number }>(() => {
+      const rows: any[] = this.heatmapData()?.data ?? [];
+      const look = this.cisLookup();
+      const seen = new Set<string>();
+      const vals: number[] = [];
+      for (const r of rows) {
+        if (seen.has(r.AtlasID)) continue;
+        seen.add(r.AtlasID);
+        const v = look.get(r.AtlasID);
+        if (v !== undefined) vals.push(v);
+      }
+      if (vals.length === 0) return { min: 0, max: 0 };
+      return { min: Math.min(...vals), max: Math.max(...vals) };
+    });
+
+    // Preset cutoffs that fall within the current sample range.
+    cisPresets = computed<number[]>(() => {
+      const { min, max } = this.cisRange();
+      return this.CIS_PRESETS.filter(p => p >= min && p <= max);
+    });
+
+    // Heatmap rows after applying the QC threshold (unknown cis kept; null = no filter).
+    filteredHeatmapData = computed<any[]>(() => {
+      const rows: any[] = this.heatmapData()?.data ?? [];
+      const thr = this.heatmapMinCisApplied();
+      if (thr === null) return rows;
+      const look = this.cisLookup();
+      return rows.filter(r => {
+        const v = look.get(r.AtlasID);
+        return v === undefined || v >= thr;
+      });
+    });
+
+    // Distinct-sample pass/total counts for the readout label.
+    heatmapSamplePass = computed<{ pass: number; total: number }>(() => {
+      const rows: any[] = this.heatmapData()?.data ?? [];
+      const total = new Set(rows.map(r => r.AtlasID)).size;
+      const pass = new Set(this.filteredHeatmapData().map((r: any) => r.AtlasID)).size;
+      return { pass, total };
+    });
     selectedSampleCount = computed(() => {
 	return this.metadata().filter(row => {
 	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
@@ -269,6 +367,7 @@ export class PromoterProfileComponent implements OnInit {
           CancerType: row.CancerType ?? '',
           AtlasSampleType: row.AtlasSampleType ?? '',
           AtlasOrgan: row.AtlasOrgan ?? '',
+          total_cis_contacts: this.toNumber(row.total_cis_contacts),
         }));
 
         this.metadata.set(rows);
@@ -445,6 +544,69 @@ export class PromoterProfileComponent implements OnInit {
     resetHeatmap() {
 	this.heatmapData.set(null);
 	this.heatmapError.set('');
+	this.heatmapMinCis.set(null);
+	this.heatmapMinCisApplied.set(null);
+    }
+
+    private toNumber(value: any): number | null {
+	if (value === null || value === undefined || value === '') return null;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : null;
+    }
+
+    applyHeatmapQc() {
+	this.heatmapMinCisApplied.set(this.heatmapMinCis());
+    }
+
+    resetHeatmapQc() {
+	this.heatmapMinCis.set(null);
+	this.heatmapMinCisApplied.set(null);
+    }
+
+    toggleCisFormat() {
+	this.cisFormat.set(this.cisFormat() === 'compact' ? 'absolute' : 'compact');
+    }
+
+    /** Format a cis-contact count as compact (1.5M / 2B) or absolute (1,500,000). */
+    fmtCis(n: number): string {
+	if (!Number.isFinite(n)) return '—';
+	if (this.cisFormat() === 'absolute') return Math.round(n).toLocaleString('en-US');
+	const strip = (x: number) => x.toFixed(2).replace(/\.?0+$/, '');
+	if (n >= 1e9) return strip(n / 1e9) + 'B';
+	if (n >= 1e6) return strip(n / 1e6) + 'M';
+	if (n >= 1e3) return strip(n / 1e3) + 'k';
+	return String(Math.round(n));
+    }
+
+    // ── Log-scale slider mapping ──
+    // The native range input runs 0–1000 linearly; we map that to cis values on a
+    // log scale so the classic cutoffs (1M…1B) spread out evenly.
+    private lnBounds(): { lnMin: number; lnMax: number } {
+	const { min, max } = this.cisRange();
+	const lnMin = Math.log(Math.max(min, 1));
+	let lnMax = Math.log(Math.max(max, Math.max(min, 1) * Math.E));
+	if (lnMax <= lnMin) lnMax = lnMin + 1;
+	return { lnMin, lnMax };
+    }
+
+    /** cis value → slider position (0–1000). */
+    cisToPos(value: number): number {
+	const { lnMin, lnMax } = this.lnBounds();
+	const p = ((Math.log(Math.max(value, 1)) - lnMin) / (lnMax - lnMin)) * 1000;
+	return Math.max(0, Math.min(1000, p));
+    }
+
+    /** slider position (0–1000) → cis value. */
+    posToCis(pos: number): number {
+	const { lnMin, lnMax } = this.lnBounds();
+	return Math.round(Math.exp(lnMin + (pos / 1000) * (lnMax - lnMin)));
+    }
+
+    /** Horizontal position (0–100%) of a value along the log slider range. */
+    tickPct(value: number): number {
+	const { lnMin, lnMax } = this.lnBounds();
+	if (lnMax <= lnMin) return 0;
+	return Math.max(0, Math.min(100, ((Math.log(Math.max(value, 1)) - lnMin) / (lnMax - lnMin)) * 100));
     }
 
     // ── Region comparison ──────────────────────────────────────────────────
