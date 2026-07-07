@@ -1,0 +1,28 @@
+# Runtime data & bind-mount targets — never send to the build context or bake
+# into the image. These are mounted at runtime (some are NAS mounts), so pulling
+# them into `COPY . .` would bloat the image and could make `docker build`
+# traverse the NAS.
+data/
+tmp/
+mcool/
+prod_db/
+media/
+*.sqlite3
+db.sqlite3
+
+# Ingest artifacts
+output_tilesets.txt
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Logs
+log/
+*.log
+
+# OS / editor cruft
+.DS_Store
+*~
