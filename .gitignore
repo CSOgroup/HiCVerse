@@ -38,7 +38,5 @@ frontend/Docker_back
 
 # hgapi large / generated data (keep code if it's yours)
 hgapi/prod_db/
-hgapi/tilesets/
-hgapi/fragments/
 hgapi/viewconfs/
 hgapi/output_tilesets.txt
