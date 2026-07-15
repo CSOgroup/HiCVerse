@@ -42,7 +42,6 @@ services:
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
       - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
-
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
@@ -81,18 +80,30 @@ services:
       - redis
     restart: unless-stopped
 
-  higlass:
-    image: higlass/higlass-docker
-    container_name: higlass-hicverse
+  # Slim HiGlass tile server — API only, no React frontend, no internal nginx.
+  # Served at /hg/api/v1/... — Traefik strips /hg before forwarding to Django.
+  # Angular HiCverse component calls /hg/api/v1/tiles/ etc.
+  higlass-api:
+    build:
+      context: ./hgapi
+      dockerfile: Dockerfile
+    container_name: hicverse-higlass-api
     volumes:
-      - "./hgapi/prod_db/data:/data"
-      - "./hgapi/prod_db/tmp:/tmp"
+      # Registry (db.sqlite3) + media/uploads. All datafiles are relative
+      # (uploads/...), so this single mount is all the tile server needs.
+      # Dev default: ./hgapi/data. Prod: point HG_DATA_DIR at the NAS, e.g.
+      #   HG_DATA_DIR=/mnt/ndata/karol/hicVerse/nasdcsr/D1c/higlass_db/prod_db/data
+      - "${HG_DATA_DIR:-./hgapi/data}:/data"
     environment:
-      - "SITE_URL=${HIGLASS_URL}"
+      - "HIGLASS_SERVER_BASE_DIR=/data"
+      - "WORKERS=${HG_WORKERS:-4}"
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.higlass.rule=PathPrefix(`/higlass`)"
-      - "traefik.http.routers.higlass.entrypoints=web"
-      - "traefik.http.routers.higlass.priority=10"
-      - "traefik.http.services.higlass.loadbalancer.server.port=80"
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`)"
+      - "traefik.http.routers.higlass-api.entrypoints=web"
+      - "traefik.http.routers.higlass-api.priority=15"
+      - "traefik.http.routers.higlass-api.middlewares=strip-hg"
+      - "traefik.http.services.higlass-api.loadbalancer.server.port=8000"
+      # Strip /hg prefix — Django sees /api/v1/tiles/ etc., no conflict with chromapi /api/
+      - "traefik.http.middlewares.strip-hg.stripprefix.prefixes=/hg"

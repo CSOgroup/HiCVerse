@@ -12,30 +12,39 @@
       type="button"
       (click)="openTool(tool.key)"
     >
-      <span class="tool-mini" [ngSwitch]="tool.key">
+      <span class="tool-mini" aria-hidden="true" [ngSwitch]="tool.key">
 
-        <!-- Promoter: per-sample heatmap -->
+        <!-- Promoter: promoter dot on a genomic line with interaction arcs -->
         <svg *ngSwitchCase="'promoter'" viewBox="0 0 140 80" preserveAspectRatio="none">
-          <ng-container *ngFor="let row of miniHeat; let r = index">
-            <rect *ngFor="let v of row; let c = index"
-              [attr.x]="c*20+1" [attr.y]="r*20+1" width="18" height="18" rx="2"
-              [attr.fill]="heatColor(v)"></rect>
-          </ng-container>
+          <line x1="8" y1="62" x2="132" y2="62" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"></line>
+          <path d="M46,62 Q83,12 120,62" fill="none" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round"></path>
+          <path d="M46,62 Q68,30 90,62"  fill="none" stroke="#d946ef" stroke-width="2.2" stroke-linecap="round"></path>
+          <path d="M46,62 Q57,42 68,62"  fill="none" stroke="#f9a8d4" stroke-width="2.2" stroke-linecap="round"></path>
+          <path d="M46,62 Q28,26 12,62"  fill="none" stroke="#ff8f6b" stroke-width="2.2" stroke-linecap="round"></path>
+          <circle cx="120" cy="62" r="2.5" fill="#cbd5e1"></circle>
+          <circle cx="90"  cy="62" r="2.5" fill="#cbd5e1"></circle>
+          <circle cx="68"  cy="62" r="2.5" fill="#cbd5e1"></circle>
+          <circle cx="12"  cy="62" r="2.5" fill="#cbd5e1"></circle>
+          <circle cx="46"  cy="62" r="4.5" fill="#9333ea" stroke="#ffffff" stroke-width="1.3"></circle>
         </svg>
 
-        <!-- Region: heatmap vs heatmap -->
+        <!-- Region: two Hi-C contact tilemaps (hicVerse palette) -->
         <svg *ngSwitchCase="'region'" viewBox="0 0 140 80" preserveAspectRatio="none">
-          <ng-container *ngFor="let row of miniHeatA; let r = index">
-            <rect *ngFor="let v of row; let c = index"
-              [attr.x]="c*15+1" [attr.y]="r*20+1" width="13" height="18" rx="2"
-              [attr.fill]="heatColor(v)"></rect>
+          <ng-container *ngFor="let row of miniHicA; let r = index">
+            <ng-container *ngFor="let v of row; let c = index">
+              <rect *ngIf="c >= r" [attr.x]="4 + c*7" [attr.y]="8 + r*8" width="7" height="8"
+                [attr.fill]="heatColor(v)"></rect>
+            </ng-container>
           </ng-container>
-          <line x1="68" y1="4" x2="68" y2="76" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"></line>
-          <ng-container *ngFor="let row of miniHeatB; let r = index">
-            <rect *ngFor="let v of row; let c = index"
-              [attr.x]="76 + c*15+1" [attr.y]="r*20+1" width="13" height="18" rx="2"
-              [attr.fill]="heatColor(v)"></rect>
+          <line x1="4" y1="8" x2="60" y2="72" stroke="rgba(255,255,255,0.45)" stroke-width="1"></line>
+
+          <ng-container *ngFor="let row of miniHicB; let r = index">
+            <ng-container *ngFor="let v of row; let c = index">
+              <rect *ngIf="c >= r" [attr.x]="76 + c*7" [attr.y]="8 + r*8" width="7" height="8"
+                [attr.fill]="heatColor(v)"></rect>
+            </ng-container>
           </ng-container>
+          <line x1="76" y1="8" x2="132" y2="72" stroke="rgba(255,255,255,0.45)" stroke-width="1"></line>
         </svg>
 
         <!-- Rank: aggregated rank profile across biological groups -->
@@ -264,48 +273,89 @@
       >{{ opt.label }}</button>
     </div>
 
-    <div *ngIf="heatmapOpen() && cisRange().max > 0" class="qc-filter">
+    <div *ngIf="heatmapOpen()" class="qc-filter">
       <div class="qc-filter-row">
-        <span class="sort-label">Min cis contacts</span>
-        <span class="qc-current">≥ {{ fmtCis(heatmapMinCis() ?? cisRange().min) }}</span>
-        <button class="sort-chip" type="button" (click)="applyHeatmapQc()">Apply</button>
-        <button class="sort-chip" type="button" (click)="resetHeatmapQc()">Clear</button>
-        <button
-          class="sort-chip"
-          type="button"
-          (click)="toggleCisFormat()"
-          [title]="'Toggle number format'"
-        >{{ cisFormat() === 'compact' ? '1.5M' : '1,500,000' }}</button>
+        <span class="sort-label">Quality filter</span>
+        <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'cis'" (click)="setQcMetric('cis')">Cis contacts</button>
+        <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'ratio'" (click)="setQcMetric('ratio')">Short/long ratio</button>
+        <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'qc'" (click)="setQcMetric('qc')">cis QC flag</button>
         <span class="qc-count">
           {{ heatmapSamplePass().pass }} / {{ heatmapSamplePass().total }} samples pass
         </span>
       </div>
 
-      <div class="qc-slider-wrap">
-        <input
-          class="qc-slider"
-          type="range"
-          min="0"
-          max="1000"
-          step="1"
-          [ngModel]="cisToPos(heatmapMinCis() ?? cisRange().min)"
-          (ngModelChange)="heatmapMinCis.set(posToCis(+$event))"
-        />
-        <div class="qc-ticks">
+      <!-- Cis contacts: log slider with classic-cutoff markers -->
+      <ng-container *ngIf="heatmapQcMetric() === 'cis' && cisRange().max > 0">
+        <div class="qc-filter-row">
+          <span class="qc-current">≥ {{ fmtCis(heatmapMinCis() ?? cisRange().min) }}</span>
+          <button class="sort-chip" type="button" (click)="applyHeatmapQc()">Apply</button>
+          <button class="sort-chip" type="button" (click)="resetHeatmapQc()">Clear</button>
           <button
-            *ngFor="let p of cisPresets()"
+            class="sort-chip"
             type="button"
-            class="qc-tick"
-            [class.active]="heatmapMinCis() === p"
-            [style.left.%]="tickPct(p)"
-            [title]="'Set cutoff to ' + fmtCis(p)"
-            (click)="heatmapMinCis.set(p)"
-          >
-            <span class="qc-tick-arrow">▲</span>
-            <span class="qc-tick-label">{{ fmtCis(p) }}</span>
-          </button>
+            (click)="toggleCisFormat()"
+            [title]="'Toggle number format'"
+          >{{ cisFormat() === 'compact' ? '1.5M' : '1,500,000' }}</button>
         </div>
-      </div>
+
+        <div class="qc-slider-wrap">
+          <input
+            class="qc-slider"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            [ngModel]="cisToPos(heatmapMinCis() ?? cisRange().min)"
+            (ngModelChange)="heatmapMinCis.set(posToCis(+$event))"
+          />
+          <div class="qc-ticks">
+            <button
+              *ngFor="let p of cisPresets()"
+              type="button"
+              class="qc-tick"
+              [class.active]="heatmapMinCis() === p"
+              [style.left.%]="tickPct(p)"
+              [title]="'Set cutoff to ' + fmtCis(p)"
+              (click)="heatmapMinCis.set(p); applyHeatmapQc()"
+            >
+              <span class="qc-tick-arrow">▲</span>
+              <span class="qc-tick-label">{{ fmtCis(p) }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- Short/long ratio: linear slider -->
+      <ng-container *ngIf="heatmapQcMetric() === 'ratio' && ratioRange().max > ratioRange().min">
+        <div class="qc-filter-row">
+          <span class="qc-current">≥ {{ (heatmapMinRatio() ?? ratioRange().min) | number:'1.2-2' }}</span>
+          <button class="sort-chip" type="button" (click)="applyHeatmapQc()">Apply</button>
+          <button class="sort-chip" type="button" (click)="resetHeatmapQc()">Clear</button>
+        </div>
+        <div class="qc-slider-wrap">
+          <input
+            class="qc-slider"
+            type="range"
+            [min]="ratioRange().min"
+            [max]="ratioRange().max"
+            [step]="(ratioRange().max - ratioRange().min) / 200 || 0.01"
+            [ngModel]="heatmapMinRatio() ?? ratioRange().min"
+            (ngModelChange)="heatmapMinRatio.set(+$event)"
+          />
+        </div>
+      </ng-container>
+
+      <!-- cis_qc pass/fail flag -->
+      <ng-container *ngIf="heatmapQcMetric() === 'qc'">
+        <div class="qc-filter-row">
+          <button
+            class="sort-chip"
+            type="button"
+            [class.active]="heatmapHideQcFail()"
+            (click)="heatmapHideQcFail.set(!heatmapHideQcFail())"
+          >{{ heatmapHideQcFail() ? 'Showing pass only — click to show all' : 'Hide QC-fail samples' }}</button>
+        </div>
+      </ng-container>
     </div>
 
     <app-promoter-heatmap

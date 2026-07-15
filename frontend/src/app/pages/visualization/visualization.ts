@@ -21,6 +21,8 @@ type MetadataRow = {
   AtlasSampleType: string;
   AtlasOrgan: string;
   total_cis_contacts: number | null;
+  short_long_ratio: number | null;
+  cis_qc: string;
 };
 
 @Component({
@@ -47,26 +49,31 @@ export class PromoterProfileComponent implements OnInit {
     ];
 
     // ── Card miniatures (small preview art on the gallery cards) ──
-    // A per-sample heatmap grid (promoter card) — values in [0,1].
-    readonly miniHeat: number[][] = [
-      [0.15, 0.35, 0.65, 0.90, 0.70, 0.45, 0.25],
-      [0.25, 0.50, 0.80, 0.75, 0.55, 0.35, 0.20],
-      [0.40, 0.70, 0.95, 0.60, 0.40, 0.25, 0.15],
-      [0.20, 0.45, 0.70, 0.85, 0.60, 0.40, 0.30],
-    ];
-    // Two 4×4 heatmaps for the "heatmap vs heatmap" region-compare card.
-    readonly miniHeatA: number[][] = [
-      [0.2, 0.5, 0.8, 0.6],
-      [0.4, 0.9, 0.7, 0.4],
-      [0.7, 0.6, 0.4, 0.3],
-      [0.3, 0.4, 0.6, 0.2],
-    ];
-    readonly miniHeatB: number[][] = [
-      [0.7, 0.4, 0.3, 0.5],
-      [0.5, 0.3, 0.6, 0.8],
-      [0.3, 0.5, 0.8, 0.9],
-      [0.6, 0.7, 0.5, 0.4],
-    ];
+    // Two Hi-C-like contact matrices for the region-compare card's two maps:
+    // hot diagonal, distance decay, TAD-like domains, and a loop hotspot.
+    readonly miniHicA = this.buildHic(8, [[0, 2], [3, 5], [6, 7]], [[0, 4]]);
+    readonly miniHicB = this.buildHic(8, [[0, 3], [4, 7]], [[1, 6]]);
+
+    /** Build an n×n Hi-C-like matrix (values 0–1) with domains and loop hotspots. */
+    private buildHic(n: number, domains: number[][], loops: number[][]): number[][] {
+      const m: number[][] = [];
+      for (let r = 0; r < n; r++) {
+        const row: number[] = [];
+        for (let c = 0; c < n; c++) {
+          const d = Math.abs(c - r);
+          let v = Math.exp(-d / 2.2);                                   // diagonal decay
+          for (const [s, e] of domains) {
+            if (r >= s && r <= e && c >= s && c <= e) v += 0.3 * Math.exp(-d / 3.5); // TAD block
+          }
+          for (const [lr, lc] of loops) {
+            if (r === lr && c === lc) v += 0.55;                        // loop hotspot
+          }
+          row.push(Math.max(0, Math.min(1, v)));
+        }
+        m.push(row);
+      }
+      return m;
+    }
 
     /** hicVerse palette ramp: violet → white → orange for a value in [0,1]. */
     heatColor(v: number): string {
@@ -134,9 +141,14 @@ export class PromoterProfileComponent implements OnInit {
     geneSuggestions = signal<string[]>([]);
     geneSuggestLoading = signal(false);
 
-    // ── Heatmap QC filter (min total_cis_contacts) ──
-    heatmapMinCis = signal<number | null>(null);         // pending (slider/input)
-    heatmapMinCisApplied = signal<number | null>(null);  // committed on Apply
+    // ── Heatmap QC filter ──
+    // Which quality metric to filter on: cis-contact depth, short/long ratio, or the cis_qc flag.
+    heatmapQcMetric = signal<'cis' | 'ratio' | 'qc'>('cis');
+    heatmapMinCis = signal<number | null>(null);            // pending cis threshold
+    heatmapMinCisApplied = signal<number | null>(null);     // committed cis threshold
+    heatmapMinRatio = signal<number | null>(null);          // pending short/long ratio threshold
+    heatmapMinRatioApplied = signal<number | null>(null);   // committed ratio threshold
+    heatmapHideQcFail = signal(false);                      // qc-flag mode: drop cis_qc == fail
     cisFormat = signal<'compact' | 'absolute'>('compact');
 
     // Classic cis-contact cutoffs shown as clickable markers on the slider.
@@ -144,20 +156,30 @@ export class PromoterProfileComponent implements OnInit {
 
     metadata = signal<MetadataRow[]>([]);
 
-    // AtlasID → total_cis_contacts (finite values only), for the heatmap QC filter.
-    cisLookup = computed<Map<string, number>>(() => {
-      const m = new Map<string, number>();
+    // AtlasID → numeric metric value (finite only).
+    cisLookup = computed<Map<string, number>>(() => this.numericLookup('total_cis_contacts'));
+    ratioLookup = computed<Map<string, number>>(() => this.numericLookup('short_long_ratio'));
+    // AtlasID → cis_qc flag (lowercased).
+    qcLookup = computed<Map<string, string>>(() => {
+      const m = new Map<string, string>();
       for (const row of this.metadata()) {
-        const v = row.total_cis_contacts;
-        if (v !== null && Number.isFinite(v)) m.set(row.AtlasID, v as number);
+        if (row.cis_qc) m.set(row.AtlasID, String(row.cis_qc).toLowerCase());
       }
       return m;
     });
 
-    // Min/max cis over the samples currently in the loaded heatmap — bounds the slider.
-    cisRange = computed<{ min: number; max: number }>(() => {
+    private numericLookup(field: 'total_cis_contacts' | 'short_long_ratio'): Map<string, number> {
+      const m = new Map<string, number>();
+      for (const row of this.metadata()) {
+        const v = row[field];
+        if (v !== null && Number.isFinite(v)) m.set(row.AtlasID, v as number);
+      }
+      return m;
+    }
+
+    // Min/max of a lookup over the samples currently in the loaded heatmap.
+    private rangeOver(look: Map<string, number>): { min: number; max: number } {
       const rows: any[] = this.heatmapData()?.data ?? [];
-      const look = this.cisLookup();
       const seen = new Set<string>();
       const vals: number[] = [];
       for (const r of rows) {
@@ -168,20 +190,31 @@ export class PromoterProfileComponent implements OnInit {
       }
       if (vals.length === 0) return { min: 0, max: 0 };
       return { min: Math.min(...vals), max: Math.max(...vals) };
-    });
+    }
 
-    // Preset cutoffs that fall within the current sample range.
+    cisRange = computed(() => this.rangeOver(this.cisLookup()));
+    ratioRange = computed(() => this.rangeOver(this.ratioLookup()));
+
+    // Preset cutoffs that fall within the current cis range.
     cisPresets = computed<number[]>(() => {
       const { min, max } = this.cisRange();
       return this.CIS_PRESETS.filter(p => p >= min && p <= max);
     });
 
-    // Heatmap rows after applying the QC threshold (unknown cis kept; null = no filter).
+    // Heatmap rows after applying the active QC filter (unknown values kept).
     filteredHeatmapData = computed<any[]>(() => {
       const rows: any[] = this.heatmapData()?.data ?? [];
-      const thr = this.heatmapMinCisApplied();
+      const metric = this.heatmapQcMetric();
+
+      if (metric === 'qc') {
+        if (!this.heatmapHideQcFail()) return rows;
+        const q = this.qcLookup();
+        return rows.filter(r => (q.get(r.AtlasID) ?? '') !== 'fail');
+      }
+
+      const thr = metric === 'ratio' ? this.heatmapMinRatioApplied() : this.heatmapMinCisApplied();
       if (thr === null) return rows;
-      const look = this.cisLookup();
+      const look = metric === 'ratio' ? this.ratioLookup() : this.cisLookup();
       return rows.filter(r => {
         const v = look.get(r.AtlasID);
         return v === undefined || v >= thr;
@@ -368,6 +401,8 @@ export class PromoterProfileComponent implements OnInit {
           AtlasSampleType: row.AtlasSampleType ?? '',
           AtlasOrgan: row.AtlasOrgan ?? '',
           total_cis_contacts: this.toNumber(row.total_cis_contacts),
+          short_long_ratio: this.toNumber(row.short_long_ratio),
+          cis_qc: row.cis_qc ?? '',
         }));
 
         this.metadata.set(rows);
@@ -544,8 +579,7 @@ export class PromoterProfileComponent implements OnInit {
     resetHeatmap() {
 	this.heatmapData.set(null);
 	this.heatmapError.set('');
-	this.heatmapMinCis.set(null);
-	this.heatmapMinCisApplied.set(null);
+	this.resetHeatmapQc();
     }
 
     private toNumber(value: any): number | null {
@@ -555,12 +589,25 @@ export class PromoterProfileComponent implements OnInit {
     }
 
     applyHeatmapQc() {
-	this.heatmapMinCisApplied.set(this.heatmapMinCis());
+	if (this.heatmapQcMetric() === 'ratio') {
+	    this.heatmapMinRatioApplied.set(this.heatmapMinRatio());
+	} else {
+	    this.heatmapMinCisApplied.set(this.heatmapMinCis());
+	}
     }
 
     resetHeatmapQc() {
 	this.heatmapMinCis.set(null);
 	this.heatmapMinCisApplied.set(null);
+	this.heatmapMinRatio.set(null);
+	this.heatmapMinRatioApplied.set(null);
+	this.heatmapHideQcFail.set(false);
+    }
+
+    setQcMetric(metric: 'cis' | 'ratio' | 'qc') {
+	// Clear any pending/applied filter so switching metrics doesn't carry a stale cutoff.
+	this.resetHeatmapQc();
+	this.heatmapQcMetric.set(metric);
     }
 
     toggleCisFormat() {

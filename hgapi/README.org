@@ -1,4 +1,3 @@
-
 #+TITLE: HiGlass (hicVerse Integration)
 #+AUTHOR: Karol Piera
 #+OPTIONS: toc:2 num:nil
