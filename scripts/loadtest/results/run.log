@@ -1,0 +1,46 @@
+→ fetching metadata from http://localhost:8080 ...
+  794 samples in atlas
+  cohorts: AtlasOrgan=Adipose tissue(n=5), AtlasCellLineage=Mesenchymal(n=24), AtlasOrgan=Prostate(n=100), AtlasCellLineage=Epithelial(n=327), DiseaseType=Cancer(n=426)
+[1/33] control_metadata ... p50=0.085s p95=0.138s err=0.0% peak=549.1MB
+[2/33] compare_region_10kbp_200 ... p50=5.77s p95=6.499s err=0.0% peak=1522.7MB
+[3/33] compare_region_10kbp_500 ... p50=5.582s p95=6.284s err=0.0% peak=1714.2MB
+[4/33] compare_region_10kbp_1 ... p50=5.69s p95=6.248s err=0.0% peak=1653.8MB
+[5/33] compare_region_10kbp_2 ... p50=10.083s p95=10.453s err=0.0% peak=1848.3MB
+[6/33] compare_region_50kbp_1 ... p50=1.623s p95=1.854s err=0.0% peak=1156.1MB
+[7/33] compare_region_50kbp_2 ... p50=2.492s p95=2.696s err=0.0% peak=1559.6MB
+[8/33] compare_region_50kbp_5 ... p50=2.781s p95=3.248s err=0.0% peak=1690.6MB
+[9/33] compare_region_50kbp_10 ... p50=4.392s p95=4.912s err=0.0% peak=3070.0MB
+[10/33] compare_region_100kbp_2 ... p50=5.911s p95=6.374s err=0.0% peak=1560.6MB
+[11/33] compare_region_100kbp_5 ... p50=5.807s p95=6.403s err=0.0% peak=1570.8MB
+[12/33] compare_region_100kbp_10 ... p50=6.668s p95=7.187s err=0.0% peak=1807.4MB
+[13/33] compare_region_100kbp_20 ... p50=7.896s p95=8.408s err=0.0% peak=3035.1MB
+[14/33] compare_cohort_n5 ... p50=2.313s p95=2.76s err=0.0% peak=1666.0MB
+[15/33] compare_cohort_n24 ... p50=2.543s p95=2.728s err=0.0% peak=1853.4MB
+[16/33] compare_cohort_n100 ... p50=2.669s p95=3.525s err=0.0% peak=1725.4MB
+[17/33] compare_cohort_n327 ... p50=3.303s p95=3.981s err=0.0% peak=1940.5MB
+[18/33] compare_cohort_n426 ... p50=3.68s p95=3.885s err=0.0% peak=1783.8MB
+[19/33] promoter_profile_n5 ... p50=0.305s p95=0.368s err=0.0% peak=728.4MB
+[20/33] promoter_heatmap_n5 ... p50=0.385s p95=0.482s err=0.0% peak=769.5MB
+[21/33] promoter_profile_n24 ... p50=0.449s p95=0.559s err=0.0% peak=1028.1MB
+[22/33] promoter_heatmap_n24 ... p50=0.676s p95=0.766s err=0.0% peak=1072.1MB
+[23/33] promoter_profile_n100 ... p50=0.757s p95=0.879s err=0.0% peak=1702.9MB
+[24/33] promoter_heatmap_n100 ... p50=1.448s p95=1.586s err=0.0% peak=1668.1MB
+[25/33] promoter_profile_n327 ... p50=1.793s p95=1.887s err=0.0% peak=2134.0MB
+[26/33] promoter_heatmap_n327 ... p50=3.369s p95=3.632s err=0.0% peak=2193.4MB
+[27/33] promoter_profile_n426 ... p50=2.21s p95=3.344s err=0.0% peak=2288.6MB
+[28/33] promoter_heatmap_n426 ... p50=4.352s p95=4.569s err=0.0% peak=2238.5MB
+[29/33] rank_profile_n5 ... p50=0.579s p95=0.668s err=0.0% peak=915.3MB
+[30/33] rank_profile_n24 ... p50=0.602s p95=0.708s err=0.0% peak=806.6MB
+[31/33] rank_profile_n100 ... p50=0.741s p95=0.807s err=0.0% peak=916.7MB
+[32/33] rank_profile_n327 ... p50=0.842s p95=0.859s err=0.0% peak=978.8MB
+[33/33] rank_profile_n426 ... p50=0.872s p95=0.89s err=0.0% peak=1257.5MB
+[sweep] concurrency=1 ... p95=6.267s 503s=0 err=0.0%
+[sweep] concurrency=2 ... p95=7.815s 503s=0 err=0.0%
+[sweep] concurrency=4 ... p95=16.527s 503s=0 err=0.0%
+[sweep] concurrency=8 ... p95=29.004s 503s=0 err=0.0%
+[sweep] concurrency=16 ... p95=56.659s 503s=0 err=0.0%
+[export] enqueue 25 samples ... 0.006s status_ok=1
+
+Wrote:
+  /mnt/ndata/karol/hicVerse/scripts/loadtest/results/raw_20260723T143613Z.csv
+  /mnt/ndata/karol/hicVerse/scripts/loadtest/results/summary_20260723T143613Z.md

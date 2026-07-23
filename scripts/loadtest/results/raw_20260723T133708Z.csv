@@ -1,0 +1,10 @@
+scenario,path,concurrency,kind,resolution,region_bp,cohort,cohort_n,elapsed,status,bytes,error,phase
+control_metadata,/api/v1/metadata,1,control,,,,,0.12357025220990181,200,989549,,cold
+control_metadata,/api/v1/metadata,1,control,,,,,0.15136181563138962,200,989549,,warm
+control_metadata,/api/v1/metadata,1,control,,,,,0.12275830656290054,200,989549,,warm
+compare_region_10kbp_200,/api/v1/regions/compare_groups,1,region_sweep,10kbp,200000,AtlasOrgan=Prostate,100,14.59592878445983,200,61092,,cold
+compare_region_10kbp_200,/api/v1/regions/compare_groups,1,region_sweep,10kbp,200000,AtlasOrgan=Prostate,100,7.404892381280661,200,61092,,warm
+compare_region_10kbp_200,/api/v1/regions/compare_groups,1,region_sweep,10kbp,200000,AtlasOrgan=Prostate,100,6.418969254940748,200,61092,,warm
+compare_region_10kbp_500,/api/v1/regions/compare_groups,1,region_sweep,10kbp,500000,AtlasOrgan=Prostate,100,6.5674266424030066,200,369538,,cold
+compare_region_10kbp_500,/api/v1/regions/compare_groups,1,region_sweep,10kbp,500000,AtlasOrgan=Prostate,100,6.341638226062059,200,369538,,warm
+compare_region_10kbp_500,/api/v1/regions/compare_groups,1,region_sweep,10kbp,500000,AtlasOrgan=Prostate,100,6.350284518674016,200,369538,,warm
