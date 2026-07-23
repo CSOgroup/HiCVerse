@@ -16,6 +16,17 @@ data/
 dump/
 bak/
 
+# Data blobs — never commit (GitHub rejects >100MB; git history is permanent)
+*.parquet
+*.pq
+*.mcool
+*.cool
+*.hic
+scripts/hV_apitest/api_test/
+
+# Scratch output
+findmnt_out
+
 # OS
 .DS_Store
 

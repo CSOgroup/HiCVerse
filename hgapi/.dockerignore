@@ -1,27 +1,47 @@
 # Runtime data & bind-mount targets — never send to the build context or bake
 # into the image. These are mounted at runtime (some are NAS mounts), so pulling
-# them into `COPY . .` would bloat the image and could make `docker build`
-# traverse the NAS.
-data/
+# them into `COPY . .` bloats the image and can fill the disk / traverse the NAS.
+#
+# NOTE: a bare pattern like `data/` matches ONLY a top-level dir named exactly
+# `data`. It does NOT match `data_nas/`, and `media/` does NOT match
+# `data_nas/media/`. Hence the explicit `data*` and `**/` patterns below.
+
+# Any data dir variant: data/, data_nas/, data_back/, data_old/ ...
+data*/
+
 tmp/
 mcool/
 prod_db/
-media/
-*.sqlite3
-db.sqlite3
+
+# media/uploads at ANY depth (this is where the .mcool files live)
+**/media/
+**/uploads/
+
+# SQLite registry at any depth
+**/*.sqlite3
+**/*.sqlite3-wal
+**/*.sqlite3-journal
+
+# Large genomics payloads, wherever they appear
+**/*.mcool
+**/*.cool
+**/*.hic
+**/*.bigWig
+**/*.bw
 
 # Ingest artifacts
 output_tilesets.txt
+viewconfs/
 
 # Python / Django
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 *.egg-info/
 .pytest_cache/
 
 # Logs
-log/
-*.log
+**/log/
+**/*.log
 
 # OS / editor cruft
 .DS_Store
