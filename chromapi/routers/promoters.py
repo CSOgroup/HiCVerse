@@ -4,9 +4,9 @@ Endpoints for querying promoter contact profiles and gene name autocomplete.
 import polars as pl
 
 from fastapi import APIRouter, HTTPException, Query, Depends
-from starlette.concurrency import run_in_threadpool
 
-from config import MAX_PIXEL_QUERY_SIZE
+from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
+from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from state import AppState, get_app_state, state
 from services import promoters
 
@@ -89,7 +89,9 @@ async def query_promoters_high_res(
 
     try:
 
-        r = await run_in_threadpool(
+        # Heavy: raw per-sample contacts, up to MAX_PIXEL_QUERY_SIZE samples.
+        r = await run_guarded(
+            heavy_semaphore,
             promoters.query_promoter_contacts,
             gene_id=gene_id,
             samples=sample_list,
@@ -151,7 +153,9 @@ async def query_promoter_profile(
         )
 
     try:
-        df = await run_in_threadpool(
+        # Light: aggregated profile — ~2s and a ~40 KB payload even at n=426.
+        df = await run_guarded(
+            light_semaphore,
             promoters.query_promoter_contact_profile,
             gene_id=gene_id,
             samples=sample_list,
@@ -218,7 +222,6 @@ async def query_promoter_heatmap(
     if not sample_list:
         raise HTTPException(404, "No samples found for selected metadata filters")
 
-    MAX_HEATMAP_SAMPLES = 600
     if len(sample_list) > MAX_HEATMAP_SAMPLES:
         raise HTTPException(
             400,
@@ -226,8 +229,24 @@ async def query_promoter_heatmap(
             "Please add more specific filters.",
         )
 
+    # Total cells drive both the payload size and the browser's SVG render cost,
+    # so bound the product as well as the sample count.
+    n_bins = 2 * max_bin_distance + 1
+    n_cells = len(sample_list) * n_bins
+    if n_cells > MAX_HEATMAP_CELLS:
+        max_dist_allowed = max(1, (MAX_HEATMAP_CELLS // len(sample_list) - 1) // 2)
+        raise HTTPException(
+            400,
+            f"Heatmap too large: {len(sample_list)} samples x {n_bins} bins "
+            f"= {n_cells:,} cells (max {MAX_HEATMAP_CELLS:,}). "
+            f"Either narrow the filters or reduce max_bin_distance to "
+            f"{max_dist_allowed} or less.",
+        )
+
     try:
-        df = await run_in_threadpool(
+        # Heavy: per-sample matrix — ~4.4s and a 19.9 MB payload at n=426.
+        df = await run_guarded(
+            heavy_semaphore,
             promoters.query_promoter_sample_heatmap,
             gene_id=gene_id,
             samples=sample_list,

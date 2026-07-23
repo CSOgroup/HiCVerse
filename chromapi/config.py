@@ -41,6 +41,13 @@ MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 
+# Per-sample heatmap limits. Cost is samples x bins on both sides: the JSON payload
+# (19.9 MB measured at 426 samples / 201 bins) and the client-side SVG render, which
+# draws one rect per cell plus annotation bars. Cap both axes — a sample-only cap
+# doesn't bound it, since max_bin_distance=500 yields 1001 bins.
+MAX_HEATMAP_SAMPLES = 300
+MAX_HEATMAP_CELLS = 60_000  # samples x (2 * max_bin_distance + 1)
+
 # Per-resolution region size limits (200 bins each → manageable scan + SVG load)
 MAX_REGION_SIZE_BY_RESOLUTION: dict[str, int] = {
     "10kbp":  2_000_000,   # 200 bins

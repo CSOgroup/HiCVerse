@@ -3,7 +3,7 @@ Endpoints for querying intact L1 transposable element contact profiles.
 """
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Depends
-from starlette.concurrency import run_in_threadpool
+from core.limits import light_semaphore, run_guarded
 
 from config import MAX_PIXEL_QUERY_SIZE
 from state import AppState, get_app_state
@@ -82,7 +82,9 @@ async def query_l1intact_profile(
         )
 
     try:
-        df = await run_in_threadpool(
+        # Light: aggregated profile, small payload (same shape as promoter profile).
+        df = await run_guarded(
+            light_semaphore,
             te_service.query_l1intact_contact_profile,
             uid=uid,
             samples=sample_list,

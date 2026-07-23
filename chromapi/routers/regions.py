@@ -1,11 +1,10 @@
 """
 API endpoints for querying genomic region contact interactions and local Hi-C neighborhoods.
 """
-from typing import Union, List, Literal, Callable, Any
+from typing import Union, List, Literal
 from fastapi import APIRouter, HTTPException, Query
-from starlette.concurrency import run_in_threadpool
 
-from core.limits import light_semaphore, heavy_semaphore
+from core.limits import light_semaphore, heavy_semaphore, run_guarded
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
 from services.common import filter_group_samples
@@ -20,17 +19,7 @@ def _group_label(**filters: str | None) -> str:
 
 router = APIRouter(tags=["regions"])
 
-async def run_guarded(semaphore, func: Callable[..., Any], *args, **kwargs):
-    if not semaphore.acquire(blocking=False):
-        raise HTTPException(
-            status_code=503,
-            detail="Too many concurrent queries. Try again later.",
-        )
-
-    try:
-        return await run_in_threadpool(func, *args, **kwargs)
-    finally:
-        semaphore.release()
+# run_guarded now lives in core.limits so every router can share it.
 
 
 @router.get(
@@ -116,11 +105,15 @@ async def compare_groups(
         if not samples_b:
             raise HTTPException(400, "Group B matched no samples")
 
-        df_a, df_b = await run_in_threadpool(
+        # Heavy: two full region aggregations. Guarded so excess concurrent load is
+        # shed with 503 rather than queued — measured throughput is flat past 2
+        # concurrent while p95 degrades ~7x (see scripts/loadtest/).
+        df_a, df_b = await run_guarded(
+            heavy_semaphore,
             lambda: (
                 aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
                 aggregate_region_contacts(chrom, start, end, samples_b, resolution, value_col),
-            )
+            ),
         )
 
         return {

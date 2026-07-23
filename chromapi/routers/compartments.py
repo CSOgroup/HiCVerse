@@ -7,7 +7,7 @@ from typing import Literal, List
 
 from services import subcomp as comp_service
 from services.common import filter_group_samples
-from fastapi.concurrency import run_in_threadpool
+from core.limits import heavy_semaphore, light_semaphore, run_guarded
 
 router = APIRouter(tags=["compartments"])
 
@@ -57,7 +57,9 @@ async def subcomp_region(
         ),
     ),
 ):
-    df = await run_in_threadpool(
+    # Light: bounded region slice of subcompartment calls.
+    df = await run_guarded(
+        light_semaphore,
         comp_service.fetch_subcomp_long,
         samples,
         chrom,
@@ -100,7 +102,9 @@ async def subcomp_chrom(
         description="Response format. Use `csv` to download a CSV file.",
     ),
 ):
-    df = await run_in_threadpool(
+    # Heavy: whole-chromosome matrix across all samples.
+    df = await run_guarded(
+        heavy_semaphore,
         comp_service.chr_subcomp_mat,
         chrom,
         resolution,
@@ -147,7 +151,9 @@ async def rank_profile(
         if not samples:
             raise HTTPException(400, "No samples matched the filters")
 
-        df, n_matched = await run_in_threadpool(
+        # Light: ~0.9s and ~400 KB even at n=426.
+        df, n_matched = await run_guarded(
+            light_semaphore,
             lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
         )
 
@@ -215,7 +221,9 @@ async def compare_rank(
         if not samples_b:
             raise HTTPException(400, "Group B matched no samples")
 
-        (df_a, n_matched_a), (df_b, n_matched_b) = await run_in_threadpool(
+        # Light: two rank profiles.
+        (df_a, n_matched_a), (df_b, n_matched_b) = await run_guarded(
+            light_semaphore,
             lambda: (
                 comp_service.aggregate_rank_profile(samples_a, chrom, resolution),
                 comp_service.aggregate_rank_profile(samples_b, chrom, resolution),

@@ -47,6 +47,9 @@ nasdcsr/
 frontend/Docker_back
 **/todo.org
 
+# Test
+scripts/loadtest/results
+
 # hgapi large / generated data (keep code if it's yours)
 hgapi/prod_db/
 hgapi/viewconfs/
