@@ -1,23 +1,20 @@
 """
-File download endpoints for Hi-C maps and subcompartment tracks.
+File download endpoints for Hi-C maps.
 
 .mcool files are served via short-lived S3 presigned redirects.
-Subcompartment BigBed files are served directly from local storage.
 """
 from __future__ import annotations
 
 import os
 import re
 import threading
-from pathlib import Path
 
 import boto3
 import polars as pl
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.responses import RedirectResponse
 
-from config import BIGBED_SUBCOMP_ROOT
 from state import state
 
 router = APIRouter(tags=["files"])
@@ -156,38 +153,3 @@ async def download_mcool(atlas_id: str):
 
     return RedirectResponse(url=url, status_code=302)
 
-
-@router.get(
-    "/{atlas_id}/subcompartments.bb",
-    summary="Download subcompartment BigBed file for a given Atlas ID",
-    description=(
-        "Return the subcompartment annotation BigBed (.bb) file for the given "
-        "Atlas ID from local storage. Returns 404 if no file is found."
-    ),
-)
-async def download_subcomp_bigbed(atlas_id: str):
-    # Validate before touching the filesystem — the id becomes part of a path.
-    if not ATLAS_ID_RE.fullmatch(atlas_id):
-        raise HTTPException(400, "Invalid AtlasID")
-
-    root = Path(BIGBED_SUBCOMP_ROOT).resolve()
-    path = (root / f"{atlas_id}.bb").resolve()
-
-    # Defense in depth: the resolved path must stay inside the root directory.
-    if not path.is_relative_to(root):
-        raise HTTPException(400, "Invalid AtlasID")
-
-    # is_file() is a blocking stat syscall — keep it off the event loop.
-    if not await run_in_threadpool(path.is_file):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Subcompartment BigBed file for {atlas_id} not found",
-        )
-
-    # FileResponse streams asynchronously (chunked, non-blocking), so the event
-    # loop stays free during the transfer.
-    return FileResponse(
-        path=path,
-        media_type="application/octet-stream",
-        filename=f"{atlas_id}.bb",
-    )

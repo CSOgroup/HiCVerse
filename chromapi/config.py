@@ -29,14 +29,17 @@ else:
 
 print(f"Using S3: {USE_S3}")
 print(f"PQ_DB: {PQ_DB}")
-SUB_PQ = DATA_ROOT / "parquet_calder"
+# Calder subcompartment parquets: {SUB_PQ}/{resolution}/{chrom}.parquet
+# Override with the SUB_PQ env var when the data lives outside DATA_ROOT's default
+# layout (`or` rather than a get() default, so an empty value also falls back).
+SUB_PQ = Path(os.environ.get("SUB_PQ") or (DATA_ROOT / "parquet_calder"))
+print(f"SUB_PQ: {SUB_PQ}")
 META_DIR = DATA_ROOT / "metadata"
 
 # Metadata local storage
 LOOKUP_DIR = META_DIR / "lookup_tables"
 META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
-BIGBED_SUBCOMP_ROOT = META_DIR / "subcomp_bigBed"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000

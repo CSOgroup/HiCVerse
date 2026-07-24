@@ -43,6 +43,8 @@ services:
       - "APP_MODE=${APP_MODE}"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
+      - "SUB_PQ=${SUB_PQ:-}"
       - "REDIS_URL=redis://redis:6379/0"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
@@ -119,6 +121,7 @@ services:
       - "REDIS_URL=redis://redis:6379/0"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      - "SUB_PQ=${SUB_PQ:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
     depends_on:
       - redis
