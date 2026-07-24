@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ChangeDetectorRef, signal } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, signal, inject } from '@angular/core';
+import { MetadataService } from '../../services/metadata.service';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
@@ -66,6 +67,31 @@ type MetadataRow = {
 })
 
 export class ChromapiComponent {
+    private metadataService = inject(MetadataService);
+    // Which tool is open. null = show the gallery.
+    activeTool = signal<'export' | 'loops' | null>(null);
+
+    readonly TOOLS: { key: 'export' | 'loops'; title: string; description: string }[] = [
+      {
+        key: 'export',
+        title: 'Chromosome Export',
+        description: 'Export a whole chromosome contact map across a selected set of samples as Parquet.',
+      },
+      {
+        key: 'loops',
+        title: 'Pixel & Loop Annotation',
+        description: 'Upload loops (BEDPE) and annotate them with contact values across the atlas.',
+      },
+    ];
+
+    openTool(tool: 'export' | 'loops') {
+      this.activeTool.set(tool);
+    }
+
+    closeTool() {
+      this.activeTool.set(null);
+    }
+
     // loop annotation state
   selectedFile: File | null = null;
   chrom = 'chr1';
@@ -120,7 +146,7 @@ export class ChromapiComponent {
 	this.metadataLoading.set(true);
 	this.metadataError.set('');
 
-	this.http.get<any[]>('/api/v1/metadata').subscribe({
+	this.metadataService.metadata$.subscribe({
 	    next: data => {
 		const rows: MetadataRow[] = data.map(row => ({
 		    AtlasID: row.AtlasID ?? '',

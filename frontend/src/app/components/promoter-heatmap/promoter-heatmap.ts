@@ -1,18 +1,16 @@
-import {
-  Component,
+import { Component,
   ElementRef,
   Input,
   OnChanges,
   HostListener,
-  ViewChild,
-} from '@angular/core';
-import * as d3 from 'd3';
+  ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 
 type HmPalette = 'rdbu' | 'hicverse';
 
 function hicverseInterp(t: number): string {
-  if (t <= 0.5) return d3.interpolateRgb('#5b21b6', '#f8f8f8')(t * 2);
-  return d3.interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
+  if (t <= 0.5) return interpolateRgb('#5b21b6', '#f8f8f8')(t * 2);
+  return interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
 }
 
 type HeatmapRow = {
@@ -35,6 +33,7 @@ type SampleMeta = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-promoter-heatmap',
   standalone: true,
   templateUrl: './promoter-heatmap.html',
@@ -77,7 +76,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
   paletteSwatch(): string {
     const interp = this.currentPalette === 'hicverse' ? hicverseInterp
-      : (t: number) => d3.interpolateRdBu(t);
+      : (t: number) => interpolateRdBu(t);
     const stops = [0, 0.25, 0.5, 0.75, 1].map(t => interp(t)).join(', ');
     return `linear-gradient(to right, ${stops})`;
   }
@@ -185,7 +184,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     // blue/purple depleted → white → red/orange enriched; gray for no data
     const pal = this.currentPalette;
-    const heatInterp = pal === 'hicverse' ? hicverseInterp : (t: number) => d3.interpolateRdBu(1 - t);
+    const heatInterp = pal === 'hicverse' ? hicverseInterp : (t: number) => interpolateRdBu(1 - t);
     const heatColor = (v: number | null): string => {
       if (v === null || !isFinite(v)) return '#6b7280';
       const t = Math.max(0, Math.min(1, (v + maxAbs) / (2 * maxAbs)));
@@ -194,11 +193,11 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     // ---- Annotation color scales ----
 
-    const lineageColor = d3.scaleOrdinal<string>()
+    const lineageColor = scaleOrdinal<string>()
       .domain(lineages)
-      .range(d3.schemeTableau10 as string[]);
+      .range(schemeTableau10 as string[]);
 
-    const cellTypeColor = d3.scaleOrdinal<string>()
+    const cellTypeColor = scaleOrdinal<string>()
       .domain(cellTypes)
       .range(['#8dd3c7','#ffffb3','#bebada','#fb8072','#80b1d3','#fdb462',
               '#b3de69','#fccde5','#d9d9d9','#bc80bd','#ccebc5','#ffed6f']);
@@ -222,18 +221,18 @@ export class PromoterHeatmapComponent implements OnChanges {
       return color;
     };
 
-    const organColor = d3.scaleOrdinal<string>()
+    const organColor = scaleOrdinal<string>()
       .domain(organs)
       .range(['#c4b5fd','#93c5fd','#6ee7b7','#fca5a5','#fde68a','#f9a8d4',
               '#a5b4fc','#86efac','#fdba74','#67e8f9','#d1d5db','#cbd5e1']);
 
     // ---- SVG ----
-    const svg = d3.select(el)
+    const svg = select(el)
       .append('svg')
       .attr('width', totalW)
       .attr('height', totalH);
 
-    const tooltip = d3.select(el)
+    const tooltip = select(el)
       .append('div')
       .attr('class', 'hm-tooltip')
       .style('display', 'none');
@@ -367,7 +366,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const defs = svg.append('defs');
     const grad = defs.append('linearGradient').attr('id', 'hm-grad');
-    d3.range(21).forEach(i => {
+    range(21).forEach(i => {
       grad.append('stop')
         .attr('offset', `${i * 5}%`)
         .attr('stop-color', heatInterp(i / 20));
@@ -384,7 +383,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     const COL_W = 140;
 
     const drawAnnoLegend = (
-      parent: d3.Selection<SVGGElement, unknown, null, undefined>,
+      parent: Selection<SVGGElement, unknown, null, undefined>,
       title: string,
       items: string[],
       colorFn: (s: string) => string,

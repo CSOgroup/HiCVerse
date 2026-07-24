@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MetadataService } from '../../services/metadata.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -65,6 +66,7 @@ type MetadataRow = {
   styleUrl: './igv-view.css',
 })
 export class IgvView implements OnInit {
+    private metadataService = inject(MetadataService);
   readonly MAX_TRACKS = 10;
 
   // ── metadata ──────────────────────────────────────────────────────────────
@@ -137,7 +139,7 @@ export class IgvView implements OnInit {
     this.metadataLoading.set(true);
     this.metadataError.set('');
 
-    this.http.get<any[]>('/api/v1/metadata').subscribe({
+    this.metadataService.metadata$.subscribe({
       next: data => {
         const rows: MetadataRow[] = data.map(row => ({
           AtlasID:          row.AtlasID          ?? '',

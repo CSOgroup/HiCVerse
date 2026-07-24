@@ -6,9 +6,44 @@
 
   <!-- ── Tool gallery ── -->
   <div *ngIf="activeTool() === null" class="tool-gallery">
+    <ng-container *ngFor="let tool of TOOLS">
+    <a
+      *ngIf="tool.route; else inPageCard"
+      class="tool-card"
+      [routerLink]="tool.route"
+    >
+      <span class="tool-mini" aria-hidden="true" [ngSwitch]="tool.key">
+        <!-- HiGlass: full contact map -->
+        <svg *ngSwitchCase="'higlass'" viewBox="0 0 140 80" preserveAspectRatio="none">
+          <ng-container *ngFor="let row of miniHicA; let r = index">
+            <ng-container *ngFor="let v of row; let c = index">
+              <rect [attr.x]="34 + c*9" [attr.y]="8 + r*8" width="9" height="8"
+                [attr.fill]="heatColor(v)"></rect>
+            </ng-container>
+          </ng-container>
+          <line x1="34" y1="8" x2="106" y2="72" stroke="rgba(255,255,255,0.45)" stroke-width="1"></line>
+        </svg>
+
+        <!-- IGV: stacked genomic tracks -->
+        <svg *ngSwitchCase="'igv'" viewBox="0 0 140 80" preserveAspectRatio="none">
+          <rect x="8" y="12" width="124" height="7" rx="2" fill="rgba(255,255,255,0.12)"></rect>
+          <rect x="20" y="12" width="26" height="7" rx="2" fill="#a855f7"></rect>
+          <rect x="72" y="12" width="34" height="7" rx="2" fill="#a855f7"></rect>
+          <rect x="8" y="30" width="124" height="7" rx="2" fill="rgba(255,255,255,0.12)"></rect>
+          <rect x="12" y="30" width="18" height="7" rx="2" fill="#d946ef"></rect>
+          <rect x="54" y="30" width="44" height="7" rx="2" fill="#d946ef"></rect>
+          <polyline points="8,60 24,50 40,56 56,44 72,52 88,40 104,50 120,46 132,52"
+            fill="none" stroke="#ff8f6b" stroke-width="2.2" stroke-linejoin="round"></polyline>
+          <line x1="8" y1="70" x2="132" y2="70" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"></line>
+        </svg>
+      </span>
+      <span class="tool-title">{{ tool.title }}</span>
+      <span class="tool-desc">{{ tool.description }}</span>
+    </a>
+
+    <ng-template #inPageCard>
     <button
       class="tool-card"
-      *ngFor="let tool of TOOLS"
       type="button"
       (click)="openTool(tool.key)"
     >
@@ -63,6 +98,8 @@
       <span class="tool-title">{{ tool.title }}</span>
       <span class="tool-desc">{{ tool.description }}</span>
     </button>
+    </ng-template>
+    </ng-container>
   </div>
 
   <!-- ── Back navigation ── -->

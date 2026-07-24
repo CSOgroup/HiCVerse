@@ -1,8 +1,8 @@
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MetadataService } from '../../services/metadata.service';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { HiglassEmbedComponent } from '../../components/higlass-embed/higlass-embed';
 
 interface SampleMeta {
@@ -31,8 +31,8 @@ function shortUid(): string {
   styleUrl: './higlass-viewer.css',
 })
 export class HiglassViewer implements OnInit {
+    private metadataService = inject(MetadataService);
   private route = inject(ActivatedRoute);
-  private http = inject(HttpClient);
 
   // Manual UUID entry
   inputMcool = '';
@@ -81,7 +81,7 @@ export class HiglassViewer implements OnInit {
   }
 
   ngOnInit() {
-    this.http.get<any[]>('/api/v1/metadata').subscribe({
+    this.metadataService.metadata$.subscribe({
       next: (data) => {
         this.allSamples.set(data);
         this.metaLoading.set(false);

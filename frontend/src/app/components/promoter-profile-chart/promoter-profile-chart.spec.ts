@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { PromoterProfileChart } from './promoter-profile-chart';
+import { PromoterProfileChartComponent } from './promoter-profile-chart';
 
-describe('PromoterProfileChart', () => {
-  let component: PromoterProfileChart;
-  let fixture: ComponentFixture<PromoterProfileChart>;
+describe('PromoterProfileChartComponent', () => {
+  let component: PromoterProfileChartComponent;
+  let fixture: ComponentFixture<PromoterProfileChartComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PromoterProfileChart],
+      imports: [PromoterProfileChartComponent],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(PromoterProfileChart);
+    fixture = TestBed.createComponent(PromoterProfileChartComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

@@ -1,8 +1,7 @@
 """
 chromAPI constants and configuration.
 Configuration file for the HiC-Atlas API.
-# TODO:
-- consolidate os and pathlib usage, prefer pathlib
+
 """
 import os
 from pathlib import Path

@@ -87,6 +87,15 @@ body {
   transform: translateY(-1px);
 }
 
+/* Current section (routerLinkActive) */
+.nav a.active {
+  color: #ffffff;
+
+  text-shadow:
+    0 0 10px rgba(168, 85, 247, 0.7),
+    0 0 22px rgba(236, 72, 153, 0.4);
+}
+
 /* PAGE */
 .page-shell {
   max-width: 1240px;

@@ -5,7 +5,7 @@ import {
   AfterViewInit,
   HostListener
 } from '@angular/core';
-import * as d3 from 'd3';
+import { select } from 'd3';
 
 type RoadmapGroup = 'root' | 'bio' | 'tech' | 'disease';
 
@@ -136,8 +136,7 @@ export class About implements AfterViewInit {
     const viewBoxWidth  = 1200;
     const viewBoxHeight = 820;
 
-    const svg = d3
-      .select(container)
+    const svg = select(container)
       .append('svg')
       .attr('viewBox', `0 0 ${viewBoxWidth} ${viewBoxHeight}`)
       .attr('width', width)

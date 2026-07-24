@@ -900,3 +900,38 @@
 /*   filter: grayscale(0.05); */
 /*   opacity: 0.95; */
 /* } */
+
+/* Star plot toggle */
+.universe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.universe-toggle {
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: transparent;
+  color: #b3b8d0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.universe-toggle:hover {
+  color: #ffffff;
+  border-color: rgba(168, 85, 247, 0.55);
+}
+
+/* Planned (not yet shipped) roadmap chips — visually distinct from shipped ones */
+.chip.planned {
+  background: transparent;
+  color: #b3b8d0;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+}

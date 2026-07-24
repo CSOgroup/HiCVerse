@@ -1,14 +1,12 @@
-import {
-  Component,
+import { Component,
   ElementRef,
   Input,
   OnChanges,
   Output,
   EventEmitter,
   ViewChild,
-  HostListener,
-} from '@angular/core';
-import * as d3 from 'd3';
+  HostListener, ChangeDetectionStrategy } from '@angular/core';
+import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 
 type ProfilePoint = {
@@ -28,6 +26,7 @@ type ProfileSeries = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-promoter-profile-chart',
   standalone: true,
   templateUrl: './promoter-profile-chart.html',
@@ -44,7 +43,7 @@ export class PromoterProfileChartComponent implements OnChanges {
   chart!: ElementRef<HTMLDivElement>;
 
   private threshold = 0;
-  private yScale!: d3.ScaleLinear<number, number>;
+  private yScale!: ScaleLinear<number, number>;
   private profileSeries: ProfileSeries[] = [];
 
   ngOnChanges(): void { this.draw(); }
@@ -58,9 +57,9 @@ export class PromoterProfileChartComponent implements OnChanges {
     el.innerHTML = '';
     if (!this.profiles?.length) return;
 
-    const color = d3.scaleOrdinal<string>()
+    const color = scaleOrdinal<string>()
       .domain(this.profiles.map((_, i) => String(i)))
-      .range(d3.schemeTableau10);
+      .range(schemeTableau10);
 
     this.profileSeries = this.profiles
       .map((profile, index) => ({
@@ -88,20 +87,20 @@ export class PromoterProfileChartComponent implements OnChanges {
     const height = 420;
     const margin = { top: 35, right: 80, bottom: 60, left: 75 };
 
-    const svg = d3.select(el)
+    const svg = select(el)
       .append('svg')
       .attr('width', width)
       .attr('height', height);
 
-    const x = d3.scaleLinear()
-      .domain(d3.extent(allPoints, d => d.relative_bin) as [number, number])
+    const x = scaleLinear()
+      .domain(extent(allPoints, d => d.relative_bin) as [number, number])
       .nice()
       .range([margin.left, width - margin.right]);
 
-    const yMin = d3.min(allPoints, d => d.log2_median_KR_OE) ?? -1;
-    const yMax = d3.max(allPoints, d => d.log2_median_KR_OE) ?? 1;
+    const yMin = min(allPoints, d => d.log2_median_KR_OE) ?? -1;
+    const yMax = max(allPoints, d => d.log2_median_KR_OE) ?? 1;
 
-    this.yScale = d3.scaleLinear()
+    this.yScale = scaleLinear()
       .domain([yMin, yMax])
       .nice()
       .range([height - margin.bottom, margin.top]);
@@ -111,13 +110,13 @@ export class PromoterProfileChartComponent implements OnChanges {
     // Axes — colors set inline so no CSS encapsulation issues
     svg.append('g')
       .attr('transform', `translate(0,${height - margin.bottom})`)
-      .call(d3.axisBottom(x))
+      .call(axisBottom(x))
       .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
       .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
 
     svg.append('g')
       .attr('transform', `translate(${margin.left},0)`)
-      .call(d3.axisLeft(this.yScale).ticks(6))
+      .call(axisLeft(this.yScale).ticks(6))
       .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
       .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
 
@@ -148,14 +147,14 @@ export class PromoterProfileChartComponent implements OnChanges {
       .text(this.anchorName || 'Anchor');
 
     // Tooltip
-    const tooltip = d3.select(el)
+    const tooltip = select(el)
       .append('div')
       .attr('class', 'tooltip')
       .style('display', 'none');
 
     // Lines + dots
     this.profileSeries.forEach((series, index) => {
-      const line = d3.line<ProfilePoint>()
+      const line = d3Line<ProfilePoint>()
         .x(d => x(d.relative_bin))
         .y(d => this.yScale(d.log2_median_KR_OE));
 
@@ -235,8 +234,8 @@ export class PromoterProfileChartComponent implements OnChanges {
       this.emitSelected();
     };
 
-    d3.drag<SVGRectElement, unknown>()
-      .on('drag', (event: d3.D3DragEvent<SVGRectElement, unknown, unknown>) => {
+    drag<SVGRectElement, unknown>()
+      .on('drag', (event: D3DragEvent<SVGRectElement, unknown, unknown>) => {
         updateThreshold(event.y);
       })(dragHandle as any);
 

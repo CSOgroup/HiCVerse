@@ -1,5 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { MetadataService } from '../../services/metadata.service';
 import {
   NgFor,
   NgIf,
@@ -76,6 +76,7 @@ type ColumnDef = {
   styleUrl: './browse.css',
 })
 export class Browse implements OnInit {
+    private metadataService = inject(MetadataService);
   allData = signal<BrowseRow[]>([]);
   filteredData = signal<BrowseRow[]>([]);
 
@@ -97,8 +98,17 @@ export class Browse implements OnInit {
   error = signal('');
   showColumnPanel = signal(false);
 
-  // Which section of the Collection page is active.
-  activeTab = signal<'numbers' | 'explore' | 'request'>('explore');
+  // Which section of the Collection page is open. null = show the gallery.
+  activeTab = signal<'numbers' | 'explore' | 'request' | null>(null);
+
+  readonly SECTIONS: { key: 'numbers' | 'explore' | 'request'; title: string; description: string }[] = [
+    { key: 'numbers', title: 'Collection in numbers',
+      description: 'Sample counts across biological, disease and technical metadata.' },
+    { key: 'explore', title: 'Explore & download',
+      description: 'Filter and sort the full metadata table; download maps and the metadata CSV.' },
+    { key: 'request', title: 'Request addition',
+      description: 'Submit a sample sheet to propose new datasets for the atlas.' },
+  ];
 
   currentPage = signal(1);
   pageSize = signal(50);
@@ -160,13 +170,12 @@ export class Browse implements OnInit {
     return Math.min(this.currentPage() * this.pageSize(), this.filteredData().length);
   });
 
-  constructor(private http: HttpClient) {}
 
   ngOnInit() {
     this.loading.set(true);
     this.error.set('');
 
-    this.http.get<any[]>('/api/v1/metadata').subscribe({
+    this.metadataService.metadata$.subscribe({
       next: (data) => {
         console.log('Metadata loaded successfully:', data);
 

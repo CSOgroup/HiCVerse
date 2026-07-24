@@ -6,7 +6,7 @@ import {
   ViewChild,
   HostListener,
 } from '@angular/core';
-import * as d3 from 'd3';
+import { extent, max, scaleLinear, select } from 'd3';
 
 export type ConstellationPoint = {
   relative_bin: number;
@@ -56,7 +56,7 @@ export class ConstellationChartComponent implements OnChanges {
     const cx = width  / 2;
     const cy = height / 2;
 
-    const svg = d3.select(el)
+    const svg = select(el)
       .append('svg')
       .attr('width',  width)
       .attr('height', height);
@@ -73,20 +73,20 @@ export class ConstellationChartComponent implements OnChanges {
 
     // ── Scales ────────────────────────────────────────────────────────────────
 
-    const maxAbsBin = d3.max(bins, d => Math.abs(d.relative_bin)) ?? 1;
+    const maxAbsBin = max(bins, d => Math.abs(d.relative_bin)) ?? 1;
 
     // Radial distance = genomic distance from anchor
-    const rScale = d3.scaleLinear()
+    const rScale = scaleLinear()
       .domain([0, maxAbsBin])
       .range([48, SPOKE_MAX_R]);
 
-    const log2Extent = d3.extent(bins, d => d.log2_median_KR_OE) as [number, number];
+    const log2Extent = extent(bins, d => d.log2_median_KR_OE) as [number, number];
 
-    const strokeScale = d3.scaleLinear()
+    const strokeScale = scaleLinear()
       .domain(log2Extent)
       .range([STROKE_MIN, STROKE_MAX]);
 
-    const opacityScale = d3.scaleLinear()
+    const opacityScale = scaleLinear()
       .domain(log2Extent)
       .range([0.35, 1]);
 
@@ -159,7 +159,7 @@ export class ConstellationChartComponent implements OnChanges {
 
     // ── Tooltip ───────────────────────────────────────────────────────────────
 
-    const tooltip = d3.select(el)
+    const tooltip = select(el)
       .append('div')
       .attr('class', 'constellation-tooltip')
       .style('opacity', 0);

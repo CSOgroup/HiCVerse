@@ -1,14 +1,12 @@
-import {
-  AfterViewInit,
+import { AfterViewInit,
   Component,
   ElementRef,
   Input,
   OnChanges,
   OnDestroy,
-  SimpleChanges,
-} from '@angular/core';
+  SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
-import * as d3 from 'd3';
+import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } from 'd3';
 
 type MapRow = {
   [key: string]: any;
@@ -29,6 +27,7 @@ type FieldGroup = { name: string; fields: FieldDef[] };
  * embedded wherever that data is already loaded.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-collection-overview',
   standalone: true,
   imports: [NgIf, NgFor],
@@ -96,7 +95,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
   ngOnDestroy(): void {
     // The chart appends a floating tooltip to <body>; remove it so it doesn't
     // leak when the panel is toggled/destroyed.
-    d3.selectAll('body > .d3-tooltip').remove();
+    selectAll('body > .d3-tooltip').remove();
   }
 
   selectField(key: string): void {
@@ -162,7 +161,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
 
   /** Resolve a chart container scoped to this component's DOM (no global ids). */
   private container(selector: string) {
-    return d3.select(this.el.nativeElement).select(selector);
+    return select(this.el.nativeElement).select(selector);
   }
 
   /**
@@ -170,9 +169,8 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
    * view encapsulation, so styling is inlined here rather than in the CSS file).
    */
   private makeTooltip() {
-    d3.selectAll('body > .d3-tooltip').remove();
-    return d3
-      .select('body')
+    selectAll('body > .d3-tooltip').remove();
+    return select('body')
       .append('div')
       .attr('class', 'd3-tooltip')
       .style('position', 'absolute')
@@ -223,26 +221,24 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
       .append('g')
       .attr('transform', `translate(${margin.left},${margin.top})`);
 
-    const x = d3
-      .scaleBand<string>()
+    const x = scaleBand<string>()
       .domain(data.map(d => d.label))
       .range([0, width])
       .padding(0.2);
 
-    const y = d3
-      .scaleLinear()
-      .domain([0, d3.max(data, d => d.value) ?? 0])
+    const y = scaleLinear()
+      .domain([0, max(data, d => d.value) ?? 0])
       .nice()
       .range([height, 0]);
 
     g.append('g')
       .attr('transform', `translate(0,${height})`)
-      .call(d3.axisBottom(x))
+      .call(axisBottom(x))
       .selectAll('text')
       .attr('transform', 'rotate(-40)')
       .style('text-anchor', 'end');
 
-    g.append('g').call(d3.axisLeft(y));
+    g.append('g').call(axisLeft(y));
 
     const tooltip = this.makeTooltip();
 
@@ -259,7 +255,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
       .attr('width', x.bandwidth())
       .attr('height', d => height - y(d.value))
       .on('mouseover', function (_event, d) {
-        d3.select(this).attr('fill', '#c084fc');
+        select(this).attr('fill', '#c084fc');
         tooltip
           .style('opacity', 1)
           .html(`<strong>${d.label}</strong><br/>Count: ${d.value}`);
@@ -270,7 +266,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
           .style('top', `${event.pageY - 20}px`);
       })
       .on('mouseout', function () {
-        d3.select(this).attr('fill', '#f5f7ff');
+        select(this).attr('fill', '#f5f7ff');
         tooltip.style('opacity', 0);
       });
   }

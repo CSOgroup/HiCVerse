@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Chromapi } from './chromapi';
+import { ChromapiComponent } from './chromapi';
 
-describe('Chromapi', () => {
-  let component: Chromapi;
-  let fixture: ComponentFixture<Chromapi>;
+describe('ChromapiComponent', () => {
+  let component: ChromapiComponent;
+  let fixture: ComponentFixture<ChromapiComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Chromapi],
+      imports: [ChromapiComponent],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Chromapi);
+    fixture = TestBed.createComponent(ChromapiComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ConstellationChart } from './constellation-chart';
+import { ConstellationChartComponent } from './constellation-chart';
 
-describe('ConstellationChart', () => {
-  let component: ConstellationChart;
-  let fixture: ComponentFixture<ConstellationChart>;
+describe('ConstellationChartComponent', () => {
+  let component: ConstellationChartComponent;
+  let fixture: ComponentFixture<ConstellationChartComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ConstellationChart],
+      imports: [ConstellationChartComponent],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ConstellationChart);
+    fixture = TestBed.createComponent(ConstellationChartComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

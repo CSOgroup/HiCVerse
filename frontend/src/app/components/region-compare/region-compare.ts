@@ -1,24 +1,22 @@
-import {
-  Component,
+import { Component,
   Input,
   OnChanges,
   ElementRef,
   ViewChild,
-  AfterViewInit,
-} from '@angular/core';
+  AfterViewInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import * as d3 from 'd3';
+import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range, scaleLinear, select } from 'd3';
 
 type Palette = 'rdbu' | 'hicverse';
 const PALETTES: Palette[] = ['rdbu', 'hicverse'];
 
 function hicverseInterp(t: number): string {
-  if (t <= 0.5) return d3.interpolateRgb('#5b21b6', '#f8f8f8')(t * 2);
-  return d3.interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
+  if (t <= 0.5) return interpolateRgb('#5b21b6', '#f8f8f8')(t * 2);
+  return interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
 }
 
 function paletteInterp(p: Palette): (t: number) => string {
-  return p === 'hicverse' ? hicverseInterp : (t: number) => d3.interpolateRdBu(t);
+  return p === 'hicverse' ? hicverseInterp : (t: number) => interpolateRdBu(t);
 }
 
 interface ContactBin {
@@ -31,6 +29,7 @@ interface ContactBin {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-region-compare',
   standalone: true,
   imports: [CommonModule],
@@ -154,8 +153,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   }
 
   private appendLegend(
-    svg: d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    defs: d3.Selection<SVGDefsElement, unknown, null, undefined>,
+    svg: Selection<SVGSVGElement, unknown, null, undefined>,
+    defs: Selection<SVGDefsElement, unknown, null, undefined>,
     maxAbs: number, label: string,
     marginLeft: number, innerW: number,
     legendY: number, palette: Palette,
@@ -167,13 +166,13 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     const gradId = `rc-g-${Math.random().toString(36).slice(2)}`;
     const grad = defs.append('linearGradient').attr('id', gradId);
-    d3.range(11).forEach(i => {
+    range(11).forEach(i => {
       const t = i / 10;
       grad.append('stop').attr('offset', `${i * 10}%`)
         .attr('stop-color', palette === 'rdbu' ? interp(1 - t) : interp(t));
     });
 
-    const lt = (s: d3.Selection<SVGTextElement, unknown, null, undefined>) =>
+    const lt = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
       s.attr('font-size', 9).attr('fill', '#94a3b8').attr('font-family', 'Inter, system-ui, sans-serif');
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
@@ -187,13 +186,13 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   }
 
   private appendXAxis(
-    g: d3.Selection<SVGGElement, unknown, null, undefined>,
+    g: Selection<SVGGElement, unknown, null, undefined>,
     regionStart: number, matrixPx: number, nBins: number, binSize: number, chrom: string,
   ) {
-    const xScale = d3.scaleLinear()
+    const xScale = scaleLinear()
       .domain([regionStart, regionStart + nBins * binSize]).range([0, matrixPx]);
     const axisG = g.append('g').attr('transform', `translate(0,${matrixPx})`).call(
-      d3.axisBottom(xScale).ticks(6).tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`)
+      axisBottom(xScale).ticks(6).tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`)
     );
     axisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 10);
     axisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.18)');
@@ -202,11 +201,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   }
 
   private appendGroupLabels(
-    g: d3.Selection<SVGGElement, unknown, null, undefined>,
+    g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
     // Labels sit in the top margin (negative y) above the matrix
-    const lbl = (s: d3.Selection<SVGTextElement, unknown, null, undefined>) =>
+    const lbl = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
       s.attr('font-size', 13).attr('font-weight', 700)
        .attr('font-family', 'Inter, system-ui, sans-serif');
 
@@ -224,7 +223,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   }
 
   private appendTooltip(el: HTMLDivElement) {
-    return d3.select(el).append('div').attr('class', 'rc-tooltip').style('display', 'none');
+    return select(el).append('div').attr('class', 'rc-tooltip').style('display', 'none');
   }
 
   // ── Split view ─────────────────────────────────────────────────────────────
@@ -239,7 +238,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   ) {
     const colorFn = this.colorScale(maxAbs, palette);
 
-    const svg = d3.select(el).append('svg')
+    const svg = select(el).append('svg')
       .attr('viewBox', `0 0 ${totalW} ${totalH}`)
       .style('width', '100%').style('height', 'auto');
 
@@ -265,7 +264,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g.append('rect').attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', matrixPx)
       .attr('fill', 'transparent')
       .on('mousemove', (event: MouseEvent) => {
-        const [mx, my] = d3.pointer(event);
+        const [mx, my] = pointer(event);
         const bi = Math.floor(my / cellW);
         const bj = Math.floor(mx / cellW);
         if (bi < 0 || bj < 0 || bi >= nBins || bj >= nBins) { tooltip.style('display', 'none'); return; }
@@ -329,7 +328,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     const colorFn = this.colorScale(effectiveMax, palette);
 
-    const svg = d3.select(el).append('svg')
+    const svg = select(el).append('svg')
       .attr('viewBox', `0 0 ${totalW} ${totalH}`)
       .style('width', '100%').style('height', 'auto');
 
@@ -357,7 +356,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g.append('rect').attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', matrixPx)
       .attr('fill', 'transparent')
       .on('mousemove', (event: MouseEvent) => {
-        const [mx, my] = d3.pointer(event);
+        const [mx, my] = pointer(event);
         const bi = Math.min(Math.floor(my / cellW), nBins - 1);
         const bj = Math.min(Math.floor(mx / cellW), nBins - 1);
         if (bi < 0 || bj < 0) { tooltip.style('display', 'none'); return; }

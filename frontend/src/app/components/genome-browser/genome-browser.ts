@@ -1,12 +1,10 @@
-import {
-  Component, Input, Output, EventEmitter,
+import { Component, Input, Output, EventEmitter,
   OnChanges, OnDestroy, AfterViewInit, SimpleChanges,
-  ElementRef, ViewChild, inject,
-} from '@angular/core';
+  ElementRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import * as d3 from 'd3';
+import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, line as d3Line, pointer, scaleLinear, select } from 'd3';
 
 export interface RegionChangeEvent {
   chrom: string;
@@ -107,6 +105,7 @@ function parseLocus(text: string): RegionChangeEvent | null {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-genome-browser',
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -202,7 +201,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
   ngOnDestroy(): void {
     clearTimeout(this.emitTimer);
-    d3.select(document).on('mousemove.gb', null).on('mouseup.gb', null).on('click.gbctx', null);
+    select(document).on('mousemove.gb', null).on('mouseup.gb', null).on('click.gbctx', null);
   }
 
   removeCtxTrack(): void {
@@ -439,7 +438,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     if (!el) return;
 
     el.innerHTML = '';
-    d3.select(document).on('mousemove.gb', null).on('mouseup.gb', null);
+    select(document).on('mousemove.gb', null).on('mouseup.gb', null);
 
     const cytobands = this.cytobandCache.get(this.chromLocal) ?? [];
     const hasCyto   = cytobands.length > 0;
@@ -466,11 +465,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.innerW  = containerW - margin.left - margin.right;
     const totalH = innerH + margin.top + margin.bottom;
 
-    const xScale = d3.scaleLinear()
+    const xScale = scaleLinear()
       .domain([this.viewStart, this.viewEnd])
       .range([0, this.innerW]);
 
-    const svg = d3.select(el)
+    const svg = select(el)
       .append('svg')
       .attr('width', containerW)
       .attr('height', totalH)
@@ -532,7 +531,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     }
 
     // ── Tooltip ──────────────────────────────────────────────────────────────
-    const tooltip = d3.select(el)
+    const tooltip = select(el)
       .append('div').attr('class', 'gb-tooltip')
       .style('display', 'none');
 
@@ -682,8 +681,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── Pill ideogram ─────────────────────────────────────────────────────────
 
   private drawIdeogram(
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    defs:   d3.Selection<SVGDefsElement, unknown, null, undefined>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    defs:   Selection<SVGDefsElement, unknown, null, undefined>,
     margin: { top: number; left: number },
     innerW: number,
     cytobands: any[],
@@ -691,7 +690,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     const chrLen = cytobands.reduce((m: number, b: any) => Math.max(m, b.chromEnd ?? b.end ?? 0), 0);
     if (!chrLen) return;
 
-    const ideoScale = d3.scaleLinear().domain([0, chrLen]).range([0, innerW]);
+    const ideoScale = scaleLinear().domain([0, chrLen]).range([0, innerW]);
     const ideoG = svg.append('g').attr('transform', `translate(${margin.left}, 4)`);
     ideoG.style('cursor', 'crosshair');
     ideoG.on('mousedown', (event: MouseEvent) => {
@@ -759,9 +758,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── View-scale cytoband row ───────────────────────────────────────────────
 
   private drawCytobandRow(
-    g:         d3.Selection<SVGGElement, unknown, null, undefined>,
-    svg:       d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    xScale:    d3.ScaleLinear<number, number>,
+    g:         Selection<SVGGElement, unknown, null, undefined>,
+    svg:       Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale:    ScaleLinear<number, number>,
     cytobands: any[],
     margin:    { top: number; left: number },
     cytH:      number,
@@ -841,9 +840,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── RefSeq gene track ─────────────────────────────────────────────────────
 
   private drawGenesPlaceholder(
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
     annOff: number = 0,
@@ -869,9 +868,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   }
 
   private drawGenes(
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
     annOff: number = 0,
@@ -982,9 +981,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── Annotation bar ────────────────────────────────────────────────────────
 
   private drawAnnBar(
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
     bar:    AnnBar,
@@ -1031,9 +1030,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     // Reuse the existing .gb-tooltip if present, otherwise create one
     const el  = this.chartRef.nativeElement;
     const tip = (() => {
-      const existing = d3.select<HTMLDivElement, unknown>(el).select<HTMLDivElement>('.gb-tooltip');
+      const existing = select<HTMLDivElement, unknown>(el).select<HTMLDivElement>('.gb-tooltip');
       return existing.empty()
-        ? d3.select(el).append('div').attr('class', 'gb-tooltip').style('display', 'none')
+        ? select(el).append('div').attr('class', 'gb-tooltip').style('display', 'none')
         : existing;
     })();
 
@@ -1046,21 +1045,21 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       });
       if (pts.length > 1) {
         // Fill area
-        const area = d3.area<[number, number]>()
+        const area = d3Area<[number, number]>()
           .x(d => d[0])
           .y0(yOff + h)
           .y1(d => d[1])
-          .curve(d3.curveMonotoneX);
+          .curve(curveMonotoneX);
         trackG.append('path')
           .datum(pts)
           .attr('d', area)
           .attr('fill', color)
           .attr('opacity', 0.30);
         // Line on top
-        const line = d3.line<[number, number]>()
+        const line = d3Line<[number, number]>()
           .x(d => d[0])
           .y(d => d[1])
-          .curve(d3.curveMonotoneX);
+          .curve(curveMonotoneX);
         trackG.append('path')
           .datum(pts)
           .attr('d', line)
@@ -1102,9 +1101,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── Promoter track ────────────────────────────────────────────────────────
 
   private drawPromoterTrack(
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
     innerH: number,
     margin: { top: number; left: number },
     yExtra: number = 0,
@@ -1133,10 +1132,10 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .attr('stroke', 'rgba(255,255,255,0.06)');
 
     const el      = this.chartRef.nativeElement;
-    const tooltip = d3.select(el).select<HTMLDivElement>('.gb-tooltip');
+    const tooltip = select(el).select<HTMLDivElement>('.gb-tooltip');
     const hasOwnTooltip = tooltip.empty();
     const tip = hasOwnTooltip
-      ? d3.select(el).append('div').attr('class', 'gb-tooltip').style('display', 'none')
+      ? select(el).append('div').attr('class', 'gb-tooltip').style('display', 'none')
       : tooltip;
 
     const promG = g.append('g').attr('clip-path', 'url(#gb-clip-prom)');
@@ -1181,11 +1180,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── Axis ──────────────────────────────────────────────────────────────────
 
   private drawAxis(
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
     innerH: number,
   ): void {
-    const xAxis = d3.axisBottom(xScale)
+    const xAxis = axisBottom(xScale)
       .ticks(6)
       .tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`);
 
@@ -1199,9 +1198,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   // ── Wheel / drag ──────────────────────────────────────────────────────────
 
   private attachWheelDrag(
-    svg:    d3.Selection<SVGSVGElement, unknown, null, undefined>,
-    g:      d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.ScaleLinear<number, number>,
+    svg:    Selection<SVGSVGElement, unknown, null, undefined>,
+    g:      Selection<SVGGElement, unknown, null, undefined>,
+    xScale: ScaleLinear<number, number>,
   ): void {
     const innerW = this.innerW;
 
@@ -1209,7 +1208,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       event.preventDefault();
       const span    = this.viewEnd - this.viewStart;
       const factor  = event.deltaY > 0 ? 1.25 : 0.8;
-      const [mx]    = d3.pointer(event, g.node());
+      const [mx]    = pointer(event, g.node());
       const ratio   = Math.max(0, Math.min(1, mx / innerW));
       const pivot   = this.viewStart + ratio * span;
       const newSpan = span * factor;
@@ -1230,7 +1229,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       svg.style('cursor', 'grabbing');
     });
 
-    d3.select(document)
+    select(document)
       .on('mousemove.gb', (event: MouseEvent) => {
         if (this.isDraggingIdeo) {
           const dx = event.clientX - this.ideoDragStartX;
@@ -1268,7 +1267,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
             const bands  = this.cytobandCache.get(this.chromLocal) ?? [];
             const chrLen = bands.reduce((m: number, b: any) => Math.max(m, b.chromEnd ?? b.end ?? 0), 0);
             if (chrLen && relX >= 0 && relX <= innerW) {
-              const scale  = d3.scaleLinear().domain([0, chrLen]).range([0, innerW]);
+              const scale  = scaleLinear().domain([0, chrLen]).range([0, innerW]);
               const center = scale.invert(relX);
               const span   = this.ideoDragStartVE - this.ideoDragStartVS;
               this.viewStart = Math.max(0, Math.min(chrLen - span, center - span / 2));

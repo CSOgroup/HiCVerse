@@ -1,8 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, inject } from '@angular/core';
+import { MetadataService } from '../../services/metadata.service';
 import { NgIf, NgFor } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import * as d3 from 'd3';
+import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
 
 type UniverseRow = {
     AtlasID: string;
@@ -32,11 +32,38 @@ type UniversePoint = UniverseRow & {
     templateUrl: './home.html',
     styleUrl: './home.css'
 })
-export class Home implements OnInit {
+export class Home implements OnInit, OnDestroy {
+    private metadataService = inject(MetadataService);
     stats = signal<{ label: string; value: string; icon?: string }[]>([]);
 
     loadingUniverse = false;
     universeError = '';
+
+    // Star plot is expensive to animate, so it can be switched off.
+    universeOpen = true;
+    private universeData: UniverseRow[] = [];
+    private universeTimer: Timer | null = null;
+
+    toggleUniverse(): void {
+	this.universeOpen = !this.universeOpen;
+
+	if (!this.universeOpen) {
+	    // Stop the animation loop — hiding the DOM alone would keep burning CPU.
+	    this.universeTimer?.stop();
+	    this.universeTimer = null;
+	    select('#atlas-universe').selectAll('*').remove();
+	    return;
+	}
+
+	// Redraw once the container is back in the DOM.
+	setTimeout(() => this.drawUniverse(this.universeData), 0);
+    }
+
+    ngOnDestroy(): void {
+	// Don't leave the animation running after navigating away.
+	this.universeTimer?.stop();
+	this.universeTimer = null;
+    }
 
     features: Feature[] = [
 	{
@@ -52,28 +79,30 @@ export class Home implements OnInit {
 	    logos: ['assets/logos/cooler.png', 'assets/logos/aiden_juicer.png']
 	},
 	{
-	    title: 'Visualization [Next release]',
-	    text: 'Sample-level integration with HiGlass for easy visualization of contacts maps.',
+	    title: 'Visualization',
+	    text: 'Sample-level integration with HiGlass and cohort-scale contact plots in the browser.',
 	    icon: '📊',
 	    logos: ['assets/logos/higlass.png']
 	}
     ];
 
-    firstReleaseBlocks = [
-	{ label: 'Hi-C Collection browser',              color: '#9333ea' },
-	{ label: 'Fully integrated curation',            color: '#d946ef' },
+    // Shipped and available now.
+    shippedBlocks = [
+	{ label: 'Hi-C Collection browser',               color: '#9333ea' },
+	{ label: 'Fully integrated curation',             color: '#d946ef' },
 	{ label: 'Subcompartment visualization with IGV', color: '#ff8f6b' },
-	{ label: 'Downloadable mcool files',             color: '#38bdf8' },
-    ];
-    nextReleaseBlocks = [
-	{ label: 'HiGlass integration', color: '#9333ea' },
-	{ label: 'chromAPI: fastAPI for programmatic access', color: '#d946ef' },
-	{ label: 'chromAPI: visualization', color: '#38bdf8' },
-	{ label: 'Downloadable .hic files', color: '#ff8f6b' },
-	{ label: 'NextFlow pipeline', color: '#9333ea' },
+	{ label: 'Downloadable mcool files',              color: '#38bdf8' },
+	{ label: 'HiGlass contact map viewer',            color: '#9333ea' },
+	{ label: 'chromAPI: programmatic access',         color: '#d946ef' },
+	{ label: 'chromAPI: cohort visualization',        color: '#38bdf8' },
     ];
 
-    constructor(private http: HttpClient) {}
+    // Still in development — not yet available.
+    plannedBlocks = [
+	{ label: 'Downloadable .hic files', color: '#ff8f6b' },
+	{ label: 'NextFlow pipeline release', color: '#9333ea' },
+    ];
+
 
     ngOnInit(): void {
 	this.loadUniverse();
@@ -83,7 +112,7 @@ export class Home implements OnInit {
 	this.loadingUniverse = true;
 	this.universeError = '';
 
-	this.http.get<any[]>('/api/v1/metadata').subscribe({
+	this.metadataService.metadata$.subscribe({
 	    next: (data) => {
 		this.buildStats(data);
 
@@ -98,9 +127,10 @@ export class Home implements OnInit {
 		    .filter(row => Number.isFinite(row.clusters));
 
 		this.loadingUniverse = false;
+		this.universeData = rows;
 
 		setTimeout(() => {
-		    this.drawUniverse(rows);
+		    if (this.universeOpen) this.drawUniverse(rows);
 		}, 0);
 	    },
 	    error: (err) => {
@@ -146,7 +176,7 @@ export class Home implements OnInit {
     }
 
 	private drawUniverse(data: UniverseRow[]): void {
-	    d3.select('#atlas-universe').selectAll('*').remove();
+	    select('#atlas-universe').selectAll('*').remove();
 
 	    const container = document.getElementById('atlas-universe');
 	    const width = container?.clientWidth || 1100;
@@ -155,8 +185,7 @@ export class Home implements OnInit {
 	    const cy = height / 2;
 	    const clusterOrbitRadius = Math.min(width, height) * 0.39;
 
-	    const svg = d3
-		.select('#atlas-universe')
+	    const svg = select('#atlas-universe')
 		.append('svg')
 		.attr('viewBox', `0 0 ${width} ${height}`)
 		.attr('width', '100%')
@@ -180,7 +209,7 @@ export class Home implements OnInit {
 
 	    const plot = svg.append('g');
 
-	    const backgroundStars = d3.range(180).map(() => ({
+	    const backgroundStars = range(180).map(() => ({
 		x: Math.random() * width,
 		y: Math.random() * height,
 		r: Math.random() * 1.8 + 0.15,
@@ -297,7 +326,7 @@ export class Home implements OnInit {
 	    };
 	    setCenterDefault();
 
-	    const grouped = Array.from(d3.group(data, d => d.clusters).entries())
+	    const grouped = Array.from(group(data, d => d.clusters).entries())
 		.sort((a, b) => a[0] - b[0]);
 
 	    const clusterCenters = new Map<number, { x: number; y: number; size: number }>();
@@ -323,7 +352,7 @@ export class Home implements OnInit {
 		'#c084fc'
 	    ];
 
-	    const color = d3.scaleOrdinal<number, string>()
+	    const color = scaleOrdinal<number, string>()
 		.domain(grouped.map(d => d[0]))
 		.range(palette);
 
@@ -384,7 +413,8 @@ export class Home implements OnInit {
 		.attr('r', 12.5)
 		.attr('fill', d => color(d.clusters))
 		.attr('opacity', 0.2)
-		.attr('filter', 'url(#glow)')
+		// No SVG blur filter here: re-rendering a Gaussian blur on ~1000 moving
+		// elements every frame is the single most expensive part of this plot.
 		.style('pointer-events', 'none');
 
 	    stars.append('circle')
@@ -405,7 +435,7 @@ export class Home implements OnInit {
 
 	    stars.select<SVGCircleElement>('.star-hitbox')
 		.on('mouseover', function (event, d) {
-		    const parent = d3.select(this.parentNode as SVGGElement);
+		    const parent = select(this.parentNode as SVGGElement);
 		    parent.raise();
 
 		    parent.select<SVGCircleElement>('.star-core')
@@ -418,7 +448,7 @@ export class Home implements OnInit {
 		    setCenterSample(d);
 		})
 		.on('mouseout', function () {
-		    const parent = d3.select(this.parentNode as SVGGElement);
+		    const parent = select(this.parentNode as SVGGElement);
 
 		    parent.select<SVGCircleElement>('.star-core')
 			.attr('r', 3.4);
@@ -430,22 +460,16 @@ export class Home implements OnInit {
 		    setCenterDefault();
 		});
 
-	    d3.timer((elapsed) => {
-		const dx = (d: UniversePoint) => Math.sin(elapsed / 1800 + d.baseY / 40) * 0.9;
-		const dy = (d: UniversePoint) => Math.cos(elapsed / 2100 + d.baseX / 45) * 0.9;
-
-		stars.selectAll<SVGCircleElement, UniversePoint>('.star-glow')
-		    .attr('cx', d => d.baseX + dx(d))
-		    .attr('cy', d => d.baseY + dy(d))
-		    .attr('opacity', d => 0.14 + 0.07 * (1 + Math.sin(elapsed / 1300 + d.baseX / 55)) / 2);
-
-		stars.selectAll<SVGCircleElement, UniversePoint>('.star-core')
-		    .attr('cx', d => d.baseX + dx(d))
-		    .attr('cy', d => d.baseY + dy(d));
-
-		stars.selectAll<SVGCircleElement, UniversePoint>('.star-hitbox')
-		    .attr('cx', d => d.baseX + dx(d))
-		    .attr('cy', d => d.baseY + dy(d));
+	    // Animate the star <g> with a single transform instead of rewriting cx/cy on
+	    // three child circles: ~1 DOM write per star per frame instead of ~7.
+	    // The selection is hoisted out of the timer so we don't re-query the DOM at 60fps.
+	    this.universeTimer?.stop();
+	    this.universeTimer = timer((elapsed) => {
+		stars.attr('transform', d => {
+		    const dx = Math.sin(elapsed / 1800 + d.baseY / 40) * 0.9;
+		    const dy = Math.cos(elapsed / 2100 + d.baseX / 45) * 0.9;
+		    return `translate(${dx},${dy})`;
+		});
 	    });
 	}
 }

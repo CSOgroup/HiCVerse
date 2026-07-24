@@ -54,7 +54,69 @@
       </details>
     </section>
 
+    <!-- ── Tool gallery ── -->
+    <div *ngIf="activeTool() === null" class="tool-gallery">
+      <button
+        class="tool-card"
+        *ngFor="let tool of TOOLS"
+        type="button"
+        (click)="openTool(tool.key)"
+      >
+        <span class="tool-mini" aria-hidden="true" [ngSwitch]="tool.key">
+
+          <!-- Chromosome export: an ideogram with bands and a centromere -->
+          <svg *ngSwitchCase="'export'" viewBox="0 0 140 80" preserveAspectRatio="none">
+            <rect x="10" y="30" width="48" height="20" rx="10" fill="#1f2937"
+              stroke="rgba(255,255,255,0.25)" stroke-width="1"></rect>
+            <rect x="16" y="33" width="9"  height="14" rx="3" fill="#5b21b6"></rect>
+            <rect x="29" y="33" width="6"  height="14" rx="3" fill="#9333ea"></rect>
+            <rect x="39" y="33" width="13" height="14" rx="3" fill="#d946ef"></rect>
+
+            <rect x="66" y="30" width="64" height="20" rx="10" fill="#1f2937"
+              stroke="rgba(255,255,255,0.25)" stroke-width="1"></rect>
+            <rect x="72" y="33" width="11" height="14" rx="3" fill="#ff8f6b"></rect>
+            <rect x="87" y="33" width="7"  height="14" rx="3" fill="#ff4500"></rect>
+            <rect x="98" y="33" width="16" height="14" rx="3" fill="#f97316"></rect>
+            <rect x="118" y="33" width="7" height="14" rx="3" fill="#9333ea"></rect>
+
+            <circle cx="62" cy="40" r="7" fill="#0f172a" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"></circle>
+            <line x1="10" y1="62" x2="130" y2="62" stroke="rgba(255,255,255,0.25)" stroke-width="1"></line>
+            <line x1="10" y1="58" x2="10" y2="66" stroke="rgba(255,255,255,0.35)" stroke-width="1"></line>
+            <line x1="130" y1="58" x2="130" y2="66" stroke="rgba(255,255,255,0.35)" stroke-width="1"></line>
+          </svg>
+
+          <!-- Pixel & loop annotation: contact matrix with flagged pixels -->
+          <svg *ngSwitchCase="'loops'" viewBox="0 0 140 80" preserveAspectRatio="none">
+            <rect x="34" y="8" width="72" height="64" fill="#12131c"></rect>
+            <rect x="34" y="8"  width="18" height="16" fill="#ff8f6b" opacity="0.85"></rect>
+            <rect x="52" y="24" width="18" height="16" fill="#ff6b3d" opacity="0.85"></rect>
+            <rect x="70" y="40" width="18" height="16" fill="#ff8f6b" opacity="0.85"></rect>
+            <rect x="88" y="56" width="18" height="16" fill="#ffa07a" opacity="0.85"></rect>
+            <rect x="52" y="8"  width="18" height="16" fill="#7c3aed" opacity="0.5"></rect>
+            <rect x="70" y="24" width="18" height="16" fill="#6d28d9" opacity="0.45"></rect>
+            <rect x="88" y="8"  width="18" height="16" fill="#5b21b6" opacity="0.4"></rect>
+            <!-- flagged loop pixels -->
+            <circle cx="97" cy="16" r="6" fill="none" stroke="#ffffff" stroke-width="2"></circle>
+            <circle cx="61" cy="48" r="6" fill="none" stroke="#ffffff" stroke-width="2"></circle>
+            <line x1="34" y1="8" x2="106" y2="72" stroke="rgba(255,255,255,0.4)" stroke-width="1"></line>
+          </svg>
+
+        </span>
+        <span class="tool-title">{{ tool.title }}</span>
+        <span class="tool-desc">{{ tool.description }}</span>
+      </button>
+    </div>
+
+    <!-- ── Back navigation ── -->
+    <button
+      *ngIf="activeTool() !== null"
+      class="tool-back"
+      type="button"
+      (click)="closeTool()"
+    >← All tools</button>
+
     <!-- LOOP ANNOTATION -->
+    <div *ngIf="activeTool() === 'loops'">
     <section class="card tool-panel">
   <details>
     <summary>
@@ -159,8 +221,10 @@
         </a>
       </div>
     </section>
+    </div>
     <!-- END LOOP ANNOTATION -->
     <!-- CHROMOSOME EXPORT -->
+    <div *ngIf="activeTool() === 'export'">
     <section class="card tool-panel">
       <details>
 	<summary>
@@ -439,5 +503,6 @@
 	</button>
       </div>
     </section>
+    </div><!-- /activeTool export -->
 
 	</div>

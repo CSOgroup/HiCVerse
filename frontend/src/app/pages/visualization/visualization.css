@@ -48,10 +48,15 @@
   gap: 1.25rem;
 }
 
+/* Cards are <button> for in-page tools and <a> for the genome browsers — both
+   must render identically. */
 .tool-card {
   appearance: none;
   text-align: left;
   cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
 
   display: flex;
   flex-direction: column;

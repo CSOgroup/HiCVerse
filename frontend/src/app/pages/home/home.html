@@ -21,6 +21,11 @@
 </section>
 
 <section class="stats-grid">
+  @if (stats().length === 0) {
+    @for (i of [1,2,3,4]; track i) {
+      <div class="stat-card skeleton skeleton-card"></div>
+    }
+  }
   @for (stat of stats(); track stat.label) {
   <div class="stat-card">
       <div class="stat-value">{{ stat.value }}</div>
@@ -30,11 +35,14 @@
 </section>
 
 <section class="section">
-  <div class="section-header">
+  <div class="section-header universe-header">
     <h2>hicVerse in spotlight - hover over the star for more details...</h2>
+    <button type="button" class="universe-toggle" (click)="toggleUniverse()">
+      {{ universeOpen ? 'Hide star plot' : 'Show star plot' }}
+    </button>
   </div>
 
-  <div class="universe-card">
+  <div class="universe-card" *ngIf="universeOpen">
     <div *ngIf="loadingUniverse" class="universe-loading">Loading atlas universe...</div>
     <div *ngIf="universeError" class="universe-error">{{ universeError }}</div>
     <div id="atlas-universe" class="universe-plot"></div>
@@ -59,33 +67,32 @@
     </div>
     }
   </div>
-  
+</section>
+
 <section class="section split-section">
   <div class="info-card">
-    <h2>First release:</h2>
+    <h2>Available now</h2>
     <div class="chip-row">
       <span
 	class="chip"
-	*ngFor="let chip of firstReleaseBlocks"
-	[style.background]="chip.color"
-	[style.color]="'#fff'"
-	>
-	{{ chip.label }}
-      </span>      
-    </div>
-  </div>
-
-  <div class="info-card">
-    <h2>What is coming in the next release:</h2>
-    <div class="chip-row">
-      <span
-	class="chip"
-	*ngFor="let chip of nextReleaseBlocks"
+	*ngFor="let chip of shippedBlocks"
 	[style.background]="chip.color"
 	[style.color]="'#fff'"
 	>
 	{{ chip.label }}
       </span>
     </div>
-      </div>
+  </div>
+
+  <div class="info-card">
+    <h2>In development</h2>
+    <div class="chip-row">
+      <span
+	class="chip planned"
+	*ngFor="let chip of plannedBlocks"
+	>
+	{{ chip.label }}
+      </span>
+    </div>
+  </div>
 </section>

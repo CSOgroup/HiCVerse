@@ -1,13 +1,11 @@
-import {
-  Component,
+import { Component,
   Input,
   OnChanges,
   AfterViewInit,
   ElementRef,
-  ViewChild,
-} from '@angular/core';
+  ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import * as d3 from 'd3';
+import { area as d3Area, axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
 
 interface RankBin {
   start: number;
@@ -28,6 +26,7 @@ interface RankProfile {
 const PROFILE_COLORS = ['#818cf8', '#fb923c', '#34d399', '#f472b6', '#60a5fa'] as const;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-rank-profile',
   standalone: true,
   imports: [CommonModule],
@@ -71,13 +70,13 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
     const totalH = innerH + margin.top + margin.bottom;
 
     const allBins = activeProfiles.flatMap(p => p.data);
-    const xMin = d3.min(allBins, d => d.start) ?? 0;
-    const xMax = d3.max(allBins, d => d.end) ?? 1;
+    const xMin = min(allBins, d => d.start) ?? 0;
+    const xMax = max(allBins, d => d.end) ?? 1;
 
-    const xScale = d3.scaleLinear().domain([xMin, xMax]).range([0, innerW]);
-    const yScale = d3.scaleLinear().domain([0, 1]).range([innerH, 0]).nice();
+    const xScale = scaleLinear().domain([xMin, xMax]).range([0, innerW]);
+    const yScale = scaleLinear().domain([0, 1]).range([innerH, 0]).nice();
 
-    const svg = d3.select(el)
+    const svg = select(el)
       .append('svg')
       .attr('width', containerW)
       .attr('height', totalH);
@@ -92,7 +91,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('stroke-dasharray', '4 3')
       .attr('stroke-width', 1);
 
-    const tooltip = d3.select(el)
+    const tooltip = select(el)
       .append('div')
       .attr('class', 'rp-tooltip')
       .style('display', 'none')
@@ -115,12 +114,12 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         d.mean_rank != null && isFinite(d.mean_rank);
 
       // Shaded band
-      const area = d3.area<RankBin>()
+      const area = d3Area<RankBin>()
         .defined(isDefined)
         .x(d => xScale((d.start + d.end) / 2))
         .y0(d => yScale(Math.max(0, d.mean_rank - (d.std_rank ?? 0))))
         .y1(d => yScale(Math.min(1, d.mean_rank + (d.std_rank ?? 0))))
-        .curve(d3.curveMonotoneX);
+        .curve(curveMonotoneX);
 
       g.append('path')
         .datum(data)
@@ -129,11 +128,11 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         .attr('fill-opacity', 0.18);
 
       // Mean line
-      const line = d3.line<RankBin>()
+      const line = d3Line<RankBin>()
         .defined(isDefined)
         .x(d => xScale((d.start + d.end) / 2))
         .y(d => yScale(d.mean_rank))
-        .curve(d3.curveMonotoneX);
+        .curve(curveMonotoneX);
 
       g.append('path')
         .datum(data)
@@ -150,7 +149,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         .attr('stroke', 'transparent')
         .attr('stroke-width', 10)
         .on('mousemove', function (event: MouseEvent) {
-          const [mx] = d3.pointer(event);
+          const [mx] = pointer(event);
           const pos = xScale.invert(mx);
           const defined = data.filter(isDefined);
           if (!defined.length) return;
@@ -174,7 +173,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
     });
 
     // Axes
-    const xAxis = d3.axisBottom(xScale)
+    const xAxis = axisBottom(xScale)
       .ticks(6)
       .tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`);
 
@@ -190,7 +189,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('fill', '#94a3b8').attr('font-size', 10)
       .text(chrom);
 
-    const yAxis = d3.axisLeft(yScale).ticks(4);
+    const yAxis = axisLeft(yScale).ticks(4);
     const yAxisG = g.append('g').call(yAxis);
     yAxisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 10);
     yAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.15)');

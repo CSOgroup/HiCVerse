@@ -1,17 +1,16 @@
-import {
-  Component,
+import { Component,
   Input,
   ElementRef,
   ViewChild,
   AfterViewInit,
   OnChanges,
   OnDestroy,
-  SimpleChanges,
-} from '@angular/core';
+  SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 
 declare var hglib: any;
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-higlass-embed',
   standalone: true,
   template: `<div #hgc style="width:100%;height:100%;"></div>`,
