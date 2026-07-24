@@ -10,3 +10,4 @@ celery
 redis
 s3fs
 boto3
+prometheus-fastapi-instrumentator

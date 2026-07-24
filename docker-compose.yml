@@ -7,6 +7,12 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
+      # Prometheus metrics on an internal-only entrypoint (:8082, not published).
+      - "--entrypoints.metrics.address=:8082"
+      - "--metrics.prometheus=true"
+      - "--metrics.prometheus.entrypoint=metrics"
+      - "--metrics.prometheus.addEntryPointsLabels=true"
+      - "--metrics.prometheus.addServicesLabels=true"
     ports:
       - "${TRAEFIK_HTTP_PORT:-80}:80"
     volumes:
@@ -145,3 +151,79 @@ services:
       - "traefik.http.services.higlass-api.loadbalancer.server.port=8000"
       # Strip /hg prefix — Django sees /api/v1/tiles/ etc., no conflict with chromapi /api/
       - "traefik.http.middlewares.strip-hg.stripprefix.prefixes=/hg"
+
+  # ────────────────────────────────────────────────────────────────────────
+  # Observability stack — opt-in via `--profile monitoring`.
+  # Grafana + Prometheus bind to 127.0.0.1 only; reach them over an SSH tunnel
+  # (same model as :8080). Nothing here is on the public domain / Traefik.
+  # ────────────────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: hicverse-prometheus
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - "./monitoring/prometheus:/etc/prometheus:ro"
+      - "prometheus_data:/prometheus"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: hicverse-grafana
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme}"
+      - "GF_USERS_ALLOW_SIGN_UP=false"
+      - "GF_AUTH_ANONYMOUS_ENABLED=false"
+    volumes:
+      - "./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro"
+      - "grafana_data:/var/lib/grafana"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    container_name: hicverse-redis-exporter
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      - "REDIS_ADDR=redis://redis:6379"
+    depends_on:
+      - redis
+
+  celery-exporter:
+    image: danihodovic/celery-exporter:latest
+    container_name: hicverse-celery-exporter
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    command:
+      - "--broker-url=redis://redis:6379/0"
+    depends_on:
+      - redis
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: hicverse-cadvisor
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - "/:/rootfs:ro"
+      - "/var/run:/var/run:ro"
+      - "/sys:/sys:ro"
+      - "/var/lib/docker/:/var/lib/docker:ro"
+      - "/dev/disk/:/dev/disk:ro"
+    devices:
+      - "/dev/kmsg"
+
+volumes:
+  prometheus_data:
+  grafana_data:

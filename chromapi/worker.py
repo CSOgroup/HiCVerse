@@ -27,6 +27,10 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     # Re-queue a task if the worker dies mid-run instead of losing it silently.
     task_acks_late=True,
+    # Emit task-lifecycle events so celery-exporter can report queue depth, task
+    # rate, and durations. Without both flags the exporter connects but sees nothing.
+    worker_send_task_events=True,
+    task_send_sent_event=True,
 )
 
 @worker_process_init.connect

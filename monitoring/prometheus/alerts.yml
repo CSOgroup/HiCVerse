@@ -1,0 +1,70 @@
+# Starter alert rules. Thresholds come from the load test (scripts/loadtest/):
+# healthy p95 ~8-9s heavy / ~4.5s heatmap; container ceiling ~2.8 GB at the guarded
+# concurrency; mem_limit 16g. Tune as real traffic patterns emerge.
+groups:
+  - name: chromapi
+    rules:
+      - alert: ChromapiHighLatency
+        # 95th percentile request latency above 15s for 5 min (healthy heavy p95 ~8-9s).
+        expr: histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job="chromapi"}[5m]))) > 15
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "chromAPI p95 latency high on {{ $labels.handler }}"
+
+      - alert: ChromapiHighErrorRate
+        # >5% 5xx over 5 min.
+        expr: |
+          sum(rate(http_requests_total{job="chromapi",status=~"5.."}[5m]))
+          / sum(rate(http_requests_total{job="chromapi"}[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "chromAPI 5xx error rate >5%"
+
+      - alert: ChromapiFrequent503
+        # Sustained load-shedding (503 from run_guarded) — capacity pressure, not a bug.
+        expr: sum(rate(http_requests_total{job="chromapi",status="503"}[5m])) > 0.2
+        for: 10m
+        labels: {severity: info}
+        annotations:
+          summary: "chromAPI shedding load (503s) — consider capacity/limits review"
+
+  - name: containers
+    rules:
+      - alert: ContainerMemoryNearLimit
+        # >80% of the container's mem_limit for 5 min (OOM risk).
+        expr: |
+          container_memory_working_set_bytes{name=~"hicverse-.*"}
+          / container_spec_memory_limit_bytes{name=~"hicverse-.*"} > 0.8
+          and container_spec_memory_limit_bytes{name=~"hicverse-.*"} > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.name }} memory >80% of its limit"
+
+      - alert: ContainerRestarted
+        # A restart in the last 5 min — catches OOM kills the app metrics can't see.
+        expr: increase(container_start_time_seconds{name=~"hicverse-.*"}[5m]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.name }} restarted"
+
+  - name: broker
+    rules:
+      - alert: RedisMemoryNearMax
+        # >80% of maxmemory — noeviction means new writes will start failing.
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.8 and redis_memory_max_bytes > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Redis memory >80% of maxmemory (broker backlog)"
+
+      - alert: CeleryQueueBacklog
+        # Tasks queued but not being consumed — worker saturation or a stuck job.
+        expr: sum(celery_queue_length) > 20
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Celery queue backlog >20 tasks"

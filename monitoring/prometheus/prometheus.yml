@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  # FastAPI (per-endpoint RED metrics via prometheus-fastapi-instrumentator)
+  - job_name: chromapi
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["chromapi:12000"]
+
+  # Traefik edge metrics (request rate/latency/status for API + frontend)
+  - job_name: traefik
+    static_configs:
+      - targets: ["traefik:8082"]
+
+  # Redis broker health (memory, evictions, clients)
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+
+  # Celery task lifecycle (queue depth, task rate/duration/failures)
+  - job_name: celery
+    static_configs:
+      - targets: ["celery-exporter:9808"]
+
+  # Per-container CPU/memory/restarts — the OOM signal
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -3,6 +3,7 @@ chromAPI: A FastAPI application for querying cis contacts across hicVerse sample
 
 """
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from contextlib import asynccontextmanager
 from state import state
@@ -58,6 +59,10 @@ app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["pr
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
 app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
 app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
+
+# Prometheus metrics at /metrics (per-endpoint rate/errors/latency). Reachable only
+# on the internal network — Traefik routes /api, so this is not publicly exposed.
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 @app.get(
     "/api/v1",
