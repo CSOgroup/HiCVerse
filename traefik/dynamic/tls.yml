@@ -1,0 +1,10 @@
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: "/certs/ca.crt"
+        keyFile: "/certs/ca.key"
+
+  certificates:
+    - certFile: "/certs/ca.crt"
+      keyFile: "/certs/ca.key"
