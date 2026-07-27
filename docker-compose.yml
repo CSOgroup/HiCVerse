@@ -40,7 +40,6 @@ services:
       - "${HOME}/.aws:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
-      - "APP_MODE=${APP_MODE}"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder

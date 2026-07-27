@@ -29,6 +29,9 @@ app = FastAPI(
     title="chromAPI",
     description="API for querying cis contacts across hicVerse samples.",
     version="1.0.0",
+    # Swagger/ReDoc are intentionally public — the API is a resource meant to be
+    # discovered and used programmatically. (Legacy prod hid these behind APP_MODE;
+    # that gating was removed deliberately.)
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
