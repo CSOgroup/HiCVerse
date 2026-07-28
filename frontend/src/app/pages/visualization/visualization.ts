@@ -41,7 +41,7 @@ type MetadataRow = {
   templateUrl: './visualization.html',
   styleUrl: './visualization.css'
 })
-export class PromoterProfileComponent implements OnInit {
+export class VisualizationComponent implements OnInit {
     private metadataService = inject(MetadataService);
     // Which visualization tool is currently open. null = show the gallery.
     activeTool = signal<'promoter' | 'region' | 'rank' | null>(null);

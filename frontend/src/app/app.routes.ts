@@ -11,7 +11,7 @@ export const routes: Routes = [
     {
         path: 'visualize',
         loadComponent: () =>
-            import('./pages/visualization/visualization').then(m => m.PromoterProfileComponent),
+            import('./pages/visualization/visualization').then(m => m.VisualizationComponent),
     },
     {
         path: 'igv-view',

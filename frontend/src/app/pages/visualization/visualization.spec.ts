@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { PromoterProfileComponent } from './visualization';
+import { VisualizationComponent } from './visualization';
 
-describe('PromoterProfileComponent', () => {
-  let component: PromoterProfileComponent;
-  let fixture: ComponentFixture<PromoterProfileComponent>;
+describe('VisualizationComponent', () => {
+  let component: VisualizationComponent;
+  let fixture: ComponentFixture<VisualizationComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PromoterProfileComponent],
+      imports: [VisualizationComponent],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(PromoterProfileComponent);
+    fixture = TestBed.createComponent(VisualizationComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

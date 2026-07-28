@@ -370,9 +370,6 @@ export class Browse implements OnInit {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;
   }
 
-  dummyHicLink(row: BrowseRow): string {
-    return `/api/download/${row.AtlasID}/hic`;
-  }
   downloadMetadataTable(): void {
   const rows = this.allData();
 

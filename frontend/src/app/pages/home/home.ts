@@ -99,7 +99,6 @@ export class Home implements OnInit, OnDestroy {
 
     // Still in development — not yet available.
     plannedBlocks = [
-	{ label: 'Downloadable .hic files', color: '#ff8f6b' },
 	{ label: 'NextFlow pipeline release', color: '#9333ea' },
     ];
 
