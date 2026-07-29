@@ -48,6 +48,48 @@
   gap: 1.25rem;
 }
 
+/* Two exploration levels side by side, split by a purple dashed rule. */
+.tool-split {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.tool-col {
+  min-width: 0;
+}
+
+.col-title {
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #c4b5fd;
+}
+
+.tool-sep {
+  align-self: stretch;
+  width: 0;
+  border-left: 2px dashed rgba(147, 51, 234, 0.6);
+  margin: 0 0.25rem;
+}
+
+@media (max-width: 760px) {
+  .tool-split {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .tool-sep {
+    width: auto;
+    height: 0;
+    border-left: 0;
+    border-top: 2px dashed rgba(147, 51, 234, 0.6);
+    margin: 0.5rem 0;
+  }
+}
+
 /* Cards are <button> for in-page tools and <a> for the genome browsers — both
    must render identically. */
 .tool-card {

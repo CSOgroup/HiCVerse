@@ -111,8 +111,8 @@ export class Browse implements OnInit {
   ];
 
   currentPage = signal(1);
-  pageSize = signal(50);
-  pageSizeOptions = [10, 25, 50, 100, 250];
+  pageSize = signal(20);
+  pageSizeOptions = [10, 20, 25, 50, 100, 250];
 
   sortField = signal<keyof BrowseRow>('AtlasID');
   sortDirection = signal<'asc' | 'desc'>('asc');

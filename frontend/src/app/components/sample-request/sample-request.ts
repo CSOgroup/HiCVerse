@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 type MapRow = { [key: string]: any };
-type FieldGroup = 'name' | 'bio' | 'disease' | 'tech' | 'data';
+type FieldGroup = 'name' | 'bio' | 'disease' | 'hic' | 'context' | 'origin' | 'data';
 type FieldDef = {
   key: string;
   label: string;
@@ -42,10 +42,15 @@ export class SampleRequestComponent implements OnChanges {
     // Auto-assigned at ingestion — kept in the model + CSV but hidden from the submitter.
     { key: 'AtlasID', label: 'Atlas ID', hidden: true },
 
-    { key: 'AtlasEntry', label: 'Sample name (Atlas Entry)', group: 'name' },
+    { key: 'AtlasEntry', label: 'Sample name (unique verbose atlas entry)', group: 'name' },
 
     { key: 'AtlasSampleGroup', label: 'Sample group', group: 'bio' },
-    { key: 'AtlasSampleType', label: 'Sample type', group: 'bio' },
+    {
+      key: 'AtlasSampleType',
+      label: 'Sample type',
+      hint: 'One of: Cell line · InVitro Differentiated · Primary · Tissue',
+      group: 'bio',
+    },
     { key: 'AtlasSampleSubtype', label: 'Sample subtype', group: 'bio' },
     { key: 'AtlasOrgan', label: 'Organ', group: 'bio' },
     { key: 'AtlasGermline', label: 'Germline', group: 'bio' },
@@ -57,15 +62,19 @@ export class SampleRequestComponent implements OnChanges {
     { key: 'CancerType', label: 'Cancer type', group: 'disease' },
     { key: 'TCGAcode', label: 'TCGA code', group: 'disease' },
 
-    { key: 'Assay', label: 'Assay', group: 'tech' },
-    { key: 'RE_type', label: 'RE type', group: 'tech' },
-    { key: 'Genome', label: 'Genome', group: 'tech' },
-    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', group: 'tech' },
-    { key: 'Treatment', label: 'Treatment', group: 'tech' },
-    { key: 'GeneticMod', label: 'Genetic modification', group: 'tech' },
-    { key: 'LabOfOrigin', label: 'Lab of origin', group: 'tech' },
-    { key: 'Source', label: 'Source', group: 'tech' },
-    { key: 'Hyperlink', label: 'Hyperlink (to publication)', group: 'tech' },
+    // Technical — Hi-C
+    { key: 'Assay', label: 'Assay', group: 'hic' },
+    { key: 'RE_type', label: 'RE type', group: 'hic' },
+    { key: 'Genome', label: 'Genome', group: 'hic' },
+    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', group: 'hic' },
+
+    // Provenance — Context
+    { key: 'Treatment', label: 'Treatment', group: 'context' },
+    { key: 'GeneticMod', label: 'Genetic modification', group: 'context' },
+
+    // Provenance — Origin
+    { key: 'LabOfOrigin', label: 'Lab of origin', group: 'origin' },
+    { key: 'Hyperlink', label: 'Hyperlink (to publication)', group: 'origin' },
 
     {
       key: 'FileLink',
@@ -88,7 +97,7 @@ export class SampleRequestComponent implements OnChanges {
   /** Fields that must be filled for the form to read as "complete" (Submit lights up). */
   private readonly requiredKeys = [
     'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasOrgan',
-    'AtlasCellLineage', 'DiseaseType', 'Assay', 'Genome', 'Source',
+    'AtlasCellLineage', 'DiseaseType', 'Assay', 'Genome',
     'FileLink', 'FileFormat',
   ];
   /** Disease fields that only make sense for cancer samples. */

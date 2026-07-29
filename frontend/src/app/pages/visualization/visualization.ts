@@ -51,13 +51,18 @@ export class VisualizationComponent implements OnInit {
     readonly TOOLS: {
       key: 'promoter' | 'region' | 'rank' | 'igv' | 'higlass';
       title: string; description: string; icon: string; route?: string;
+      level: 'sample' | 'cohort';
     }[] = [
-      { key: 'promoter', title: 'Promoter Contact Profiles', description: 'Aggregate promoter contact profiles and per-sample heatmaps for a gene.', icon: '🧬' },
-      { key: 'region',   title: 'Compare Regions',           description: 'Split contact matrix comparing two sample groups over a genomic region.', icon: '🔲' },
-      { key: 'rank',     title: 'Compartment Rank Profile',  description: 'Calder subcompartment rank profiles across biological groups.', icon: '📈' },
-      { key: 'higlass',  title: 'Hi-C Map Viewer',           description: 'Browse full contact maps interactively with HiGlass.', icon: '🗺️', route: '/hic-viewer' },
-      { key: 'igv',      title: 'Genome Browser',            description: 'Genomic tracks, annotations and subcompartments in an IGV-style browser.', icon: '🧭', route: '/igv-view' },
+      { key: 'promoter', title: 'Promoter Contact Profiles', description: 'Aggregate promoter contact profiles and per-sample heatmaps for a gene.', icon: '🧬', level: 'cohort' },
+      { key: 'region',   title: 'Compare Regions',           description: 'Split contact matrix comparing two sample groups over a genomic region.', icon: '🔲', level: 'cohort' },
+      { key: 'rank',     title: 'Compartment Rank Profile',  description: 'Calder subcompartment rank profiles across biological groups.', icon: '📈', level: 'cohort' },
+      { key: 'higlass',  title: 'Hi-C Map Viewer',           description: 'Browse full contact maps interactively with HiGlass.', icon: '🗺️', route: '/hic-viewer', level: 'sample' },
+      { key: 'igv',      title: 'Genome Browser',            description: 'Genomic tracks, annotations and subcompartments in an IGV-style browser.', icon: '🧭', route: '/igv-view', level: 'sample' },
     ];
+
+    /** Tool tiles split by exploration level, for the two-column gallery. */
+    get sampleTools() { return this.TOOLS.filter(t => t.level === 'sample'); }
+    get cohortTools() { return this.TOOLS.filter(t => t.level === 'cohort'); }
 
     // ── Card miniatures (small preview art on the gallery cards) ──
     // Two Hi-C-like contact matrices for the region-compare card's two maps:

@@ -82,6 +82,11 @@
       <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
     </ng-container>
   </div>
+  <p class="hierarchy-note">
+    Increasing specificity:
+    <strong>Germline → Cell lineage → Cell type → Cell subtype</strong>
+    — fill if possible, else write <code>heterogeneous</code>.
+  </p>
 </section>
 
 <!-- Disease (cancer-only fields appear once Disease type is a cancer) -->
@@ -96,11 +101,31 @@
   </div>
 </section>
 
-<!-- Technical & provenance -->
+<!-- Technical — Hi-C -->
 <section class="group">
-  <h3 class="group-title">Technical &amp; provenance</h3>
+  <h3 class="group-title">Technical — Hi-C</h3>
   <div class="request-form">
-    <ng-container *ngFor="let f of fieldsIn('tech')">
+    <ng-container *ngFor="let f of fieldsIn('hic')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Provenance — Context -->
+<section class="group">
+  <h3 class="group-title">Provenance — Context</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('context')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Provenance — Origin -->
+<section class="group">
+  <h3 class="group-title">Provenance — Origin</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('origin')">
       <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
     </ng-container>
   </div>

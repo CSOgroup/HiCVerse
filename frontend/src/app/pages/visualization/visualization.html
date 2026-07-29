@@ -1,14 +1,18 @@
 <section class="viz-page">
   <header class="viz-header">
     <p class="eyebrow">hicVerse</p>
-    <h2>Hi-C Atlas Visualization</h2>
+    <h2>Visualization dashboard</h2>
   </header>
 
-  <!-- ── Tool gallery ── -->
-  <div *ngIf="activeTool() === null" class="tool-gallery">
-    <ng-container *ngFor="let tool of TOOLS">
+  <!-- ── Tool gallery (two exploration levels) ── -->
+  <div *ngIf="activeTool() === null" class="tool-split">
+
+    <!-- Left: sample-level (HiGlass + D3-IGV) -->
+    <div class="tool-col">
+      <h3 class="col-title">Sample-level exploration</h3>
+      <div class="tool-gallery">
     <a
-      *ngIf="tool.route; else inPageCard"
+      *ngFor="let tool of sampleTools"
       class="tool-card"
       [routerLink]="tool.route"
     >
@@ -40,9 +44,18 @@
       <span class="tool-title">{{ tool.title }}</span>
       <span class="tool-desc">{{ tool.description }}</span>
     </a>
+      </div>
+    </div>
 
-    <ng-template #inPageCard>
+    <!-- purple dashed separator -->
+    <div class="tool-sep" aria-hidden="true"></div>
+
+    <!-- Right: cohort-level -->
+    <div class="tool-col">
+      <h3 class="col-title">Cohort-level exploration</h3>
+      <div class="tool-gallery">
     <button
+      *ngFor="let tool of cohortTools"
       class="tool-card"
       type="button"
       (click)="openTool(tool.key)"
@@ -98,8 +111,9 @@
       <span class="tool-title">{{ tool.title }}</span>
       <span class="tool-desc">{{ tool.description }}</span>
     </button>
-    </ng-template>
-    </ng-container>
+      </div>
+    </div>
+
   </div>
 
   <!-- ── Back navigation ── -->

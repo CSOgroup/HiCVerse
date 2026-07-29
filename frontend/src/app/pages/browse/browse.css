@@ -67,6 +67,14 @@
   margin-bottom: 1.5rem;
 }
 
+.overview-title {
+  margin: 0 0 1rem;
+  font-size: clamp(1.3rem, 2.6vw, 1.9rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
 .request-panel {
   padding: 1.5rem;
 }

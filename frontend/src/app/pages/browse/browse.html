@@ -1,6 +1,6 @@
 <div class="page-shell">
   <div class="page-header">
-    <h1 class="page-title">Hi-C collection</h1>
+    <h1 class="page-title">Data collection navigation</h1>
     <p class="page-subtitle">
       Explore full metadata and QC statistics. Download maps in .mcool format.
     </p>
@@ -76,6 +76,7 @@
 
   <!-- ── Collection in numbers ── -->
   <div class="overview-section" *ngIf="activeTab() === 'numbers' && !loading() && !error() && allData().length > 0">
+    <h2 class="overview-title">Hi-C Verse at a glance</h2>
     <app-collection-overview [data]="allData()"></app-collection-overview>
   </div>
 
@@ -186,11 +187,11 @@
   </div>
 
   <button class="btn btn-secondary" type="button" (click)="toggleColumnPanel()">
-    {{ showColumnPanel() ? 'Close column selection' : 'Show column selection' }}
+    {{ showColumnPanel() ? 'Close metadata selection' : 'Select metadata to show' }}
   </button>
 
   <div class="panel filter-panel" *ngIf="showColumnPanel()">
-    <label class="field-label">More columns to show</label>
+    <label class="field-label">Metadata to show</label>
 
     <div class="filter-actions column-toggle-grid">
       <label *ngFor="let col of columns()" class="column-toggle">

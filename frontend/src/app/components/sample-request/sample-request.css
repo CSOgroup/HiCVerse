@@ -55,7 +55,7 @@
   gap: 0.4rem;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: #475569;
 }
 
 .ai-legend .dot {
@@ -72,11 +72,12 @@
 
 /* Field-label colour system: filled = green, AI-inferred = amber, novel = red,
    empty = neutral. "filled = green" is the default; amber/red are the AI warnings. */
-.request-label.lab-green { color: #4ade80; }
-.request-label.lab-amber { color: #fbbf24; }
-.request-label.lab-red { color: #f87171; }
-.request-label.lab-empty { color: #94a3b8; }
-.request-label.lab-neutral { color: #cbd5e1; }
+/* Tuned for the light "milk" panel this form sits on. */
+.request-label.lab-green { color: #15803d; }
+.request-label.lab-amber { color: #b45309; }
+.request-label.lab-red { color: #b91c1c; }
+.request-label.lab-empty { color: #64748b; }
+.request-label.lab-neutral { color: #334155; }
 
 /* Grouped sections */
 .group {
@@ -89,9 +90,27 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a78bfa;
+  color: #7c3aed;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+/* Hierarchy caption under the Biological group. */
+.hierarchy-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.hierarchy-note strong { color: #1e293b; }
+
+.hierarchy-note code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.07);
+  padding: 0.05rem 0.35rem;
+  border-radius: 5px;
 }
 
 .group .request-form {
@@ -101,16 +120,18 @@
 .pattern-help {
   display: block;
   margin-top: 0.6rem;
-  font-size: 0.75rem;
-  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
 }
 
 .pattern-help code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 0.9em;
-  color: #f9a8d4;
-  background: rgba(217, 70, 239, 0.10);
-  padding: 0.05rem 0.35rem;
+  font-size: 0.92em;
+  font-weight: 700;
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.07);
+  padding: 0.08rem 0.4rem;
   border-radius: 5px;
 }
 
@@ -160,18 +181,24 @@
   color: #64748b;
 }
 
+/* Data file format select — dark-blue text on a light field so it reads on the milk panel. */
 .request-form select {
   width: 100%;
   padding: 0.7rem 0.85rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
-  color: #f5f7ff;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: #f1f5f9;
+  color: #1e3a8a;
+  font-weight: 700;
   font-size: 0.92rem;
   outline: none;
   box-sizing: border-box;
   cursor: pointer;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.request-form select option {
+  color: #1e3a8a;
 }
 
 .request-form select:focus {
