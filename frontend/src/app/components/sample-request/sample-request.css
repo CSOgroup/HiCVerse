@@ -11,6 +11,115 @@
   max-width: 70ch;
 }
 
+/* Submitter contact + description block above the field grid. */
+.request-top {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(280px, 2fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 640px) {
+  .request-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+.request-describe textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
+  color: #f5f7ff;
+  font-size: 0.92rem;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.request-describe textarea:focus {
+  border-color: rgba(217, 70, 239, 0.55);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
+}
+
+.request-ai-actions {
+  align-items: center;
+}
+
+.ai-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.ai-legend .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-left: 0.5rem;
+}
+
+.dot.src-ok { background: #22c55e; }
+.dot.src-inferred { background: #f59e0b; }
+.dot.src-novel { background: #ef4444; }
+
+/* Field-label colour system: filled = green, AI-inferred = amber, novel = red,
+   empty = neutral. "filled = green" is the default; amber/red are the AI warnings. */
+.request-label.lab-green { color: #4ade80; }
+.request-label.lab-amber { color: #fbbf24; }
+.request-label.lab-red { color: #f87171; }
+.request-label.lab-empty { color: #94a3b8; }
+.request-label.lab-neutral { color: #cbd5e1; }
+
+/* Grouped sections */
+.group {
+  margin-bottom: 1.5rem;
+}
+
+.group-title {
+  margin: 0 0 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a78bfa;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.group .request-form {
+  margin-bottom: 0;
+}
+
+.pattern-help {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.pattern-help code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+  color: #f9a8d4;
+  background: rgba(217, 70, 239, 0.10);
+  padding: 0.05rem 0.35rem;
+  border-radius: 5px;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
 .request-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -27,27 +136,11 @@
 .request-label {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #f97316;
+  color: #94a3b8;
   letter-spacing: 0.02em;
   width: fit-content;
   border-radius: 6px;
-  transition: text-shadow 0.3s ease;
-}
-
-/* Glow while the field is still empty; stops once the user fills it. */
-.request-label.glow {
-  animation: label-glow 1.6s ease-in-out infinite;
-}
-
-@keyframes label-glow {
-  0%, 100% {
-    text-shadow: 0 0 2px rgba(249, 115, 22, 0.35);
-  }
-  50% {
-    text-shadow:
-      0 0 10px rgba(249, 115, 22, 0.95),
-      0 0 18px rgba(249, 115, 22, 0.55);
-  }
+  transition: color 0.2s ease;
 }
 
 .request-form input {
@@ -65,6 +158,25 @@
 
 .request-form input::placeholder {
   color: #64748b;
+}
+
+.request-form select {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
+  color: #f5f7ff;
+  font-size: 0.92rem;
+  outline: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.request-form select:focus {
+  border-color: rgba(217, 70, 239, 0.55);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
 }
 
 .request-hint {
@@ -131,6 +243,32 @@
   background: linear-gradient(180deg, rgba(36, 38, 48, 0.98), rgba(20, 22, 30, 0.99));
   color: #f5f7ff;
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Submit: muted until the core fields are complete, then the hicverse gradient. */
+.btn-submit {
+  background: linear-gradient(180deg, rgba(30, 32, 42, 0.98), rgba(16, 18, 26, 0.99));
+  color: #8b93a7;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.btn-submit:hover {
+  transform: none;
+}
+
+.btn-submit.ready {
+  background: linear-gradient(135deg, #6d28d9 0%, #9333ea 35%, #d946ef 68%, #ff8f6b 100%);
+  color: #ffffff;
+  border: none;
+  box-shadow:
+    0 0 14px rgba(168, 85, 247, 0.38),
+    0 0 30px rgba(236, 72, 153, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.btn-submit.ready:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
 }
 
 .request-sheet {

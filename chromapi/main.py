@@ -17,11 +17,14 @@ from routers import (
     loops,
     compartments,
     transposable,
+    submissions,
 )
+from services import submissions as submissions_service
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state.load()
+    submissions_service.init_db()
     yield
 
 app = FastAPI(
@@ -43,7 +46,8 @@ app = FastAPI(
         {"name": "promoters", "description": "Promoter contact queries"},
         {"name": "regions", "description": "Generic genomic region queries"},
         {"name": "compartments", "description": "A/B compartment analysis"},
-        {"name": "transposable", "description": "Transposable element contact profiles"},    
+        {"name": "transposable", "description": "Transposable element contact profiles"},
+        {"name": "submissions", "description": "Community sample submissions"},
     ],
 )
 API_PREFIX = "/api/v1"
@@ -62,6 +66,9 @@ app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["pr
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
 app.include_router(loops.router, prefix=f"{API_PREFIX}/loops", tags=["loops"])
 app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
+
+# Community sample submissions (SQLite-backed; curator-reviewed)
+app.include_router(submissions.router, prefix=f"{API_PREFIX}/submissions", tags=["submissions"])
 
 # Prometheus metrics at /metrics (per-endpoint rate/errors/latency). Reachable only
 # on the internal network — Traefik routes /api, so this is not publicly exposed.

@@ -1,32 +1,128 @@
 <div class="request-intro">
   <p>
-    Describe a sample you'd like added to the collection. Fields are saved into a CSV
-    sample sheet — add several samples if you like, then download it or email it to the
-    atlas maintainer. The Atlas ID is auto-suggested as the next ID in the collection.
+    Describe a sample you'd like added to the collection. Enter its accession (a GEO
+    <code>GSE</code>/<code>GSM</code> id or 4DN id, in the sample name or link fields) and a
+    short description, then let <strong>Complete with AI</strong> fetch and fill the metadata
+    for you — review the highlighted fields and submit. You can also fill everything by hand.
   </p>
 </div>
 
-<div class="request-form">
-  <label class="request-field" *ngFor="let f of fields">
-    <span class="request-label" [class.glow]="!(entry[f.key] || '').trim()">{{ f.label }}</span>
-    <input
-      type="text"
-      [(ngModel)]="entry[f.key]"
-      [placeholder]="f.key"
-      autocomplete="off"
-      [attr.list]="suggestions[f.key] ? 'dl-' + f.key : null"
-    />
-    <datalist *ngIf="suggestions[f.key]" [id]="'dl-' + f.key">
-      <option *ngFor="let v of suggestions[f.key]" [value]="v"></option>
-    </datalist>
-    <small class="request-hint" *ngIf="f.hint">{{ f.hint }}</small>
+<!-- Submitter contact + free-text context for the AI. -->
+<div class="request-top">
+  <label class="request-field">
+    <span class="request-label" [ngClass]="email.trim() ? 'lab-green' : 'lab-empty'">Your email</span>
+    <input type="email" [(ngModel)]="email" placeholder="you@institution.edu" autocomplete="off" />
+  </label>
+  <label class="request-field request-describe">
+    <span class="request-label lab-neutral">Describe this sample (helps the AI)</span>
+    <textarea
+      [(ngModel)]="description"
+      rows="3"
+      placeholder="e.g. Micro-C of primary CD4+ T cells from a healthy donor, GSE123456"
+    ></textarea>
   </label>
 </div>
 
+<div class="request-actions request-ai-actions">
+  <button type="button" class="btn btn-primary" (click)="completeWithAI()" [disabled]="completing()">
+    {{ completing() ? 'Completing…' : '✨ Complete with AI' }}
+  </button>
+  <small class="ai-legend">
+    <span class="dot src-ok"></span> filled / from source
+    <span class="dot src-inferred"></span> inferred
+    <span class="dot src-novel"></span> needs review
+  </small>
+</div>
+
+<!-- Reusable field renderer: one labelled input (or select) coloured by provenance. -->
+<ng-template #fieldTpl let-f>
+  <label class="request-field">
+    <span class="request-label" [ngClass]="labelClass(f.key)">{{ f.label }}</span>
+
+    <select *ngIf="f.options; else textInput" [(ngModel)]="entry[f.key]">
+      <option value="">— select —</option>
+      <option *ngFor="let opt of f.options" [value]="opt">{{ opt }}</option>
+    </select>
+
+    <ng-template #textInput>
+      <input
+        type="text"
+        [(ngModel)]="entry[f.key]"
+        [placeholder]="f.key"
+        autocomplete="off"
+        [attr.list]="suggestions[f.key] ? 'dl-' + f.key : null"
+      />
+      <datalist *ngIf="suggestions[f.key]" [id]="'dl-' + f.key">
+        <option *ngFor="let v of suggestions[f.key]" [value]="v"></option>
+      </datalist>
+    </ng-template>
+
+    <small class="request-hint" *ngIf="f.hint">{{ f.hint }}</small>
+  </label>
+</ng-template>
+
+<!-- Sample name -->
+<section class="group">
+  <h3 class="group-title">Sample name</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('name')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+  <small class="pattern-help">
+    Naming: <code>{{ atlasEntryPattern }}</code> &nbsp;·&nbsp; e.g. <code>{{ atlasEntryExample }}</code>
+  </small>
+</section>
+
+<!-- Biological -->
+<section class="group">
+  <h3 class="group-title">Biological</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('bio')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Disease (cancer-only fields appear once Disease type is a cancer) -->
+<section class="group">
+  <h3 class="group-title">Disease</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('disease')">
+      <ng-container *ngIf="!isCancerOnly(f.key) || showCancerFields()">
+        <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+      </ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Technical & provenance -->
+<section class="group">
+  <h3 class="group-title">Technical &amp; provenance</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('tech')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Data file -->
+<section class="group">
+  <h3 class="group-title">Data file</h3>
+  <div class="request-form">
+    <ng-container *ngFor="let f of fieldsIn('data')">
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: f }"></ng-container>
+    </ng-container>
+  </div>
+</section>
+
 <div class="request-actions">
-  <button type="button" class="btn btn-primary" (click)="addSample()">Add sample to sheet</button>
+  <button type="button" class="btn btn-submit" [class.ready]="isComplete()"
+          (click)="submitRequest()" [disabled]="submitting()">
+    {{ submitting() ? 'Submitting…' : 'Submit request' }}
+  </button>
+  <button type="button" class="btn btn-secondary" (click)="addSample()">Add to sheet</button>
   <button type="button" class="btn btn-secondary" (click)="downloadCsv()">Download CSV</button>
-  <button type="button" class="btn btn-secondary" (click)="emailCsv()">Email to maintainer</button>
   <button type="button" class="btn btn-secondary" *ngIf="rows().length > 0" (click)="clearAll()">Clear sheet</button>
 </div>
 

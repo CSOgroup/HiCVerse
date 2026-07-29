@@ -40,6 +40,31 @@ LOOKUP_DIR = META_DIR / "lookup_tables"
 META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
+
+# --- Sample submission system ---------------------------------------------
+# SQLite write store for community sample submissions (pending curation). Kept
+# separate from the read-only atlas; approved rows are appended to the curation
+# CSV below and picked up by the next release rebuild — the atlas is never mutated
+# in place. Override the path with SUBMISSIONS_DB (e.g. to a persistent volume).
+SUBMISSIONS_DB = Path(os.environ.get("SUBMISSIONS_DB") or (DATA_ROOT / "submissions.sqlite"))
+# Curation table that approved submissions are appended to.
+SUBMISSIONS_CURATION_CSV = META_DIR / "MasterTable_curation_r2_revPending.csv"
+
+# "Complete with AI" metadata completion. All optional: with no ANTHROPIC_API_KEY
+# the completion endpoint returns 503 and the rest of the submission flow still works.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY") or ""
+COMPLETION_MODEL = os.environ.get("COMPLETION_MODEL") or "claude-sonnet-5"
+# Dry-run: exercise the completion pipeline (GEO fetch + vocab snapping + UI) with a
+# deterministic keyword heuristic instead of the LLM, so the flow can be tested without
+# an API key. Ignored when ANTHROPIC_API_KEY is set (the real model takes precedence).
+COMPLETION_DRY_RUN = (os.environ.get("COMPLETION_DRY_RUN", "").lower() in ("1", "true", "yes"))
+# NCBI E-utilities — a key/email raises the rate limit but is not required.
+NCBI_API_KEY = os.environ.get("NCBI_API_KEY") or ""
+NCBI_EMAIL = os.environ.get("NCBI_EMAIL") or ""
+# Shared secret gating the curator-only review endpoints (list / approve / reject).
+CURATOR_API_KEY = os.environ.get("CURATOR_API_KEY") or ""
+# Daily cap on AI-completion calls (crude abuse/cost guard; in-memory per process).
+COMPLETION_DAILY_LIMIT = int(os.environ.get("COMPLETION_DAILY_LIMIT") or "200")
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 

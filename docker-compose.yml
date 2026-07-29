@@ -49,6 +49,15 @@ services:
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
       - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
+      # Sample submission system (all optional; empty ANTHROPIC_API_KEY disables the
+      # "Complete with AI" endpoint but the rest of the submission flow still works).
+      - "SUBMISSIONS_DB=${SUBMISSIONS_DB:-}"
+      - "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}"
+      - "COMPLETION_MODEL=${COMPLETION_MODEL:-}"
+      - "COMPLETION_DAILY_LIMIT=${COMPLETION_DAILY_LIMIT:-}"
+      - "NCBI_API_KEY=${NCBI_API_KEY:-}"
+      - "NCBI_EMAIL=${NCBI_EMAIL:-}"
+      - "CURATOR_API_KEY=${CURATOR_API_KEY:-}"
     restart: unless-stopped
     # Runaway guardrail, not a tight cap. Measured: ~550 MB idle, ~4.2 GB at the
     # capped concurrency of 2 (HEAVY_QUERY_LIMIT). Generous headroom on a 128 GB
