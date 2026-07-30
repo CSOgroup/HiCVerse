@@ -156,7 +156,7 @@
 </section>
 
     <section class="card" *ngIf="response">
-      <h2>Loop annotation results</h2>
+      <h2>Pixel export results</h2>
 
       <p><strong>Job ID:</strong> {{ response.job_id }}</p>
       <p><strong>Chromosome:</strong> {{ response.chrom }}</p>
@@ -165,15 +165,15 @@
       <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p>
 
       <div class="downloads">
-        <a [href]="'/api/v1' + response.download_tsv_gz" download>
+        <a [href]="response.download_tsv_gz" download>
           Download TSV.gz
         </a>
 
-        <a [href]="'/api/v1' + response.download_parquet" download>
+        <a [href]="response.download_parquet" download>
           Download Parquet
         </a>
 
-        <a [href]="'/api/v1' + response.summary_url" download>
+        <a [href]="response.summary_url" download>
           Download summary JSON
         </a>
       </div>
@@ -456,7 +456,7 @@
       <p><strong>Samples:</strong> {{ exportResponse.n_samples }}</p>
 
       <div class="downloads">
-	<button type="button" (click)="downloadChromosomeExport()">
+	<button type="button" class="btn-export" (click)="downloadChromosomeExport()">
 	  Download parquet
 	</button>
       </div>

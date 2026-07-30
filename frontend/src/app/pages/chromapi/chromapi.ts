@@ -15,6 +15,18 @@ type ChromApiResponse = {
   summary_url: string;
 };
 
+type LoopStartResponse = {
+  job_id: string;
+  status: string;
+};
+
+type LoopStatusResponse = {
+  job_id: string;
+  status: string;
+  result?: ChromApiResponse;
+  error?: string;
+};
+
 type ValueColumn = 'RawCount' | 'BalancedCount' | 'KR_OE';
 
 type ChromosomeExportRequest = {
@@ -109,6 +121,10 @@ export class ChromapiComponent {
   exportTaskId = '';
   exportStatus = '';
   pollTimer: any = null;
+
+  // pixel-export (loop annotation) job state
+  loopJobId = '';
+  loopStatus = '';
 
   sampleText = '';
     selectedValues = 'KR_OE';
@@ -267,21 +283,63 @@ export class ChromapiComponent {
     formData.append('chrom', this.chrom);
     formData.append('resolution', this.resolution);
 
+    this.stopPolling();
     this.isSubmitting = true;
     this.errorMessage = '';
     this.response = null;
+    this.loopJobId = '';
+    this.loopStatus = 'queued';
 
-    this.http.post<ChromApiResponse>('/api/v1/loops/annotate', formData).subscribe({
+    // /annotate queues a Celery job and returns a job_id; poll /status until it finishes.
+    this.http.post<LoopStartResponse>('/api/v1/exports/pixels/annotate', formData).subscribe({
       next: (res) => {
-        this.response = res;
-        this.isSubmitting = false;
+        this.loopJobId = res.job_id;
+        this.loopStatus = res.status;
+        this.pollLoopStatus(res.job_id);
+        this.cdr.detectChanges();
       },
       error: (err) => {
         this.errorMessage =
-          err?.error?.detail ?? 'Loop annotation failed. Please try again.';
+          err?.error?.detail ?? 'Pixel export failed. Please try again.';
         this.isSubmitting = false;
+        this.cdr.detectChanges();
       },
     });
+  }
+
+  pollLoopStatus(jobId: string): void {
+    this.stopPolling();
+
+    this.pollTimer = setInterval(() => {
+      this.http.get<LoopStatusResponse>(
+        `/api/v1/exports/pixels/${jobId}/status`
+      ).subscribe({
+        next: (res) => {
+          this.loopStatus = res.status;
+
+          if (res.status === 'success' && res.result) {
+            this.response = res.result;
+            this.isSubmitting = false;
+            this.stopPolling();
+          }
+
+          if (res.status === 'failure') {
+            this.errorMessage = res.error ?? 'Pixel export failed.';
+            this.isSubmitting = false;
+            this.stopPolling();
+          }
+
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.errorMessage =
+            err?.error?.detail ?? 'Could not check job status.';
+          this.isSubmitting = false;
+          this.stopPolling();
+          this.cdr.detectChanges();
+        },
+      });
+    }, 2000);
   }
     stopPolling(): void {
 	if (this.pollTimer) {
