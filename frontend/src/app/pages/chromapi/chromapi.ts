@@ -4,26 +4,27 @@ import { MetadataService } from '../../services/metadata.service';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
-type ChromApiResponse = {
+type PixelExportResult = {
   job_id: string;
+  mode: string;
   chrom: string;
   resolution: string;
-  n_chunks: number;
-  n_rows_total: number;
-  download_tsv_gz: string;
-  download_parquet: string;
-  summary_url: string;
+  n_rows: number;
+  n_samples: number;
+  file: string;
+  download_url: string;
 };
 
 type LoopStartResponse = {
   job_id: string;
   status: string;
+  n_samples?: number;
 };
 
 type LoopStatusResponse = {
   job_id: string;
   status: string;
-  result?: ChromApiResponse;
+  result?: PixelExportResult;
   error?: string;
 };
 
@@ -104,15 +105,19 @@ export class ChromapiComponent {
       this.activeTool.set(null);
     }
 
-    // loop annotation state
+    // pixel-export state
   selectedFile: File | null = null;
   chrom = 'chr1';
   resolution = '100kbp';
+  // Pixel export input mode: a genomic region, or an uploaded BEDPE loop list.
+  pixelMode: 'region' | 'loops' = 'region';
+  regionStart: number | null = null;
+  regionEnd: number | null = null;
 
   // chromosome export state
   isSubmitting = false;
   errorMessage = '';
-  response: ChromApiResponse | null = null;
+  response: PixelExportResult | null = null;
   exportResponse: ChromosomeExportResponse | null = null;
 
   isExporting = false;
@@ -272,39 +277,60 @@ export class ChromapiComponent {
     this.response = null;
   }
 
-  submit(): void {
-    if (!this.selectedFile) {
-      this.errorMessage = 'Please select a BEDPE or TSV file.';
+  submitPixelExport(): void {
+    const atlas_ids = [...this.selectedAtlasIds()];
+    if (atlas_ids.length === 0) {
+      this.errorMessage = 'Select at least one sample for the group.';
       return;
     }
 
-    const formData = new FormData();
-    formData.append('file', this.selectedFile);
-    formData.append('chrom', this.chrom);
-    formData.append('resolution', this.resolution);
-
     this.stopPolling();
-    this.isSubmitting = true;
     this.errorMessage = '';
     this.response = null;
     this.loopJobId = '';
-    this.loopStatus = 'queued';
 
-    // /annotate queues a Celery job and returns a job_id; poll /status until it finishes.
-    this.http.post<LoopStartResponse>('/api/v1/exports/pixels/annotate', formData).subscribe({
-      next: (res) => {
-        this.loopJobId = res.job_id;
-        this.loopStatus = res.status;
-        this.pollLoopStatus(res.job_id);
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        this.errorMessage =
-          err?.error?.detail ?? 'Pixel export failed. Please try again.';
-        this.isSubmitting = false;
-        this.cdr.detectChanges();
-      },
-    });
+    const onNext = (res: LoopStartResponse) => {
+      this.loopJobId = res.job_id;
+      this.loopStatus = res.status;
+      this.pollLoopStatus(res.job_id);
+      this.cdr.detectChanges();
+    };
+    const onError = (err: any) => {
+      this.errorMessage = err?.error?.detail ?? 'Pixel export failed. Please try again.';
+      this.isSubmitting = false;
+      this.cdr.detectChanges();
+    };
+
+    if (this.pixelMode === 'region') {
+      if (this.regionStart == null || this.regionEnd == null ||
+          this.regionStart >= this.regionEnd) {
+        this.errorMessage = 'Enter a valid region (start < end).';
+        return;
+      }
+      this.isSubmitting = true;
+      this.loopStatus = 'queued';
+      this.http.post<LoopStartResponse>('/api/v1/exports/pixels/region', {
+        atlas_ids,
+        chrom: this.chrom,
+        start: this.regionStart,
+        end: this.regionEnd,
+        resolution: this.resolution,
+      }).subscribe({ next: onNext, error: onError });
+    } else {
+      if (!this.selectedFile) {
+        this.errorMessage = 'Select a BEDPE / TSV loop file.';
+        return;
+      }
+      const formData = new FormData();
+      formData.append('file', this.selectedFile);
+      formData.append('chrom', this.chrom);
+      formData.append('resolution', '10kbp');   // loop export is 10kbp only
+      for (const id of atlas_ids) formData.append('atlas_ids', id);
+      this.isSubmitting = true;
+      this.loopStatus = 'queued';
+      this.http.post<LoopStartResponse>('/api/v1/exports/pixels/loops', formData)
+        .subscribe({ next: onNext, error: onError });
+    }
   }
 
   pollLoopStatus(jobId: string): void {
@@ -432,11 +458,17 @@ export class ChromapiComponent {
     }
     
   reset(): void {
+    this.stopPolling();
     this.selectedFile = null;
     this.response = null;
     this.errorMessage = '';
     this.chrom = 'chr1';
     this.resolution = '100kbp';
+    this.regionStart = null;
+    this.regionEnd = null;
+    this.loopJobId = '';
+    this.loopStatus = '';
+    this.isSubmitting = false;
   }
     
     resetExport(): void {

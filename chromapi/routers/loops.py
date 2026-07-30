@@ -1,10 +1,10 @@
 """
-Pixel / loop export — metadata-group selected, Parquet only.
+Pixel / loop export — group-selected (AtlasID list), Parquet only.
 
-Same logic as the chromosome export: a metadata **group** picks the samples. Two
-input modes choose which pixels to pull:
-  POST /region  →  JSON: group filters + chrom + start + end + resolution
-  POST /loops   →  multipart: BEDPE loop list + group filters + chrom + resolution
+Same selection model as the chromosome export: an explicit AtlasID group picks the
+samples. Two input modes choose which pixels to pull:
+  POST /region  →  JSON: atlas_ids + chrom + start + end + resolution
+  POST /loops   →  multipart: BEDPE loop list + atlas_ids + chrom + resolution
 Both queue a Celery job and stream results as Parquet:
   GET /{job_id}/status    →  poll until status == "success"
   GET /{job_id}/download  →  the Parquet file
@@ -20,7 +20,8 @@ from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
 
 from services.loop_input import read_and_validate_bedpe
-from services.common import filter_group_samples
+from services.common import ensure_state_loaded
+from state import state
 from tasks import pixel_loop_export_task, pixel_region_export_task
 from worker import celery_app
 from core.security import require_export_key
@@ -33,32 +34,27 @@ JOBS_DIR = Path(JOBS_DIR)
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _resolve_group(
-    AtlasCellLineage: str | None,
-    AtlasCellType: str | None,
-    AtlasOrgan: str | None,
-    DiseaseType: str | None,
-    CancerType: str | None,
-    AtlasSampleType: str | None,
-) -> list[str]:
-    """Resolve metadata filters to AtlasIDs, capped hard at MAX_PIXEL_EXPORT_SAMPLES.
+def _validate_atlas_ids(atlas_ids: list[str]) -> list[str]:
+    """Clean, cap, and existence-check the selected AtlasID group.
 
-    filter_group_samples only down-samples above 600, so any result length above the
-    cap reliably means the true match exceeds it — reject rather than silently trim.
+    Empty -> 400; over MAX_PIXEL_EXPORT_SAMPLES -> 400; unknown AtlasIDs -> 404.
     """
-    samples = filter_group_samples(
-        AtlasCellLineage, AtlasCellType, AtlasOrgan,
-        DiseaseType, CancerType, AtlasSampleType,
-    )
-    if not samples:
-        raise HTTPException(400, "No samples matched the metadata filters.")
-    if len(samples) > MAX_PIXEL_EXPORT_SAMPLES:
+    ids = sorted({a.strip() for a in atlas_ids if a and a.strip()})
+    if not ids:
+        raise HTTPException(400, "No samples selected.")
+    if len(ids) > MAX_PIXEL_EXPORT_SAMPLES:
         raise HTTPException(
             400,
-            f"Group too large: {len(samples)} samples matched. "
-            f"Max {MAX_PIXEL_EXPORT_SAMPLES} per export — narrow the filters.",
+            f"Too many samples: {len(ids)}. Max {MAX_PIXEL_EXPORT_SAMPLES} per export "
+            "— narrow the selection.",
         )
-    return samples
+    ensure_state_loaded()
+    if state.M_main is not None:
+        known = set(state.M_main["AtlasID"].to_list())
+        unknown = [a for a in ids if a not in known]
+        if unknown:
+            raise HTTPException(404, f"Unknown AtlasID values: {', '.join(unknown[:10])}")
+    return ids
 
 
 def _queued(job_id: str, n_samples: int) -> dict:
@@ -73,35 +69,32 @@ def _queued(job_id: str, n_samples: int) -> dict:
 
 @router.post(
     "/region",
-    summary="Export region pixels for a metadata-selected sample group (Parquet)",
+    summary="Export region pixels for a selected sample group (Parquet)",
     description=(
-        "Select samples by metadata filters and export every pixel in a genomic region "
-        "for that group as a Parquet file. Async: poll /status, then /download."
+        "Export every pixel in a genomic region for the selected AtlasID group as a "
+        "Parquet file. Async: poll /status, then /download."
     ),
     dependencies=[Depends(require_export_key)],
 )
 def export_pixels_region(req: PixelRegionExportRequest):
     if req.start >= req.end:
         raise HTTPException(400, "start must be less than end")
-    samples = _resolve_group(
-        req.AtlasCellLineage, req.AtlasCellType, req.AtlasOrgan,
-        req.DiseaseType, req.CancerType, req.AtlasSampleType,
-    )
+    atlas_ids = _validate_atlas_ids(req.atlas_ids)
     job_id = str(uuid.uuid4())
     pixel_region_export_task.apply_async(
-        args=[job_id, samples, req.chrom, req.start, req.end, req.resolution.value],
+        args=[job_id, atlas_ids, req.chrom, req.start, req.end, req.resolution.value],
         task_id=job_id,
     )
-    return _queued(job_id, len(samples))
+    return _queued(job_id, len(atlas_ids))
 
 
 @router.post(
     "/loops",
-    summary="Export specific loops/pixels (BEDPE) for a metadata-selected group (Parquet)",
+    summary="Export specific loops/pixels (BEDPE) for a selected group (Parquet)",
     description=(
-        "Upload a BEDPE loop list (TSV, max 1000 loops) and select samples by metadata "
-        "filters; export the contacts at those bin-pairs across the group as Parquet. "
-        "Currently 10kbp resolution. Async: poll /status, then /download."
+        "Upload a BEDPE loop list (TSV, max 1000 loops) and select an AtlasID group; "
+        "export the contacts at those bin-pairs across the group as Parquet. Currently "
+        "10kbp resolution. Async: poll /status, then /download."
     ),
     dependencies=[Depends(require_export_key)],
 )
@@ -109,20 +102,12 @@ async def export_pixels_loops(
     file: UploadFile = File(...),
     chrom: str = Form(...),
     resolution: str = Form("10kbp"),
-    AtlasCellLineage: str | None = Form(None),
-    AtlasCellType: str | None = Form(None),
-    AtlasOrgan: str | None = Form(None),
-    DiseaseType: str | None = Form(None),
-    CancerType: str | None = Form(None),
-    AtlasSampleType: str | None = Form(None),
+    atlas_ids: list[str] = Form(...),
 ):
     if resolution != "10kbp":
         raise HTTPException(400, "Loop export currently supports 10kbp only")
 
-    samples = _resolve_group(
-        AtlasCellLineage, AtlasCellType, AtlasOrgan,
-        DiseaseType, CancerType, AtlasSampleType,
-    )
+    ids = _validate_atlas_ids(atlas_ids)
 
     file_bytes = await file.read()
     if not file_bytes:
@@ -143,10 +128,10 @@ async def export_pixels_loops(
         raise HTTPException(400, str(e))
 
     pixel_loop_export_task.apply_async(
-        args=[job_id, str(input_path), samples, chrom, resolution],
+        args=[job_id, str(input_path), ids, chrom, resolution],
         task_id=job_id,
     )
-    return _queued(job_id, len(samples))
+    return _queued(job_id, len(ids))
 
 
 @router.get(
