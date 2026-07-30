@@ -162,7 +162,7 @@
             <h3>Sample selection</h3>
             <p class="hint">
               Filter metadata, then select individual samples or add all matching samples
-              (max {{ MAX_EXPORT_SAMPLES }} per export).
+              (max {{ currentSampleLimit() }} per export).
             </p>
             <p class="error" *ngIf="metadataError()">{{ metadataError() }}</p>
             <p class="hint" *ngIf="metadataLoading()">Loading sample metadata…</p>
@@ -214,7 +214,10 @@
             </div>
 
             <p class="hint">
-              {{ matchingRows().length }} matching samples · {{ selectedAtlasIds().size }} selected for export
+              {{ matchingRows().length }} matching samples · {{ selectedAtlasIds().size }} / {{ currentSampleLimit() }} selected for export
+            </p>
+            <p class="error" *ngIf="overSampleLimit()">
+              Selected {{ selectedAtlasIds().size }} exceeds the {{ currentSampleLimit() }}-sample limit — remove some to export.
             </p>
 
             <div class="sample-list" *ngIf="matchingRows().length > 0">
@@ -237,7 +240,8 @@
           </div>
 
           <div class="actions">
-            <button type="button" class="btn-pixel" (click)="submitPixelExport()" [disabled]="isSubmitting">
+            <button type="button" class="btn-pixel" (click)="submitPixelExport()"
+                    [disabled]="isSubmitting || overSampleLimit() || selectedAtlasIds().size === 0">
               {{ isSubmitting ? 'Submitting...' : 'Export pixels (Parquet)' }}
             </button>
             <button type="button" class="secondary" (click)="reset()" [disabled]="isSubmitting">Reset</button>
@@ -288,10 +292,10 @@
 
             <li>
               Resolution-specific sample limits:
-              <ul>
-		<li><strong>10kbp</strong> → up to 20 samples</li>
-		<li><strong>50kbp</strong> → up to 100 samples</li>
-		<li><strong>100kbp</strong> → up to 200 samples</li>
+              <ul *ngIf="exportLimits() as lim">
+		<li><strong>10kbp</strong> → up to {{ lim.chromosome['10kbp'] }} samples</li>
+		<li><strong>50kbp</strong> → up to {{ lim.chromosome['50kbp'] }} samples</li>
+		<li><strong>100kbp</strong> → up to {{ lim.chromosome['100kbp'] }} samples</li>
               </ul>
             </li>
 
@@ -469,7 +473,11 @@
 
             <p class="hint">
               {{ matchingRows().length }} matching samples ·
-              {{ selectedAtlasIds().size }} selected for export
+              {{ selectedAtlasIds().size }} / {{ currentSampleLimit() }} selected for export
+            </p>
+            <p class="error" *ngIf="overSampleLimit()">
+              Selected {{ selectedAtlasIds().size }} exceeds the {{ currentSampleLimit() }}-sample
+              limit for {{ resolution }} — remove some, or pick a coarser resolution.
             </p>
 
             <div class="sample-list" *ngIf="matchingRows().length > 0">
@@ -504,7 +512,7 @@
               type="button"
               class="btn-export"
               (click)="exportChromosome()"
-              [disabled]="isExporting"
+              [disabled]="isExporting || overSampleLimit() || selectedAtlasIds().size === 0"
               >
               {{ isExporting ? 'Exporting...' : 'Export chromosome parquet' }}
             </button>

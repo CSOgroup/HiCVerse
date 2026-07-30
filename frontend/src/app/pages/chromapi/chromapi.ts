@@ -71,6 +71,13 @@ type MetadataRow = {
   AtlasSampleType: string;
 };
 
+// Authoritative export sample caps, fetched from the backend (/exports/limits) so the
+// UI never diverges from what the API enforces.
+type ExportLimits = {
+  chromosome: Record<string, number>;  // { "10kbp": 50, "50kbp": 250, "100kbp": 794 }
+  pixel_export: number;                 // flat cap across resolutions
+};
+
 @Component({
   selector: 'app-chromapi',
   standalone: true,
@@ -134,7 +141,9 @@ export class ChromapiComponent {
   sampleText = '';
     selectedValues = 'KR_OE';
 
+    // Fallback until /exports/limits loads; the effective cap is currentSampleLimit().
     MAX_EXPORT_SAMPLES = 200;
+    exportLimits = signal<ExportLimits | null>(null);
 
     metadata = signal<MetadataRow[]>([]);
     selectedAtlasIds = signal<Set<string>>(new Set());
@@ -160,6 +169,26 @@ export class ChromapiComponent {
 		private cdr: ChangeDetectorRef) {}
     ngOnInit(): void {
 	this.loadMetadataOptions();
+	this.loadExportLimits();
+    }
+
+    loadExportLimits(): void {
+	this.http.get<ExportLimits>('/api/v1/exports/limits').subscribe({
+	    next: (l) => { this.exportLimits.set(l); this.cdr.detectChanges(); },
+	    error: () => { /* keep the MAX_EXPORT_SAMPLES fallback */ },
+	});
+    }
+
+    // Effective sample cap for the active tool + selected resolution, from the backend.
+    currentSampleLimit(): number {
+	const lim = this.exportLimits();
+	if (!lim) return this.MAX_EXPORT_SAMPLES;
+	if (this.activeTool() === 'loops') return lim.pixel_export;
+	return lim.chromosome[this.resolution] ?? lim.pixel_export;
+    }
+
+    overSampleLimit(): boolean {
+	return this.selectedAtlasIds().size > this.currentSampleLimit();
     }
     // Metadata loading and filtering logic 
 
@@ -227,7 +256,7 @@ export class ChromapiComponent {
 	    const next = new Set(ids);
 
 	    if (checked) {
-		if (next.size >= this.MAX_EXPORT_SAMPLES) return next;
+		if (next.size >= this.currentSampleLimit()) return next;
 		next.add(row.AtlasID);
 	    } else {
 		next.delete(row.AtlasID);
@@ -244,7 +273,7 @@ export class ChromapiComponent {
 	    const next = new Set(ids);
 
 	    for (const row of rows) {
-		if (next.size >= this.MAX_EXPORT_SAMPLES) break;
+		if (next.size >= this.currentSampleLimit()) break;
 		next.add(row.AtlasID);
 	    }
 

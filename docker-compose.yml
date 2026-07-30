@@ -59,6 +59,8 @@ services:
       - "API_READ_RATE_LIMIT=${API_READ_RATE_LIMIT:-120}"
       # Extra trusted UI origins (host[:port], comma-sep) beyond same-Host — e.g. localhost:4200.
       - "TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}"
+      # Per-query cap for metadata-selected pixel exports (UI reads it via /exports/limits).
+      - "MAX_PIXEL_EXPORT_SAMPLES=${MAX_PIXEL_EXPORT_SAMPLES:-200}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
