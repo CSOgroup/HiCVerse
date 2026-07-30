@@ -428,7 +428,8 @@ export class ChromapiComponent {
     
     downloadChromosomeExport(): void {
 	if (!this.exportResponse) return;
-	window.open('/api/v1' + this.exportResponse.download_url, '_blank');
+	// download_url from the backend already includes the /api/v1 prefix; do not add it again.
+	window.open(this.exportResponse.download_url, '_blank');
     }
     
   reset(): void {
