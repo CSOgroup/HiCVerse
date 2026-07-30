@@ -27,7 +27,7 @@ JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post(
     "/annotate",
-    summary="Submit a BEDPE loop annotation job",
+    summary="Submit a pixel-export job (BEDPE loop / pixel list)",
     description=(
         "Upload a BEDPE-formatted loop file (TSV, max 1000 loops). "
         "The file is validated immediately and the annotation is queued as a "
@@ -80,10 +80,10 @@ async def annotate_loops_bedpe(
     return {
         "job_id": job_id,
         "status": "queued",
-        "status_url": f"/api/v1/loops/{job_id}/status",
-        "download_tsv_gz": f"/api/v1/loops/{job_id}/download/tsv",
-        "download_parquet": f"/api/v1/loops/{job_id}/download/parquet",
-        "summary_url": f"/api/v1/loops/{job_id}/summary",
+        "status_url": f"/api/v1/exports/pixels/{job_id}/status",
+        "download_tsv_gz": f"/api/v1/exports/pixels/{job_id}/download/tsv",
+        "download_parquet": f"/api/v1/exports/pixels/{job_id}/download/parquet",
+        "summary_url": f"/api/v1/exports/pixels/{job_id}/summary",
     }
 
 
@@ -108,9 +108,9 @@ def get_loop_status(job_id: str):
         result = task.result
         response["result"] = {
             **result,
-            "download_tsv_gz": f"/api/v1/loops/{job_id}/download/tsv",
-            "download_parquet": f"/api/v1/loops/{job_id}/download/parquet",
-            "summary_url": f"/api/v1/loops/{job_id}/summary",
+            "download_tsv_gz": f"/api/v1/exports/pixels/{job_id}/download/tsv",
+            "download_parquet": f"/api/v1/exports/pixels/{job_id}/download/parquet",
+            "summary_url": f"/api/v1/exports/pixels/{job_id}/summary",
         }
     elif task.failed():
         response["error"] = str(task.result)

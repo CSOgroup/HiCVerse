@@ -124,6 +124,7 @@ services:
     volumes:
       - "./data:/data"
       - "./chromapi:/app"
+      - "${HOME}/.aws:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "REDIS_URL=redis://redis:6379/0"
@@ -131,6 +132,12 @@ services:
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       - "SUB_PQ=${SUB_PQ:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
+      # S3 access for chromosome/pixel export tasks — must match chromapi, or the
+      # worker falls back to the (empty) local /data/parquet_database.
+      - "USE_S3=${USE_S3:-0}"
+      - "S3HV_BUCKET=${S3HV_BUCKET}"
+      - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
+      - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
     depends_on:
       - redis
     restart: unless-stopped

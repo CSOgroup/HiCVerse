@@ -11,7 +11,7 @@ from state import state
 from models.chrom import ChromosomeExportRequest
 from constants.hic import VALUE_COLUMN_DTYPES
 
-from services.common import ensure_state_loaded, join_uri
+from services.common import ensure_state_loaded, grouped_parquet_path, join_uri
 from config import (
     PQ_DB,
     JOBS_DIR,
@@ -19,25 +19,24 @@ from config import (
     EXPORT_ROW_GROUP_SIZE,
     EXPORT_COMPRESSION,
     BASE_COLUMNS,
+    PARQUET_GROUP_SIZE,
     USE_S3,
     POLARS_S3_OPTIONS,
 )
 
-if USE_S3:
-    PQ_DB = join_uri(PQ_DB)
-    
-def get_chrom_parquet_files(resolution: str, chrom: str) -> List[Path]:
-    chrom_dir = PQ_DB / resolution / chrom
+def get_chrom_parquet_files(resolution: str, chrom: str, chromapi_ids: List[int]) -> List[str]:
+    """Group-shard files that hold the requested samples for this chromosome.
 
-    if not chrom_dir.exists():
-        raise FileNotFoundError(f"No chromosome directory found: {chrom_dir}")
-
-    files = sorted(chrom_dir.glob("*.parquet"))
-
-    if not files:
-        raise FileNotFoundError(f"No parquet files found for {resolution}/{chrom}")
-
-    return files
+    Builds explicit paths (no glob / .exists) so it works on S3 as well as local —
+    the same pattern used by the region / promoter / pixel query services. Only the
+    shards containing the requested ChromAPI_IDs are read.
+    """
+    group_size = PARQUET_GROUP_SIZE[resolution]
+    base = join_uri(PQ_DB, resolution)   # layout is {PQ_DB}/{resolution}/{chrom}/group_NNN.parquet
+    return sorted({
+        grouped_parquet_path(base, chrom, cid, group_size)
+        for cid in chromapi_ids
+    })
 
 def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     ensure_state_loaded()
@@ -80,7 +79,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     value_cols = [v.value for v in req.values]
     columns = BASE_COLUMNS + value_cols
 
-    files = get_chrom_parquet_files(resolution, chrom)
+    files = get_chrom_parquet_files(resolution, chrom, chromapi_ids)
 
     if req.resolve_loci:
         bins = state.BIN_TABLES.get(resolution)
