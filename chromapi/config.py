@@ -41,6 +41,10 @@ META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
 MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
 
+# Home-page "Updates from hicVerse" feed — a plain JSON array edited on the server
+# (no frontend rebuild needed). Override the path with UPDATES_FILE if desired.
+UPDATES_FILE = Path(os.environ.get("UPDATES_FILE") or (META_DIR / "updates.json"))
+
 # --- Sample submission system ---------------------------------------------
 # SQLite write store for community sample submissions (pending curation). Kept
 # separate from the read-only atlas; approved rows are appended to the curation

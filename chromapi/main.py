@@ -18,6 +18,7 @@ from routers import (
     compartments,
     transposable,
     submissions,
+    updates,
 )
 from services import submissions as submissions_service
 
@@ -48,6 +49,7 @@ app = FastAPI(
         {"name": "compartments", "description": "A/B compartment analysis"},
         {"name": "transposable", "description": "Transposable element contact profiles"},
         {"name": "submissions", "description": "Community sample submissions"},
+        {"name": "updates", "description": "Home-page updates feed"},
     ],
 )
 API_PREFIX = "/api/v1"
@@ -69,6 +71,9 @@ app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tag
 
 # Community sample submissions (SQLite-backed; curator-reviewed)
 app.include_router(submissions.router, prefix=f"{API_PREFIX}/submissions", tags=["submissions"])
+
+# Home-page updates feed (file-backed)
+app.include_router(updates.router, prefix=f"{API_PREFIX}/updates", tags=["updates"])
 
 # Prometheus metrics at /metrics (per-endpoint rate/errors/latency). Reachable only
 # on the internal network — Traefik routes /api, so this is not publicly exposed.
