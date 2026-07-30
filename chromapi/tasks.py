@@ -17,54 +17,97 @@ def chromosome_export_task(req_data: dict):
     return result
 
 
-@celery_app.task(name="tasks.loop_annotation_task")
-def loop_annotation_task(
+# --------------------------------------------------------------------------
+# Pixel / loop export — metadata-group selected, Parquet only. Two input modes
+# (a genomic region, or an uploaded BEDPE loop list); both scoped to a sample
+# group and written to {JOBS_DIR}/{job_id}/pixels.parquet.
+# --------------------------------------------------------------------------
+def _resolve_chromapi_ids(atlas_ids: list[str]) -> list[int]:
+    """Map AtlasIDs to ChromAPI_IDs via loaded state (the worker loads state at init)."""
+    from services.common import ensure_metadata_loaded
+    from state import state
+
+    ensure_metadata_loaded()
+    mapping = state.SAMPLE_TO_ID or {}
+    return [int(mapping[a]) for a in atlas_ids if a in mapping]
+
+
+@celery_app.task(name="tasks.pixel_region_export_task")
+def pixel_region_export_task(
+    job_id: str,
+    atlas_ids: list[str],
+    chrom: str,
+    start: int,
+    end: int,
+    resolution: str,
+) -> dict:
+    from config import EXPORT_COMPRESSION, JOBS_DIR
+    from services.region import query_region_contacts
+
+    logger.info("Starting pixel region export job_id=%s chrom=%s", job_id, chrom)
+    job_dir = Path(JOBS_DIR) / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    out_path = job_dir / "pixels.parquet"
+
+    df = query_region_contacts(
+        chrom=chrom, start=start, end=end,
+        samples=atlas_ids, resolution=resolution, format="long",
+    )
+    if df.is_empty():
+        raise ValueError("Export produced zero rows for this region/group.")
+
+    df.write_parquet(out_path, compression=EXPORT_COMPRESSION)
+    logger.info("Finished pixel region export job_id=%s n_rows=%d", job_id, df.height)
+    return {
+        "job_id": job_id,
+        "mode": "region",
+        "chrom": chrom,
+        "resolution": resolution,
+        "n_rows": df.height,
+        "n_samples": int(df["AtlasID"].n_unique()),
+        "file": out_path.name,
+    }
+
+
+@celery_app.task(name="tasks.pixel_loop_export_task")
+def pixel_loop_export_task(
     job_id: str,
     input_path: str,
+    atlas_ids: list[str],
     chrom: str,
     resolution: str,
 ) -> dict:
     from config import JOBS_DIR
     from services.loop_input import read_and_validate_bedpe
-    from services.loops import query_loops_bedpe_chr_to_chunks, finalize_loop_annotation_job
+    from services.loops import query_loops_bedpe_chr_to_chunks, _merge_loop_chunks_to_parquet
 
-    logger.info("Starting loop annotation task job_id=%s chrom=%s", job_id, chrom)
-
+    logger.info("Starting pixel loop export job_id=%s chrom=%s", job_id, chrom)
     job_dir = Path(JOBS_DIR) / job_id
     chunk_dir = job_dir / "chunks"
-    output_dir = job_dir / "outputs"
+    out_path = job_dir / "pixels.parquet"
+    job_dir.mkdir(parents=True, exist_ok=True)
 
-    loops_df = read_and_validate_bedpe(
-        path=Path(input_path),
-        chrom=chrom,
-        max_loops=1000,
-    )
+    chromapi_ids = _resolve_chromapi_ids(atlas_ids)
+    if not chromapi_ids:
+        raise ValueError("No known samples in the selected group.")
 
+    loops_df = read_and_validate_bedpe(path=Path(input_path), chrom=chrom, max_loops=1000)
     summary_df = query_loops_bedpe_chr_to_chunks(
-        loops_df=loops_df,
-        chrom=chrom,
-        out_dir=chunk_dir,
-        resolution=resolution,
-        max_keys_per_chunk=4000,
+        loops_df=loops_df, chrom=chrom, out_dir=chunk_dir,
+        resolution=resolution, chromapi_ids=chromapi_ids,
     )
+    if summary_df.height == 0:
+        raise ValueError("Export produced zero rows (no contacts for these loops/samples).")
 
-    finalize_loop_annotation_job(
-        chunk_dir=chunk_dir,
-        output_dir=output_dir,
-        summary_df=summary_df,
-        job_id=job_id,
-        chrom=chrom,
-        resolution=resolution,
-    )
-
-    n_rows = int(summary_df["n_rows_written"].sum()) if summary_df.height > 0 else 0
-    logger.info("Finished loop annotation task job_id=%s n_rows=%d", job_id, n_rows)
-
+    _merge_loop_chunks_to_parquet(chunk_dir, out_path)
+    n_rows = int(summary_df["n_rows_written"].sum())
+    logger.info("Finished pixel loop export job_id=%s n_rows=%d", job_id, n_rows)
     return {
         "job_id": job_id,
+        "mode": "loops",
         "chrom": chrom,
         "resolution": resolution,
-        "n_chunks": summary_df.height,
-        "n_rows_total": n_rows,
+        "n_rows": n_rows,
+        "n_samples": len(chromapi_ids),
+        "file": out_path.name,
     }
-

@@ -304,6 +304,7 @@ def query_loops_bedpe_chr_to_chunks(
     out_dir: str | Path,
     resolution: Literal["10kbp"] = "10kbp",
     max_keys_per_chunk: int = 4000,
+    chromapi_ids: list[int] | None = None,
 ) -> pl.DataFrame:
     validate_resolution(resolution)
 
@@ -344,7 +345,7 @@ def query_loops_bedpe_chr_to_chunks(
             if loop_keys.is_empty():
                 continue
 
-            part = (
+            scan = (
                 pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
                 .select(
                     [
@@ -360,7 +361,12 @@ def query_loops_bedpe_chr_to_chunks(
                     ]
                 )
                 .filter(pl.col("band_id") == int(band_id_value))
-                .join(
+            )
+            # Restrict to the selected sample group (metadata-chosen). None = all samples.
+            if chromapi_ids is not None:
+                scan = scan.filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
+            part = (
+                scan.join(
                     loop_keys.lazy(),
                     on=["BinID1", "BinID2", "dist", "band_id", "band_bucket"],
                     how="inner",

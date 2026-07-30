@@ -65,9 +65,9 @@ app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tag
 app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"])
 app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
-# Pixel export (BEDPE loop / pixel list → contacts) — sibling of chromosome export under /exports.
-# The internal module is still named `loops` (the implementation is loop annotation); only the
-# public surface is presented as "pixel export".
+# Pixel export — metadata-group selected, Parquet only. Two input modes: /region and
+# /loops (BEDPE). Sibling of chromosome export under /exports. The internal module is
+# still named `loops` for historical reasons.
 app.include_router(loops.router, prefix=f"{API_PREFIX}/exports/pixels", tags=["exports"])
 app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
 
