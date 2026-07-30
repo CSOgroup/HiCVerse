@@ -53,8 +53,12 @@ services:
       - "CACHE_ENABLED=${CACHE_ENABLED:-true}"
       - "DATA_VERSION=${DATA_VERSION:-1}"
       # Export API-key gating. Empty EXPORT_API_KEYS => gating off (endpoints open).
+      # Same-origin web-UI traffic is always exempt; keys apply to external callers.
       - "EXPORT_API_KEYS=${EXPORT_API_KEYS:-}"
       - "EXPORT_DAILY_QUOTA=${EXPORT_DAILY_QUOTA:-50}"
+      - "API_READ_RATE_LIMIT=${API_READ_RATE_LIMIT:-120}"
+      # Extra trusted UI origins (host[:port], comma-sep) beyond same-Host — e.g. localhost:4200.
+      - "TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"

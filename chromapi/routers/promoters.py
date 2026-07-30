@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.security import require_read_key
 from state import AppState, get_app_state, state
 from services import promoters
 
@@ -54,6 +55,7 @@ def filter_samples_from_metadata(
         "Query promoter contacts involving promoter bins "
         "for a specified gene across selected samples."
     ),
+    dependencies=[Depends(require_read_key)],
 )
 async def query_promoters_high_res(
     gene_id: str = Query(...),
@@ -204,6 +206,7 @@ async def query_promoter_profile(
         "Returns per-sample, per-bin log2 KR_OE values for heatmap visualization "
         "with metadata annotations (cell lineage, cell type) per sample."
     ),
+    dependencies=[Depends(require_read_key)],
 )
 async def query_promoter_heatmap(
     gene_id: str = Query(...),

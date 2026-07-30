@@ -2,10 +2,11 @@
 API endpoints for querying genomic region contact interactions and local Hi-C neighborhoods.
 """
 from typing import Union, List, Literal
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from core.limits import light_semaphore, heavy_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.security import require_read_key
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
 from services.common import filter_group_samples
@@ -27,6 +28,8 @@ router = APIRouter(tags=["regions"])
     "/regionSlice",
     summary="Query contact interactions for a genomic region",
     description="Fetch contact interaction data for a genomic region across one or more samples.",
+    # Heavy read: UI (same-origin) is exempt; external callers need a key when gating is on.
+    dependencies=[Depends(require_read_key)],
 )
 async def region_query(
     chrom: str,
@@ -80,6 +83,7 @@ async def region_query(
         "groups of samples and return both as log2-median KR OE matrices for "
         "split-diamond visualisation."
     ),
+    dependencies=[Depends(require_read_key)],
 )
 async def compare_groups(
     chrom: str = Query(...),

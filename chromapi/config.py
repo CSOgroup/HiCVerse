@@ -90,6 +90,15 @@ DATA_VERSION = os.environ.get("DATA_VERSION") or "1"
 EXPORT_API_KEYS = os.environ.get("EXPORT_API_KEYS") or ""
 # Per-key daily export-submission quota (enforced via the Redis rate limiter).
 EXPORT_DAILY_QUOTA = int(os.environ.get("EXPORT_DAILY_QUOTA") or "50")
+# Per-key per-minute rate limit for gated heavy READ endpoints (external callers only).
+API_READ_RATE_LIMIT = int(os.environ.get("API_READ_RATE_LIMIT") or "120")
+# Extra origins (host[:port], comma-separated) treated as the trusted web UI in
+# addition to same-Host requests — e.g. "localhost:4200" for `ng serve`. The gate
+# exempts same-origin browser traffic so the frontend needs no key; empty = same-Host only.
+TRUSTED_ORIGINS = os.environ.get("TRUSTED_ORIGINS") or ""
+
+# Max samples a metadata-selected pixel/loop export may resolve to (hard cap per query).
+MAX_PIXEL_EXPORT_SAMPLES = int(os.environ.get("MAX_PIXEL_EXPORT_SAMPLES") or "200")
 
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000

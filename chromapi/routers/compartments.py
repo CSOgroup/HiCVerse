@@ -1,7 +1,7 @@
 """
 API endpoints for fetching subcompartment annotations for genomic regions or whole chromosomes.
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import Literal, List
 
@@ -9,6 +9,7 @@ from services import subcomp as comp_service
 from services.common import filter_group_samples
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.security import require_read_key
 
 router = APIRouter(tags=["compartments"])
 
@@ -87,6 +88,7 @@ async def subcomp_region(
         "resolution. Results can be returned as JSON or downloaded as CSV."
     ),
     response_description="Whole-chromosome subcompartment matrix.",
+    dependencies=[Depends(require_read_key)],
 )
 async def subcomp_chrom(
     chrom: str = Query(
