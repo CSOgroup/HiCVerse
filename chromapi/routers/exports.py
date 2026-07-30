@@ -7,12 +7,13 @@ once the task reaches 'success'.
 from pathlib import Path
 from celery.result import AsyncResult
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from worker import celery_app
 from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
+from core.security import require_export_key
 from config import JOBS_DIR
 
 JOBS_DIR = Path(JOBS_DIR)
@@ -25,10 +26,11 @@ router = APIRouter(tags=["exports"])
     description=(
         "Queue an asynchronous Celery task to export all contacts for a given "
         "chromosome and sample set as a Parquet file. Returns a task_id that "
-        "can be polled via GET /exports/chromosome/{task_id}."
+        "can be polled via GET /exports/chromosome/{task_id}. Requires an API key "
+        "(X-API-Key header) when export gating is enabled; subject to a daily quota."
     ),
 )
-def export_chromosome(req: ChromosomeExportRequest):
+def export_chromosome(req: ChromosomeExportRequest, owner: str = Depends(require_export_key)):
     task = chromosome_export_task.delay(req.model_dump())
 
     return {

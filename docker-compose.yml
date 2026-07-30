@@ -30,6 +30,9 @@ services:
       - "traefik.http.routers.frontend.entrypoints=web"
       - "traefik.http.routers.frontend.priority=1"
       - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      # gzip at the edge (defined on the chromapi service labels). Compresses the
+      # large JSON/HTML payloads on the wire — cheap CPU on Traefik (Go), none on Python.
+      - "traefik.http.routers.frontend.middlewares=hv-compress"
 
   chromapi:
     build:
@@ -45,6 +48,13 @@ services:
       # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
       - "SUB_PQ=${SUB_PQ:-}"
       - "REDIS_URL=redis://redis:6379/0"
+      # Response cache + rate limiter (separate Redis instance — see redis-cache below).
+      - "CACHE_REDIS_URL=${CACHE_REDIS_URL:-redis://redis-cache:6379/0}"
+      - "CACHE_ENABLED=${CACHE_ENABLED:-true}"
+      - "DATA_VERSION=${DATA_VERSION:-1}"
+      # Export API-key gating. Empty EXPORT_API_KEYS => gating off (endpoints open).
+      - "EXPORT_API_KEYS=${EXPORT_API_KEYS:-}"
+      - "EXPORT_DAILY_QUOTA=${EXPORT_DAILY_QUOTA:-50}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -77,8 +87,12 @@ services:
       - "traefik.http.routers.chromapi.entrypoints=web"
       - "traefik.http.routers.chromapi.priority=10"
       - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
+      # gzip middleware definition (shared; also referenced by the frontend router).
+      - "traefik.http.routers.chromapi.middlewares=hv-compress"
+      - "traefik.http.middlewares.hv-compress.compress=true"
     depends_on:
       - redis
+      - redis-cache
 
   redis:
     image: redis:7-alpine
@@ -94,6 +108,27 @@ services:
       --save ""
       --appendonly no
     mem_limit: ${REDIS_MEM_LIMIT:-3g}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: hicverse-redis-cache
+    restart: unless-stopped
+    # Response cache + rate-limit counters — SEPARATE from the broker above. This one
+    # is evictable (allkeys-lru): a full cache silently drops cold entries instead of
+    # refusing writes. Never point the Celery broker (REDIS_URL) at this instance, and
+    # never point the cache (CACHE_REDIS_URL) at the noeviction broker.
+    command: >
+      redis-server
+      --maxmemory ${REDIS_CACHE_MAXMEMORY:-512mb}
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    mem_limit: ${REDIS_CACHE_MEM_LIMIT:-1g}
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s

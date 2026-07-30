@@ -69,6 +69,28 @@ NCBI_EMAIL = os.environ.get("NCBI_EMAIL") or ""
 CURATOR_API_KEY = os.environ.get("CURATOR_API_KEY") or ""
 # Daily cap on AI-completion calls (crude abuse/cost guard; in-memory per process).
 COMPLETION_DAILY_LIMIT = int(os.environ.get("COMPLETION_DAILY_LIMIT") or "200")
+
+# --- Response cache + rate limiter (Redis) --------------------------------
+# A SEPARATE Redis instance from the Celery broker: the broker runs noeviction
+# (never drop a queued task), whereas the cache must be evictable (allkeys-lru).
+# Sharing one instance would let a full cache block broker writes. Both the
+# response cache and the API-key rate-limit counters live here. Everything is
+# fail-open: any cache/limiter error degrades to "no cache / allow", never a 500.
+CACHE_REDIS_URL = os.environ.get("CACHE_REDIS_URL") or "redis://redis-cache:6379/0"
+CACHE_ENABLED = (os.environ.get("CACHE_ENABLED", "true").lower() in ("1", "true", "yes"))
+CACHE_TTL_DEFAULT = int(os.environ.get("CACHE_TTL_DEFAULT") or "900")  # 15 min
+# Bumped on each data release to invalidate every cached response at once — it is
+# baked into the cache-key namespace (hv:cache:v{DATA_VERSION}:...).
+DATA_VERSION = os.environ.get("DATA_VERSION") or "1"
+
+# --- API-key gating for exports -------------------------------------------
+# Registry of keys that may submit export jobs, as "key1:owner1,key2:owner2".
+# Empty => gating is OFF (endpoints stay open, logged once) so this can be rolled
+# out before keys are provisioned; set the var to switch enforcement on.
+EXPORT_API_KEYS = os.environ.get("EXPORT_API_KEYS") or ""
+# Per-key daily export-submission quota (enforced via the Redis rate limiter).
+EXPORT_DAILY_QUOTA = int(os.environ.get("EXPORT_DAILY_QUOTA") or "50")
+
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 

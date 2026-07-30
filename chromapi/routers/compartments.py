@@ -8,6 +8,7 @@ from typing import Literal, List
 from services import subcomp as comp_service
 from services.common import filter_group_samples
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
+from core.cache import cached_json, make_key
 
 router = APIRouter(tags=["compartments"])
 
@@ -145,35 +146,44 @@ async def rank_profile(
     AtlasSampleType: str | None = Query(None),
 ):
     try:
-        samples = filter_group_samples(
-            AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
-        )
-        if not samples:
-            raise HTTPException(400, "No samples matched the filters")
+        key = make_key("rank_profile", {
+            "chrom": chrom, "resolution": resolution, "start": start, "end": end,
+            "filters": [AtlasCellLineage, AtlasCellType, AtlasOrgan,
+                        DiseaseType, CancerType, AtlasSampleType],
+        })
 
-        # Light: ~0.9s and ~400 KB even at n=426.
-        df, n_matched = await run_guarded(
-            light_semaphore,
-            lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
-        )
+        async def _compute():
+            samples = filter_group_samples(
+                AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
+            )
+            if not samples:
+                raise HTTPException(400, "No samples matched the filters")
 
-        if n_matched == 0:
-            raise HTTPException(
-                404,
-                "No subcompartment data found for matching samples at this resolution.",
+            # Light: ~0.9s and ~400 KB even at n=426.
+            df, n_matched = await run_guarded(
+                light_semaphore,
+                lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
             )
 
-        return {
-            "chrom": chrom,
-            "resolution": resolution,
-            "label": _rank_label(
-                lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
-                disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
-            ),
-            "n_samples": len(samples),
-            "n_matched": n_matched,
-            "data": df.to_dicts() if not df.is_empty() else [],
-        }
+            if n_matched == 0:
+                raise HTTPException(
+                    404,
+                    "No subcompartment data found for matching samples at this resolution.",
+                )
+
+            return {
+                "chrom": chrom,
+                "resolution": resolution,
+                "label": _rank_label(
+                    lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
+                    disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
+                ),
+                "n_samples": len(samples),
+                "n_matched": n_matched,
+                "data": df.to_dicts() if not df.is_empty() else [],
+            }
+
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise

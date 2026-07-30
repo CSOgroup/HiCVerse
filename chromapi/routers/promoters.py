@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 
 from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
+from core.cache import cached_json, make_key
 from state import AppState, get_app_state, state
 from services import promoters
 
@@ -129,55 +130,66 @@ async def query_promoter_profile(
             400,
             f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}",
         )
-    sample_list = filter_samples_from_metadata(
-        state=state,
-        AtlasSampleType=AtlasSampleType,
-        AtlasCellLineage=AtlasCellLineage,
-        AtlasCellType=AtlasCellType,
-        DiseaseType=DiseaseType,
-        CancerType=CancerType,
-        AtlasOrgan=AtlasOrgan,
-    )
 
-    if not sample_list:
-        raise HTTPException(
-            404,
-            "No samples found for selected metadata filters",
-        )
-
-    if len(sample_list) > MAX_PIXEL_QUERY_SIZE:
-        raise HTTPException(
-            400,
-            f"Too many matching samples: {len(sample_list)}. Max {MAX_PIXEL_QUERY_SIZE}. "
-            "Please add more specific filters.",
-        )
+    key = make_key("query_promoter_profile", {
+        "gene_id": gene_id,
+        "max_bin_distance": max_bin_distance,
+        "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
+                    DiseaseType, CancerType, AtlasOrgan],
+    })
 
     try:
-        # Light: aggregated profile — ~2s and a ~40 KB payload even at n=426.
-        df = await run_guarded(
-            light_semaphore,
-            promoters.query_promoter_contact_profile,
-            gene_id=gene_id,
-            samples=sample_list,
-            max_bin_distance=max_bin_distance,
-        )
+        async def _compute():
+            sample_list = filter_samples_from_metadata(
+                state=state,
+                AtlasSampleType=AtlasSampleType,
+                AtlasCellLineage=AtlasCellLineage,
+                AtlasCellType=AtlasCellType,
+                DiseaseType=DiseaseType,
+                CancerType=CancerType,
+                AtlasOrgan=AtlasOrgan,
+            )
 
-        return {
-            "gene_id": gene_id,
-            "filters": {
-                "AtlasSampleType": AtlasSampleType,
-                "AtlasCellLineage": AtlasCellLineage,
-                "AtlasCellType": AtlasCellType,
-                "DiseaseType": DiseaseType,
-                "CancerType": CancerType,
-                "AtlasOrgan": AtlasOrgan,
-            },
-            "n_samples": len(sample_list),
-            "samples": sample_list,
-            "max_bin_distance": max_bin_distance,
-            "n_bins": df.height,
-            "data": df.to_dicts(),
-        }
+            if not sample_list:
+                raise HTTPException(
+                    404,
+                    "No samples found for selected metadata filters",
+                )
+
+            if len(sample_list) > MAX_PIXEL_QUERY_SIZE:
+                raise HTTPException(
+                    400,
+                    f"Too many matching samples: {len(sample_list)}. Max {MAX_PIXEL_QUERY_SIZE}. "
+                    "Please add more specific filters.",
+                )
+
+            # Light: aggregated profile — ~2s and a ~40 KB payload even at n=426.
+            df = await run_guarded(
+                light_semaphore,
+                promoters.query_promoter_contact_profile,
+                gene_id=gene_id,
+                samples=sample_list,
+                max_bin_distance=max_bin_distance,
+            )
+
+            return {
+                "gene_id": gene_id,
+                "filters": {
+                    "AtlasSampleType": AtlasSampleType,
+                    "AtlasCellLineage": AtlasCellLineage,
+                    "AtlasCellType": AtlasCellType,
+                    "DiseaseType": DiseaseType,
+                    "CancerType": CancerType,
+                    "AtlasOrgan": AtlasOrgan,
+                },
+                "n_samples": len(sample_list),
+                "samples": sample_list,
+                "max_bin_distance": max_bin_distance,
+                "n_bins": df.height,
+                "data": df.to_dicts(),
+            }
+
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise
@@ -209,73 +221,83 @@ async def query_promoter_heatmap(
     if max_bin_distance > MAX_BIN_DISTANCE:
         raise HTTPException(400, f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}")
 
-    sample_list = filter_samples_from_metadata(
-        state=state,
-        AtlasSampleType=AtlasSampleType,
-        AtlasCellLineage=AtlasCellLineage,
-        AtlasCellType=AtlasCellType,
-        DiseaseType=DiseaseType,
-        CancerType=CancerType,
-        AtlasOrgan=AtlasOrgan,
-    )
-
-    if not sample_list:
-        raise HTTPException(404, "No samples found for selected metadata filters")
-
-    if len(sample_list) > MAX_HEATMAP_SAMPLES:
-        raise HTTPException(
-            400,
-            f"Too many matching samples: {len(sample_list)}. Max {MAX_HEATMAP_SAMPLES}. "
-            "Please add more specific filters.",
-        )
-
-    # Total cells drive both the payload size and the browser's SVG render cost,
-    # so bound the product as well as the sample count.
-    n_bins = 2 * max_bin_distance + 1
-    n_cells = len(sample_list) * n_bins
-    if n_cells > MAX_HEATMAP_CELLS:
-        max_dist_allowed = max(1, (MAX_HEATMAP_CELLS // len(sample_list) - 1) // 2)
-        raise HTTPException(
-            400,
-            f"Heatmap too large: {len(sample_list)} samples x {n_bins} bins "
-            f"= {n_cells:,} cells (max {MAX_HEATMAP_CELLS:,}). "
-            f"Either narrow the filters or reduce max_bin_distance to "
-            f"{max_dist_allowed} or less.",
-        )
+    key = make_key("query_promoter_heatmap", {
+        "gene_id": gene_id,
+        "max_bin_distance": max_bin_distance,
+        "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
+                    DiseaseType, CancerType, AtlasOrgan],
+    })
 
     try:
-        # Heavy: per-sample matrix — ~4.4s and a 19.9 MB payload at n=426.
-        df = await run_guarded(
-            heavy_semaphore,
-            promoters.query_promoter_sample_heatmap,
-            gene_id=gene_id,
-            samples=sample_list,
-            max_bin_distance=max_bin_distance,
-        )
+        async def _compute():
+            sample_list = filter_samples_from_metadata(
+                state=state,
+                AtlasSampleType=AtlasSampleType,
+                AtlasCellLineage=AtlasCellLineage,
+                AtlasCellType=AtlasCellType,
+                DiseaseType=DiseaseType,
+                CancerType=CancerType,
+                AtlasOrgan=AtlasOrgan,
+            )
 
-        if df.is_empty():
-            raise HTTPException(404, f"No contacts found for gene '{gene_id}' with the selected filters.")
+            if not sample_list:
+                raise HTTPException(404, "No samples found for selected metadata filters")
 
-        meta_cols = [c for c in ["AtlasID", "AtlasCellLineage", "AtlasCellType", "AtlasSampleType",
-                                  "DiseaseType", "CancerType", "AtlasOrgan"]
-                     if c in state.M_main.columns]
-        meta = state.M_main.select(meta_cols).unique(subset=["AtlasID"])
-        df = df.join(meta, on="AtlasID", how="left")
+            if len(sample_list) > MAX_HEATMAP_SAMPLES:
+                raise HTTPException(
+                    400,
+                    f"Too many matching samples: {len(sample_list)}. Max {MAX_HEATMAP_SAMPLES}. "
+                    "Please add more specific filters.",
+                )
 
-        return {
-            "gene_id": gene_id,
-            "filters": {
-                "AtlasSampleType": AtlasSampleType,
-                "AtlasCellLineage": AtlasCellLineage,
-                "AtlasCellType": AtlasCellType,
-                "DiseaseType": DiseaseType,
-                "CancerType": CancerType,
-                "AtlasOrgan": AtlasOrgan,
-            },
-            "n_samples": df["AtlasID"].n_unique(),
-            "max_bin_distance": max_bin_distance,
-            "data": df.to_dicts(),
-        }
+            # Total cells drive both the payload size and the browser's SVG render cost,
+            # so bound the product as well as the sample count.
+            n_bins = 2 * max_bin_distance + 1
+            n_cells = len(sample_list) * n_bins
+            if n_cells > MAX_HEATMAP_CELLS:
+                max_dist_allowed = max(1, (MAX_HEATMAP_CELLS // len(sample_list) - 1) // 2)
+                raise HTTPException(
+                    400,
+                    f"Heatmap too large: {len(sample_list)} samples x {n_bins} bins "
+                    f"= {n_cells:,} cells (max {MAX_HEATMAP_CELLS:,}). "
+                    f"Either narrow the filters or reduce max_bin_distance to "
+                    f"{max_dist_allowed} or less.",
+                )
+
+            # Heavy: per-sample matrix — ~4.4s and a 19.9 MB payload at n=426.
+            df = await run_guarded(
+                heavy_semaphore,
+                promoters.query_promoter_sample_heatmap,
+                gene_id=gene_id,
+                samples=sample_list,
+                max_bin_distance=max_bin_distance,
+            )
+
+            if df.is_empty():
+                raise HTTPException(404, f"No contacts found for gene '{gene_id}' with the selected filters.")
+
+            meta_cols = [c for c in ["AtlasID", "AtlasCellLineage", "AtlasCellType", "AtlasSampleType",
+                                      "DiseaseType", "CancerType", "AtlasOrgan"]
+                         if c in state.M_main.columns]
+            meta = state.M_main.select(meta_cols).unique(subset=["AtlasID"])
+            df = df.join(meta, on="AtlasID", how="left")
+
+            return {
+                "gene_id": gene_id,
+                "filters": {
+                    "AtlasSampleType": AtlasSampleType,
+                    "AtlasCellLineage": AtlasCellLineage,
+                    "AtlasCellType": AtlasCellType,
+                    "DiseaseType": DiseaseType,
+                    "CancerType": CancerType,
+                    "AtlasOrgan": AtlasOrgan,
+                },
+                "n_samples": df["AtlasID"].n_unique(),
+                "max_bin_distance": max_bin_distance,
+                "data": df.to_dicts(),
+            }
+
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise

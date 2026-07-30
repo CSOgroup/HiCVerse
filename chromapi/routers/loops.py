@@ -11,12 +11,13 @@ from pathlib import Path
 import uuid
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
 
 from services.loop_input import read_and_validate_bedpe
 from tasks import loop_annotation_task
 from worker import celery_app
+from core.security import require_export_key
 from config import JOBS_DIR
 
 router = APIRouter()
@@ -40,6 +41,7 @@ async def annotate_loops_bedpe(
     file: UploadFile = File(...),
     chrom: str = Form(...),
     resolution: str = Form("10kbp"),
+    owner: str = Depends(require_export_key),
 ):
     if chrom != "chr1":
         raise HTTPException(status_code=400, detail="Currently only chr1 is supported")
