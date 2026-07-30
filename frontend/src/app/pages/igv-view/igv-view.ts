@@ -3,6 +3,7 @@ import { MetadataService } from '../../services/metadata.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { GenomeBrowserComponent, BrowserTrack, RegionChangeEvent, AnnBar } from '../../components/genome-browser/genome-browser';
 
@@ -61,7 +62,7 @@ type MetadataRow = {
 @Component({
   selector: 'app-igv-view',
   standalone: true,
-  imports: [CommonModule, FormsModule, GenomeBrowserComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GenomeBrowserComponent],
   templateUrl: './igv-view.html',
   styleUrl: './igv-view.css',
 })

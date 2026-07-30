@@ -3,10 +3,13 @@
     <p class="eyebrow">Scientific Data Portal</p>
     <h1>Hi-C Verse</h1>
     <p class="subtitle">
-      A modular web platform for exploring, querying and downloading Hi-C data. Integrated with subcompartment annotations and consenus TADs (<a href="https://tadshop.unil.ch" target="_blank" rel="noopener">see TADshop for more</a>) over a single <b>standardized and curated resource.</b> </p>
+      A modular web platform for exploring, querying and downloading Hi-C data.
+    </p>
     <div class="hero-actions">
       <a routerLink="/about" class="btn btn-secondary">About</a>
-      <a routerLink="/collection" class="btn btn-primary">Collection</a>
+      <a routerLink="/collection" class="btn btn-secondary">Collection</a>
+      <a routerLink="/visualize" class="btn btn-primary">Visualize</a>
+      <a href="https://tadshop.unil.ch" target="_blank" rel="noopener" class="btn btn-tadshop">TADshop ↗</a>
     </div>
   </div>
   <div class="hero-panel">
@@ -48,8 +51,9 @@
     <div id="atlas-universe" class="universe-plot"></div>
   </div>
 </section>
+<!-- Feature cards hidden for now (@if(false) keeps them wired for easy restore). -->
+@if (false) {
 <section class="section">
-
   <div class="features-grid">
   @for (feature of features; track feature.title) {
     <div class="feature-card">
@@ -68,31 +72,25 @@
     }
   </div>
 </section>
+}
 
-<section class="section split-section">
-  <div class="info-card">
-    <h2>Available now</h2>
-    <div class="chip-row">
-      <span
-	class="chip"
-	*ngFor="let chip of shippedBlocks"
-	[style.background]="chip.color"
-	[style.color]="'#fff'"
-	>
-	{{ chip.label }}
-      </span>
-    </div>
+<!-- ── Updates from hicVerse (fed from /api/v1/updates) ── -->
+<section class="section">
+  <div class="section-header">
+    <h2>Updates from hicVerse</h2>
   </div>
-
-  <div class="info-card">
-    <h2>In development</h2>
-    <div class="chip-row">
-      <span
-	class="chip planned"
-	*ngFor="let chip of plannedBlocks"
-	>
-	{{ chip.label }}
-      </span>
-    </div>
+  <div class="updates-list">
+    @for (u of updates(); track u.title) {
+      <div class="update-item">
+        <span class="update-date">{{ u.date }}</span>
+        <div class="update-body">
+          <h3>{{ u.title }}</h3>
+          <p>{{ u.text }}</p>
+        </div>
+      </div>
+    }
+    @if (updates().length === 0) {
+      <p class="update-empty">No updates yet — check back soon.</p>
+    }
   </div>
 </section>

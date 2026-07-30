@@ -1,6 +1,6 @@
 <div class="chromapi-page">
   <section class="hero">
-    <h1>API query dashboard</h1>
+    <h1>Query dashboard</h1>
     <h2>FastAPI for 3D genomic contact queries</h2>
 
     <p>
@@ -10,49 +10,6 @@
   </section>
 
   <div class="content">
-    <section class="section">
-      <details>
-	<summary>
-	  <span>How it works</span>
-	  <small>Supported query modes and input formats</small>
-	</summary>
-
-	<div class="tool-body">
-	  <p>
-            chromAPI currently supports two main web functionalities:
-            <strong>loop extraction</strong> and <strong>chromosome export</strong>.
-            Additional services are available through programmatic access.
-	  </p>
-
-	  <p>
-            <strong>Loop extraction</strong> allows users to upload their own loop
-            lists in BEDPE/TSV format and retrieve contact data for those loops
-            across all samples in the atlas.
-	  </p>
-
-	  <p>
-            <strong>Chromosome export</strong> allows users to export all cis counts
-            for a selected chromosome using one of the available values:
-            raw counts, balanced counts, or balanced observed/expected counts.
-            Supported resolutions are 10kbp, 50kbp, and 100kbp.
-	  </p>
-
-	  <p>
-            Current chromosome export limits are:
-            <strong>10kbp</strong> up to 20 samples,
-            <strong>50kbp</strong> up to 100 samples,
-            and <strong>100kbp</strong> up to 200 samples.
-	  </p>
-
-	  <p>
-            Required loop input columns:
-            <code>chrom1</code>, <code>start1</code>, <code>end1</code>,
-            <code>chrom2</code>, <code>start2</code>, <code>end2</code>.
-            Optional: <code>loopID</code>.
-	  </p>
-	</div>
-      </details>
-    </section>
 
     <!-- ── Tool gallery ── -->
     <div *ngIf="activeTool() === null" class="tool-gallery">
@@ -120,8 +77,8 @@
     <section class="card tool-panel">
   <details>
     <summary>
-      <span>Loop extraction</span>
-      <small>Upload BEDPE/TSV and annotate loops</small>
+      <span>Pixel export</span>
+      <small>Extract contacts for given pixels (e.g. loop anchors)</small>
     </summary>
 
     <div class="tool-body">     
@@ -177,8 +134,8 @@
       </div>
 
       <div class="actions">
-        <button type="button" (click)="submit()" [disabled]="isSubmitting">
-          {{ isSubmitting ? 'Submitting...' : 'Run annotation' }}
+        <button type="button" class="btn-pixel" (click)="submit()" [disabled]="isSubmitting">
+          {{ isSubmitting ? 'Submitting...' : 'Extract contacts' }}
         </button>
 
         <button
@@ -234,7 +191,7 @@
 
 	<div class="tool-body">
 	  <p class="muted">
-            Export cis chromatin contacts for a selected chromosome across selected samples.
+            Export contacts for a given chromosome.
 	  </p>
 
 	  <ul class="hint-list">
@@ -462,6 +419,7 @@
 	  <div class="actions">
             <button
               type="button"
+              class="btn-export"
               (click)="exportChromosome()"
               [disabled]="isExporting"
               >

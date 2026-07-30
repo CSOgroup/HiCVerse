@@ -1,6 +1,6 @@
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { HiglassEmbedComponent } from '../../components/higlass-embed/higlass-embed';
@@ -26,7 +26,7 @@ function shortUid(): string {
 @Component({
   selector: 'app-higlass-viewer',
   standalone: true,
-  imports: [FormsModule, NgFor, NgIf, HiglassEmbedComponent],
+  imports: [FormsModule, NgFor, NgIf, RouterLink, HiglassEmbedComponent],
   templateUrl: './higlass-viewer.html',
   styleUrl: './higlass-viewer.css',
 })

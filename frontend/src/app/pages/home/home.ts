@@ -1,8 +1,11 @@
 import { Component, OnInit, OnDestroy, signal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { NgIf, NgFor } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
+
+type UpdateEntry = { date: string; title: string; text: string };
 
 type UniverseRow = {
     AtlasID: string;
@@ -34,7 +37,9 @@ type UniversePoint = UniverseRow & {
 })
 export class Home implements OnInit, OnDestroy {
     private metadataService = inject(MetadataService);
+    private http = inject(HttpClient);
     stats = signal<{ label: string; value: string; icon?: string }[]>([]);
+    updates = signal<UpdateEntry[]>([]);
 
     loadingUniverse = false;
     universeError = '';
@@ -68,7 +73,7 @@ export class Home implements OnInit, OnDestroy {
     features: Feature[] = [
 	{
 	    title: 'ChromAPI',
-	    text: 'FastAPI for cohort queries acorss 800 contact maps. Modern data engineering for Hi-C data, powered by:',
+	    text: 'FastAPI for cohort queries across 800 contact maps. Modern data engineering for Hi-C data, powered by:',
 	    icon: '⚙️',
 	    logos: ['assets/logos/polars.svg', 'assets/logos/parquet-logo.png']
 	},
@@ -86,25 +91,18 @@ export class Home implements OnInit, OnDestroy {
 	}
     ];
 
-    // Shipped and available now.
-    shippedBlocks = [
-	{ label: 'Hi-C Collection browser',               color: '#9333ea' },
-	{ label: 'Fully integrated curation',             color: '#d946ef' },
-	{ label: 'Subcompartment visualization with IGV', color: '#ff8f6b' },
-	{ label: 'Downloadable mcool files',              color: '#38bdf8' },
-	{ label: 'HiGlass contact map viewer',            color: '#9333ea' },
-	{ label: 'chromAPI: programmatic access',         color: '#d946ef' },
-	{ label: 'chromAPI: cohort visualization',        color: '#38bdf8' },
-    ];
-
-    // Still in development — not yet available.
-    plannedBlocks = [
-	{ label: 'NextFlow pipeline release', color: '#9333ea' },
-    ];
-
-
     ngOnInit(): void {
 	this.loadUniverse();
+	this.loadUpdates();
+    }
+
+    /** Load the "Updates from hicVerse" feed. Fed from /api/v1/updates (a server-side
+        JSON file), so news can be posted without rebuilding the frontend. */
+    private loadUpdates(): void {
+	this.http.get<UpdateEntry[]>('/api/v1/updates').subscribe({
+	    next: (data) => this.updates.set(Array.isArray(data) ? data : []),
+	    error: () => this.updates.set([]),
+	});
     }
 
     loadUniverse(): void {

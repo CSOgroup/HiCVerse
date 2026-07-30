@@ -75,12 +75,12 @@ export class ChromapiComponent {
       {
         key: 'export',
         title: 'Chromosome Export',
-        description: 'Export a whole chromosome contact map across a selected set of samples as Parquet.',
+        description: 'Export contacts for a given chromosome.',
       },
       {
         key: 'loops',
-        title: 'Pixel & Loop Annotation',
-        description: 'Upload loops (BEDPE) and annotate them with contact values across the atlas.',
+        title: 'Pixel export',
+        description: 'Extract contacts for given pixels (e.g. loop anchors).',
       },
     ];
 
