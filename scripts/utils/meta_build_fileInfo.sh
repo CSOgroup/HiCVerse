@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a metadata table (resolutions, normalizations, chromosomes) for .hic or .mcool files.
+# Build a metadata table (resolutions, normalizations, chromosomes, chrom sizes) for .hic or .mcool files.
 # Author: Karol Piera
 
 set -euo pipefail
@@ -19,7 +19,10 @@ Usage: $(basename "$0") -i <input_dir> -o <output_tsv> -f <hic|mcool> [-r <res>]
   -h  This help
 
 Output columns (tab-separated):
-  sample_id | filepath | resolutions | normalizations | chromosomes
+  sample_id | filepath | resolutions | normalizations | chromosomes | chromsizes
+
+  chromosomes — comma-separated chrom labels (e.g. chr1,chr2,...)
+  chromsizes  — comma-separated label:size pairs (e.g. chr1:248956422,chr2:242193529,...)
 EOF
     exit 1
 }
@@ -64,7 +67,7 @@ process_file() {
     local file_type=$2
     local chrom_res=$3
 
-    local sample_id filepath query_res resolutions norms chroms
+    local sample_id filepath query_res resolutions norms chroms chromsizes
 
     sample_id=$(basename "$f" ".${file_type}")
     filepath=$(realpath "$f")
@@ -84,8 +87,14 @@ process_file() {
 
     # All chromosomes (unfiltered — use to identify what needs sanitizing)
     chroms=$(hictk dump -t chroms --resolution "$query_res" "$f" \
-        | awk '{print $1}' \
         | sort -V \
+        | awk '{print $1}' \
+        | paste -sd,)
+
+    # Chromosome sizes, paired with their label (name:size,name:size,...)
+    chromsizes=$(hictk dump -t chroms --resolution "$query_res" "$f" \
+        | sort -V \
+        | awk 'BEGIN{OFS=":"} {print $1,$2}' \
         | paste -sd,)
 
     # Normalizations
@@ -93,8 +102,8 @@ process_file() {
         | paste -sd,)
     [[ -z "$norms" ]] && norms="NONE"
 
-    printf '%s\t%s\t%s\t%s\n' \
-        "$sample_id" "$resolutions" "$norms" "$chroms"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$sample_id" "$filepath" "$resolutions" "$norms" "$chroms" "$chromsizes"
 }
 export -f process_file
 
@@ -104,11 +113,10 @@ mapfile -t files < <(find "$INPUT_DIR" -maxdepth 1 -name "*.${FILE_TYPE}" | sort
 echo "Found ${#files[@]} .${FILE_TYPE} files in ${INPUT_DIR}"
 echo "Using ${CHROM_RES}bp for chroms/norms | ${JOBS} parallel jobs"
 
-{
-    printf 'sample_id\tresolutions\tnormalizations\tchromosomes\n'
-    parallel -j "$JOBS" --bar \
-        process_file {} "$FILE_TYPE" "$CHROM_RES" \
-        ::: "${files[@]}"
-} | sort -k1,1 > "$OUTPUT_TSV"
+printf 'sample_id\tfilepath\tresolutions\tnormalizations\tchromosomes\tchromsizes\n' > "$OUTPUT_TSV"
+parallel -j "$JOBS" --bar \
+    process_file {} "$FILE_TYPE" "$CHROM_RES" \
+    ::: "${files[@]}" \
+    | sort -k1,1 >> "$OUTPUT_TSV"
 
 echo "Done. $(( $(wc -l < "$OUTPUT_TSV") - 1 )) entries → ${OUTPUT_TSV}"

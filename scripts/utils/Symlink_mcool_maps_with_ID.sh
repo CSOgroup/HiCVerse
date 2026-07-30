@@ -21,8 +21,8 @@
 # The verbose name of the map is not used in the symlink to keep it concise.
 
 # Make output directories if they don't exist
-symlink_path="/mnt/ndata/karol/atlas_hic_public/master_mcoolMaps"
-meta='/mnt/ndata/karol/projects/atlas/metadata/master/MasterTable_curation.csv'
+symlink_path="mnt/ndata/karol/hicVerse/data/release1/db_maps/master_mcool"
+meta='/mnt/ndata/karol/hicVerse/data/metadata/MasterTable_curation.csv'
 
 if [[ ! -d "$symlink_path" ]]; then mkdir -p "$symlink_path"; fi
 # remove lod symlinks if they exist
@@ -52,10 +52,10 @@ generate_symlink() {
 }
 
 hic_paths=(
-    "/mnt/ndata/karol/atlas_hic_public/main_collection/mcool/4DN"
-    "/mnt/ndata/karol/atlas_hic_public/main_collection/mcool/ENCODE"
-    "/mnt/ndata/karol/atlas_hic_public/main_collection/mcool/NCBI"
-    "/mnt/ndata/karol/atlas_hic_public/main_collection/mcool/other"
+    "/mnt/ndata/karol/hicVerse/data/release1/db_maps/maps/4DN"
+    "/mnt/ndata/karol/hicVerse/data/release1/db_maps/maps/ENCODE"
+    "/mnt/ndata/karol/hicVerse/data/release1/db_maps/maps/NCBI"
+    "/mnt/ndata/karol/hicVerse/data/release1/db_maps/maps/other"
     )
 
 # Build master directory of symlinked .mcool files.
