@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 64" role="img" aria-label="Nextflow">
+  <!-- pipeline / DAG glyph: two inputs merge, flow to an output -->
+  <g fill="none" stroke="#0dc09d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 18 L40 32" />
+    <path d="M16 46 L40 32" />
+    <path d="M44 32 L68 32" />
+  </g>
+  <g fill="#0dc09d">
+    <circle cx="14" cy="18" r="5.5" />
+    <circle cx="14" cy="46" r="5.5" />
+    <circle cx="42" cy="32" r="5.5" />
+    <circle cx="70" cy="32" r="5.5" />
+  </g>
+  <text x="88" y="43" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif"
+        font-size="30" font-weight="800" letter-spacing="-0.5" fill="#0dc09d">nextflow</text>
+</svg>
