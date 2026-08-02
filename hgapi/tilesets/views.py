@@ -746,6 +746,12 @@ def link_tile(request):
     Returns:
         JsonResponse: A response containing the uuid of the newly added tileset
     '''
+    # Write endpoint — honor the upload flags (hicVerse runs read-only by default).
+    if not hss.UPLOAD_ENABLED:
+        return JsonResponse({'error': 'Uploads disabled'}, status=403)
+    if request.user.is_anonymous and not hss.PUBLIC_UPLOAD_ENABLED:
+        return JsonResponse({'error': 'Public uploads disabled'}, status=403)
+
     body = json.loads(request.body.decode('utf8'))
 
     media_base_path = op.realpath(hss.MEDIA_ROOT)
@@ -792,6 +798,12 @@ def register_url(request):
     Returns:
         HttpResponse code for the request, 200 if the action is successful
     '''
+    # Write endpoint — honor the upload flags (hicVerse runs read-only by default).
+    if not hss.UPLOAD_ENABLED:
+        return JsonResponse({'error': 'Uploads disabled'}, status=403)
+    if request.user.is_anonymous and not hss.PUBLIC_UPLOAD_ENABLED:
+        return JsonResponse({'error': 'Public uploads disabled'}, status=403)
+
     body = json.loads(request.body.decode('utf8'))
 
     url = body.get('fileurl', '')

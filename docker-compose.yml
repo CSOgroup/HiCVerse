@@ -30,6 +30,9 @@ services:
       - "traefik.http.routers.frontend.entrypoints=web"
       - "traefik.http.routers.frontend.priority=1"
       - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      # gzip at the edge (defined on the chromapi service labels). Compresses the
+      # large JSON/HTML payloads on the wire — cheap CPU on Traefik (Go), none on Python.
+      - "traefik.http.routers.frontend.middlewares=hv-compress"
 
   chromapi:
     build:
@@ -45,6 +48,19 @@ services:
       # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
       - "SUB_PQ=${SUB_PQ:-}"
       - "REDIS_URL=redis://redis:6379/0"
+      # Response cache + rate limiter (separate Redis instance — see redis-cache below).
+      - "CACHE_REDIS_URL=${CACHE_REDIS_URL:-redis://redis-cache:6379/0}"
+      - "CACHE_ENABLED=${CACHE_ENABLED:-true}"
+      - "DATA_VERSION=${DATA_VERSION:-1}"
+      # Export API-key gating. Empty EXPORT_API_KEYS => gating off (endpoints open).
+      # Same-origin web-UI traffic is always exempt; keys apply to external callers.
+      - "EXPORT_API_KEYS=${EXPORT_API_KEYS:-}"
+      - "EXPORT_DAILY_QUOTA=${EXPORT_DAILY_QUOTA:-50}"
+      - "API_READ_RATE_LIMIT=${API_READ_RATE_LIMIT:-120}"
+      # Extra trusted UI origins (host[:port], comma-sep) beyond same-Host — e.g. localhost:4200.
+      - "TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}"
+      # Per-query cap for metadata-selected pixel exports (UI reads it via /exports/limits).
+      - "MAX_PIXEL_EXPORT_SAMPLES=${MAX_PIXEL_EXPORT_SAMPLES:-200}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -77,8 +93,19 @@ services:
       - "traefik.http.routers.chromapi.entrypoints=web"
       - "traefik.http.routers.chromapi.priority=10"
       - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
+      # gzip middleware definition (shared; also referenced by the frontend router).
+      - "traefik.http.middlewares.hv-compress.compress=true"
+      # Edge rate-limit + in-flight cap, per client IP (Traefik is the edge, so remoteAddr
+      # is the real client). Anti-abuse backstop — generous enough for normal HiGlass tile
+      # bursts and UI query fan-out; also protects chromapi whose per-process semaphores
+      # don't survive multi-worker scaling. Shared by the /api and /hg routers.
+      - "traefik.http.middlewares.hv-ratelimit.ratelimit.average=${HV_RATELIMIT_AVG:-50}"
+      - "traefik.http.middlewares.hv-ratelimit.ratelimit.burst=${HV_RATELIMIT_BURST:-100}"
+      - "traefik.http.middlewares.hv-inflight.inflightreq.amount=${HV_INFLIGHT:-60}"
+      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight"
     depends_on:
       - redis
+      - redis-cache
 
   redis:
     image: redis:7-alpine
@@ -94,6 +121,27 @@ services:
       --save ""
       --appendonly no
     mem_limit: ${REDIS_MEM_LIMIT:-3g}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: hicverse-redis-cache
+    restart: unless-stopped
+    # Response cache + rate-limit counters — SEPARATE from the broker above. This one
+    # is evictable (allkeys-lru): a full cache silently drops cold entries instead of
+    # refusing writes. Never point the Celery broker (REDIS_URL) at this instance, and
+    # never point the cache (CACHE_REDIS_URL) at the noeviction broker.
+    command: >
+      redis-server
+      --maxmemory ${REDIS_CACHE_MAXMEMORY:-512mb}
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    mem_limit: ${REDIS_CACHE_MEM_LIMIT:-1g}
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
@@ -159,13 +207,20 @@ services:
     environment:
       - "HIGLASS_SERVER_BASE_DIR=/data"
       - "WORKERS=${HG_WORKERS:-4}"
+      # Cross-origin embedders to allow (comma-separated). Empty = same-origin only
+      # (the frontend loads tiles same-origin, so it needs no entry here).
+      - "HG_CORS_ALLOWED_ORIGINS=${HG_CORS_ALLOWED_ORIGINS:-}"
+    # Bounded so cAdvisor reports a spec limit for the tile server — this makes the
+    # "Memory vs limit (%)" panel and the ContainerMemoryNearLimit alert (both keyed
+    # on container_spec_memory_limit_bytes > 0) apply to higlass, not just chromapi.
+    mem_limit: ${HIGLASS_MEM_LIMIT:-8g}
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`)"
       - "traefik.http.routers.higlass-api.entrypoints=web"
       - "traefik.http.routers.higlass-api.priority=15"
-      - "traefik.http.routers.higlass-api.middlewares=strip-hg"
+      - "traefik.http.routers.higlass-api.middlewares=strip-hg,hv-ratelimit,hv-inflight"
       - "traefik.http.services.higlass-api.loadbalancer.server.port=8000"
       # Strip /hg prefix — Django sees /api/v1/tiles/ etc., no conflict with chromapi /api/
       - "traefik.http.middlewares.strip-hg.stripprefix.prefixes=/hg"

@@ -224,13 +224,15 @@ AUTHENTICATION_BACKENDS = (
     'guardian.backends.ObjectPermissionBackend',
 )
 
-CORS_ORIGIN_ALLOW_ALL = True
-# CORS_ALLOW_CREDENTIALS = False
-
-CORS_ORIGIN_WHITELIST = [
-    'http://134.174.140.208:9000'
+# The hicVerse frontend loads tiles same-origin (via Traefik /hg), so no CORS is
+# needed for the app. Keep cross-origin reads closed by default to stop other sites
+# from embedding our tilesets in the browser. Set HG_CORS_ALLOWED_ORIGINS
+# (comma-separated) only to allow specific external embedders later.
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get("HG_CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
 ]
-
+# CORS_ALLOW_CREDENTIALS = False
 # CORS_ALLOW_HEADERS = default_headers
 
 ROOT_URLCONF = 'higlass_server.urls'
@@ -302,8 +304,12 @@ USE_L10N = True
 
 USE_TZ = True
 
-UPLOAD_ENABLED = get_setting('UPLOAD_ENABLED', True)
-PUBLIC_UPLOAD_ENABLED = get_setting('PUBLIC_UPLOAD_ENABLED', True)
+# hicVerse runs HiGlass read-only: the tileset registry (db.sqlite3) is built offline
+# and mounted, so the public write API (upload / register_url / link_tile / viewconf POST)
+# is not needed and is closed by default. Override via env only if a trusted uploader is
+# ever added.
+UPLOAD_ENABLED = get_setting('UPLOAD_ENABLED', False)
+PUBLIC_UPLOAD_ENABLED = get_setting('PUBLIC_UPLOAD_ENABLED', False)
 
 SNIPPET_MAT_MAX_OUT_DIM = get_setting('SNIPPET_MAT_MAX_OUT_DIM', 512)
 SNIPPET_MAT_MAX_DATA_DIM = get_setting('SNIPPET_MAT_MAX_DATA_DIM', 4096)
