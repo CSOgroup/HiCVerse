@@ -65,5 +65,6 @@ hgapi/tmp/
 # Before excluding scripts - make sure they do not contain absolute paths etc.
 scripts/maintenance/
 scripts/archive/
+scripts/misc/
 scripts/loadtest/figures/
 scripts/feature_extraction/
