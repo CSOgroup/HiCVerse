@@ -57,3 +57,13 @@ scripts/loadtest/results
 hgapi/prod_db/
 hgapi/viewconfs/
 hgapi/output_tilesets.txt
+hgapi/data_nas/
+hgapi/tmp/
+
+# Host-specific ops glue (NAS host / AD domain / username) — keep local
+# Archived code
+# Before excluding scripts - make sure they do not contain absolute paths etc.
+scripts/maintenance/
+scripts/archive/
+scripts/loadtest/figures/
+scripts/feature_extraction/
