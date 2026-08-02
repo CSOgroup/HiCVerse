@@ -14,7 +14,7 @@ from worker import celery_app
 from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
 from core.security import require_export_key
-from config import JOBS_DIR, CHR_EXPORT_LIMITS, MAX_PIXEL_EXPORT_SAMPLES
+from config import JOBS_DIR, CHR_EXPORT_LIMITS, PIXEL_EXPORT_LIMITS
 
 JOBS_DIR = Path(JOBS_DIR)
 
@@ -23,7 +23,7 @@ router = APIRouter(tags=["exports"])
 
 @router.get(
     "/limits",
-    summary="Export sample limits (per resolution for chromosome; flat for pixel)",
+    summary="Export sample limits (per resolution for both chromosome and pixel export)",
     description=(
         "The authoritative per-resolution sample caps the backend enforces. The UI "
         "reads these so its picker and hints never diverge from what exports accept."
@@ -31,8 +31,8 @@ router = APIRouter(tags=["exports"])
 )
 def export_limits():
     return {
-        "chromosome": CHR_EXPORT_LIMITS,          # {resolution: max samples}
-        "pixel_export": MAX_PIXEL_EXPORT_SAMPLES,  # flat cap across resolutions
+        "chromosome": CHR_EXPORT_LIMITS,      # {resolution: max samples}
+        "pixel_export": PIXEL_EXPORT_LIMITS,  # {resolution: max samples}
     }
 
 

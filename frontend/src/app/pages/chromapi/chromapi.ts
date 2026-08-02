@@ -74,8 +74,8 @@ type MetadataRow = {
 // Authoritative export sample caps, fetched from the backend (/exports/limits) so the
 // UI never diverges from what the API enforces.
 type ExportLimits = {
-  chromosome: Record<string, number>;  // { "10kbp": 50, "50kbp": 250, "100kbp": 794 }
-  pixel_export: number;                 // flat cap across resolutions
+  chromosome: Record<string, number>;    // { "10kbp": 50, "50kbp": 250, "100kbp": 794 }
+  pixel_export: Record<string, number>;  // per-resolution caps (100kbp lenient)
 };
 
 @Component({
@@ -115,7 +115,8 @@ export class ChromapiComponent {
     // pixel-export state
   selectedFile: File | null = null;
   chrom = 'chr1';
-  resolution = '100kbp';
+  resolution = '100kbp';            // chromosome export resolution
+  pixelResolution = '10kbp';        // pixel export resolution (independent of chromosome)
   // Pixel export input mode: a genomic region, or an uploaded BEDPE loop list.
   pixelMode: 'region' | 'loops' = 'region';
   regionStart: number | null = null;
@@ -183,8 +184,12 @@ export class ChromapiComponent {
     currentSampleLimit(): number {
 	const lim = this.exportLimits();
 	if (!lim) return this.MAX_EXPORT_SAMPLES;
-	if (this.activeTool() === 'loops') return lim.pixel_export;
-	return lim.chromosome[this.resolution] ?? lim.pixel_export;
+	if (this.activeTool() === 'loops') {
+	    // loops-mode is 10kbp-only; region-mode uses the selected pixel resolution.
+	    const res = this.pixelMode === 'loops' ? '10kbp' : this.pixelResolution;
+	    return lim.pixel_export[res] ?? this.MAX_EXPORT_SAMPLES;
+	}
+	return lim.chromosome[this.resolution] ?? this.MAX_EXPORT_SAMPLES;
     }
 
     overSampleLimit(): boolean {
@@ -343,7 +348,7 @@ export class ChromapiComponent {
         chrom: this.chrom,
         start: this.regionStart,
         end: this.regionEnd,
-        resolution: this.resolution,
+        resolution: this.pixelResolution,
       }).subscribe({ next: onNext, error: onError });
     } else {
       if (!this.selectedFile) {
@@ -493,7 +498,7 @@ export class ChromapiComponent {
     this.response = null;
     this.errorMessage = '';
     this.chrom = 'chr1';
-    this.resolution = '100kbp';
+    this.pixelResolution = '10kbp';
     this.regionStart = null;
     this.regionEnd = null;
     this.loopJobId = '';

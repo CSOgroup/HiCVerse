@@ -97,8 +97,17 @@ API_READ_RATE_LIMIT = int(os.environ.get("API_READ_RATE_LIMIT") or "120")
 # exempts same-origin browser traffic so the frontend needs no key; empty = same-Host only.
 TRUSTED_ORIGINS = os.environ.get("TRUSTED_ORIGINS") or ""
 
-# Max samples a metadata-selected pixel/loop export may resolve to (hard cap per query).
-MAX_PIXEL_EXPORT_SAMPLES = int(os.environ.get("MAX_PIXEL_EXPORT_SAMPLES") or "200")
+# Per-resolution sample caps for metadata-selected pixel/loop exports. Pixel export is
+# region-bounded, so coarser resolutions (fewer bins over a given span → far fewer contacts)
+# are much cheaper and can be lenient; finer resolutions are heavier, so capped tighter.
+# Each is env-overridable.
+PIXEL_EXPORT_LIMITS = {
+    "100kbp": int(os.environ.get("PIXEL_EXPORT_LIMIT_100KBP") or "794"),   # lenient — all samples
+    "50kbp":  int(os.environ.get("PIXEL_EXPORT_LIMIT_50KBP")  or "400"),
+    "10kbp":  int(os.environ.get("PIXEL_EXPORT_LIMIT_10KBP")  or "200"),
+}
+# Fallback ceiling if a resolution isn't in the map (also the frontend's pre-load default).
+MAX_PIXEL_EXPORT_SAMPLES = int(os.environ.get("MAX_PIXEL_EXPORT_SAMPLES") or str(max(PIXEL_EXPORT_LIMITS.values())))
 
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000

@@ -312,21 +312,21 @@ p {
 }
 
 .contact-card.primary {
+  /* Unique seafoam-green identity for the main developer's card. */
   background: linear-gradient(
     135deg,
-    #6d28d9 0%,
-    #9333ea 35%,
-    #d946ef 68%,
-    #ff8f6b 100%
+    #0d9488 0%,
+    #10b981 45%,
+    #34d399 100%
   );
 
   color: #ffffff;
   border: none;
 
   box-shadow:
-    0 0 18px rgba(168, 85, 247, 0.36),
-    0 0 36px rgba(236, 72, 153, 0.18),
-    inset 0 1px 0 rgba(255,255,255,0.16);
+    0 0 18px rgba(16, 185, 129, 0.38),
+    0 0 36px rgba(52, 211, 153, 0.18),
+    inset 0 1px 0 rgba(255,255,255,0.18);
 }
 
 .role {
@@ -341,7 +341,12 @@ p {
 }
 
 .contact-card.primary .role {
-  color: #ffe0d1;
+  color: #d1fae5;
+}
+
+/* Dark subtitle so "PhD candidate, University of Lausanne" is legible on the green card. */
+.contact-card.primary .role-note {
+  color: #04271a;
 }
 
 .contact-card h3 {
@@ -583,19 +588,19 @@ p {
   color: #ffffff;
 }
 
-/* Portfolio — unique seafoam-green so the author's own link stands apart. */
+/* Portfolio — blue, so it reads as a distinct action on the seafoam card. */
 .contact-link.portfolio {
-  color: #04271a;
-  background: linear-gradient(135deg, #10b981 0%, #34d399 55%, #6ee7b7 100%);
+  color: #ffffff;
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
   box-shadow:
-    0 4px 14px rgba(16, 185, 129, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    0 4px 14px rgba(37, 99, 235, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .contact-link.portfolio:hover {
   box-shadow:
-    0 6px 22px rgba(52, 211, 153, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    0 6px 22px rgba(59, 130, 246, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .link-icon {

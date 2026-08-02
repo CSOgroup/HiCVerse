@@ -141,7 +141,7 @@
             </div>
             <div class="field" *ngIf="pixelMode === 'region'">
               <label for="pix-res">Resolution</label>
-              <select id="pix-res" [(ngModel)]="resolution">
+              <select id="pix-res" [(ngModel)]="pixelResolution">
                 <option value="10kbp">10kbp</option>
                 <option value="50kbp">50kbp</option>
                 <option value="100kbp">100kbp</option>
@@ -272,7 +272,7 @@
     <!-- CHROMOSOME EXPORT -->
     <div *ngIf="activeTool() === 'export'">
     <section class="card tool-panel">
-      <details>
+      <details open>
 	<summary>
 	  <span>Chromosome export</span>
 	  <small>Query chromosome maps across selected samples</small>

@@ -25,7 +25,7 @@ from state import state
 from tasks import pixel_loop_export_task, pixel_region_export_task
 from worker import celery_app
 from core.security import require_export_key
-from config import JOBS_DIR, MAX_PIXEL_EXPORT_SAMPLES
+from config import JOBS_DIR, MAX_PIXEL_EXPORT_SAMPLES, PIXEL_EXPORT_LIMITS
 from models.common import Resolution
 from models.pixel_export import PixelRegionExportRequest
 
@@ -35,19 +35,20 @@ JOBS_DIR = Path(JOBS_DIR)
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _validate_atlas_ids(atlas_ids: list[str]) -> list[str]:
+def _validate_atlas_ids(atlas_ids: list[str], resolution: str) -> list[str]:
     """Clean, cap, and existence-check the selected AtlasID group.
 
-    Empty -> 400; over MAX_PIXEL_EXPORT_SAMPLES -> 400; unknown AtlasIDs -> 404.
+    Empty -> 400; over the per-resolution PIXEL_EXPORT_LIMITS cap -> 400; unknown AtlasIDs -> 404.
     """
+    cap = PIXEL_EXPORT_LIMITS.get(resolution, MAX_PIXEL_EXPORT_SAMPLES)
     ids = sorted({a.strip() for a in atlas_ids if a and a.strip()})
     if not ids:
         raise HTTPException(400, "No samples selected.")
-    if len(ids) > MAX_PIXEL_EXPORT_SAMPLES:
+    if len(ids) > cap:
         raise HTTPException(
             400,
-            f"Too many samples: {len(ids)}. Max {MAX_PIXEL_EXPORT_SAMPLES} per export "
-            "— narrow the selection.",
+            f"Too many samples: {len(ids)}. Max {cap} per export at {resolution} "
+            "— narrow the selection or use a coarser resolution.",
         )
     ensure_state_loaded()
     if state.M_main is not None:
@@ -80,7 +81,7 @@ def _queued(job_id: str, n_samples: int) -> dict:
 def export_pixels_region(req: PixelRegionExportRequest):
     if req.start >= req.end:
         raise HTTPException(400, "start must be less than end")
-    atlas_ids = _validate_atlas_ids(req.atlas_ids)
+    atlas_ids = _validate_atlas_ids(req.atlas_ids, req.resolution)
     job_id = str(uuid.uuid4())
     pixel_region_export_task.apply_async(
         args=[job_id, atlas_ids, req.chrom, req.start, req.end, req.resolution],
@@ -110,7 +111,7 @@ async def export_pixels_loops(
     if resolution != "10kbp":
         raise HTTPException(400, "Loop export currently supports 10kbp only")
 
-    ids = _validate_atlas_ids(atlas_ids)
+    ids = _validate_atlas_ids(atlas_ids, resolution)
 
     file_bytes = await file.read()
     if not file_bytes:
