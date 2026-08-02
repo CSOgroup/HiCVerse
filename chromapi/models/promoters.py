@@ -1,51 +1,69 @@
-from typing import Literal
-from pydantic import BaseModel, Field
+"""Promoter query response models.
+
+Field names match exactly what the promoter endpoints emit (routers/promoters.py):
+PascalCase for passthrough DataFrame columns, snake_case for API-derived wrapper
+fields. All records extend PassthroughModel (extra="allow") so joined metadata
+columns (AtlasCellLineage, AtlasCellType, ...) are never dropped from the response.
+"""
+from models.common import PassthroughModel
 
 
-PromoterValue = Literal["RawCount", "BalancedCount", "KR_OE"]
-
-PromoterAnnotation = Literal[
-    "AtlasCellLineage",
-    "AtlasCellType",
-    "DiseaseType",
-    "CancerType",
-    "AtlasSampleType",
-]
-
-
-class PromoterHeatmapRecord(BaseModel):
-    AtlasID: str
-    target_bin: int
-    target_start: int | None = None
-    target_end: int | None = None
-    relative_bin: int
-    n_contacts: int = 0
-
+# ---- /query_promoter (raw high-res contacts) -------------------------------------
+class PromoterContactRecord(PassthroughModel):
+    """One raw promoter contact row. Value columns are nullable."""
+    AtlasID: str | None = None
+    BinID1: int | None = None
+    BinID2: int | None = None
+    chrom1: str | None = None
+    start1: int | None = None
+    end1: int | None = None
+    chrom2: str | None = None
+    start2: int | None = None
+    end2: int | None = None
+    dist: int | None = None
+    band_id: int | None = None
     RawCount: float | None = None
     BalancedCount: float | None = None
     KR_OE: float | None = None
 
-    log2_RawCount: float | None = None
-    log2_BalancedCount: float | None = None
+
+# ---- /query_promoter_profile (aggregated line profile) ---------------------------
+class PromoterProfileRecord(PassthroughModel):
+    relative_bin: int
+    target_bin: int | None = None
+    target_start: int | None = None
+    target_end: int | None = None
+    median_KR_OE: float | None = None
+    log2_median_KR_OE: float | None = None
+    n_contacts: int | None = None
+    n_samples: int | None = None
+
+
+class PromoterProfileResponse(PassthroughModel):
+    gene_id: str
+    filters: dict[str, str | None]
+    n_samples: int
+    samples: list[str]
+    max_bin_distance: int
+    n_bins: int
+    data: list[PromoterProfileRecord]
+
+
+# ---- /query_promoter_heatmap (per-sample matrix) ---------------------------------
+class PromoterHeatmapRecord(PassthroughModel):
+    """One per-sample, per-bin log2 KR_OE cell, plus passthrough metadata columns."""
+    AtlasID: str
+    target_bin: int | None = None
+    target_start: int | None = None
+    target_end: int | None = None
+    relative_bin: int
+    KR_OE: float | None = None
     log2_KR_OE: float | None = None
 
 
-class PromoterSampleAnnotation(BaseModel):
-    AtlasID: str
-    AtlasCellLineage: str | None = None
-    AtlasCellType: str | None = None
-    DiseaseType: str | None = None
-    CancerType: str | None = None
-    AtlasSampleType: str | None = None
-
-
-class PromoterHeatmapResponse(BaseModel):
+class PromoterHeatmapResponse(PassthroughModel):
     gene_id: str
-    value: PromoterValue
-    cohort_filters: dict[str, str | None]
-    annotations: list[PromoterAnnotation]
+    filters: dict[str, str | None]
     n_samples: int
-    samples: list[PromoterSampleAnnotation]
     max_bin_distance: int
-    n_rows: int
     data: list[PromoterHeatmapRecord]

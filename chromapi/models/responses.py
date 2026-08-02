@@ -1,0 +1,101 @@
+"""Response models for the analytical query endpoints (regions, compartments,
+transposable) and small fixed responses (autocomplete, health).
+
+Wrapper fields are snake_case; passthrough DataFrame columns keep their PascalCase
+names. Records extend PassthroughModel (extra="allow"), so any extra Polars column
+(e.g. band_bucket) is serialized even though it isn't declared here.
+"""
+from models.common import PassthroughModel
+
+
+# ---- regions/compare_groups ------------------------------------------------------
+class RegionContactRecord(PassthroughModel):
+    chrom1: str | None = None
+    start1: int | None = None
+    end1: int | None = None
+    chrom2: str | None = None
+    start2: int | None = None
+    end2: int | None = None
+    dist: int | None = None
+    band_id: int | None = None
+    RawCount: float | None = None
+    BalancedCount: float | None = None
+    KR_OE: float | None = None
+    AtlasID: str | None = None
+    AtlasCellLineage: str | None = None
+
+
+class RegionGroup(PassthroughModel):
+    label: str
+    n_samples: int
+    filters: dict[str, str | None]
+    data: list[RegionContactRecord]
+
+
+class RegionCompareResponse(PassthroughModel):
+    chrom: str
+    start: int
+    end: int
+    resolution: str
+    group_a: RegionGroup
+    group_b: RegionGroup
+
+
+# ---- compartments/rank_profile + compare_rank ------------------------------------
+class RankRecord(PassthroughModel):
+    start: int
+    end: int
+    mean_rank: float | None = None
+    std_rank: float | None = None
+    n_samples: int | None = None
+
+
+class RankProfileResponse(PassthroughModel):
+    chrom: str
+    resolution: str
+    label: str
+    n_samples: int
+    n_matched: int
+    data: list[RankRecord]
+
+
+class RankGroup(PassthroughModel):
+    label: str
+    n_samples: int
+    n_matched: int
+    data: list[RankRecord]
+
+
+class RankCompareResponse(PassthroughModel):
+    chrom: str
+    resolution: str
+    group_a: RankGroup
+    group_b: RankGroup
+
+
+# ---- transposable/query_l1intact_profile -----------------------------------------
+class L1ProfileResponse(PassthroughModel):
+    uid: str
+    filters: dict[str, str | None]
+    n_samples: int
+    samples: list[str]
+    max_bin_distance: int
+    n_bins: int
+    data: list[dict]
+
+
+# ---- small fixed responses -------------------------------------------------------
+class GeneAutocompleteResponse(PassthroughModel):
+    query: str
+    genes: list[str]
+
+
+class L1AutocompleteResponse(PassthroughModel):
+    query: str
+    uids: list[str]
+
+
+class HealthResponse(PassthroughModel):
+    status: str
+    service: str
+    version: str

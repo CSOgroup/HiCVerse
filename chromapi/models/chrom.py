@@ -1,24 +1,14 @@
 """
-Chromosome export request and response models.
+Chromosome export request model.
 """
-from enum import Enum
 from typing import List
 from pydantic import BaseModel, Field
 
+from models.common import Resolution, ValueColumn
 
-class Resolution(str, Enum):
-    r10kbp = "10kbp"
-    r50kbp = "50kbp"
-    r100kbp = "100kbp"
-
-
-class ValueColumn(str, Enum):
-    raw = "RawCount"
-    balanced = "BalancedCount"
-    kr_oe = "KR_OE"
 
 class ChromosomeExportRequest(BaseModel):
-    resolution: Resolution
+    resolution: Resolution = Field(..., examples=["50kbp"])
     chrom: str = Field(..., examples=["chr1"])
     atlas_ids: List[str] = Field(
         ...,
@@ -27,12 +17,7 @@ class ChromosomeExportRequest(BaseModel):
     )
 
     values: List[ValueColumn] = Field(
-        default_factory=lambda: [
-            ValueColumn.raw,
-            ValueColumn.balanced,
-            ValueColumn.kr_oe,
-        ]
+        default_factory=lambda: ["RawCount", "BalancedCount", "KR_OE"],
     )
 
     resolve_loci: bool = True
-

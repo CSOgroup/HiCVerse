@@ -1,23 +1,33 @@
 """
-API endpoints for annotating loops from user-uploaded BEDPE files.
-Currently only supports chr1 and 10kbp resolution.
+Pixel / loop export — group-selected (AtlasID list), Parquet only.
 
-Annotation jobs are processed asynchronously via Celery:
-  POST /annotate  →  queues a job, returns job_id immediately
-  GET  /{job_id}/status  →  poll until status == "success"
-  GET  /{job_id}/download/tsv|parquet  →  download results
+Same selection model as the chromosome export: an explicit AtlasID group picks the
+samples. Two input modes choose which pixels to pull:
+  POST /region  →  JSON: atlas_ids + chrom + start + end + resolution
+  POST /loops   →  multipart: BEDPE loop list + atlas_ids + chrom + resolution
+Both queue a Celery job and stream results as Parquet:
+  GET /{job_id}/status    →  poll until status == "success"
+  GET /{job_id}/download  →  the Parquet file
+
+Gated by require_export_key (web UI is same-origin exempt; external callers need a key
+when EXPORT_API_KEYS is set). The group is hard-capped at MAX_PIXEL_EXPORT_SAMPLES.
 """
 from pathlib import Path
 import uuid
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
 
 from services.loop_input import read_and_validate_bedpe
-from tasks import loop_annotation_task
+from services.common import ensure_state_loaded
+from state import state
+from tasks import pixel_loop_export_task, pixel_region_export_task
 from worker import celery_app
-from config import JOBS_DIR
+from core.security import require_export_key
+from config import JOBS_DIR, MAX_PIXEL_EXPORT_SAMPLES
+from models.common import Resolution
+from models.pixel_export import PixelRegionExportRequest
 
 router = APIRouter()
 
@@ -25,130 +35,135 @@ JOBS_DIR = Path(JOBS_DIR)
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-@router.post(
-    "/annotate",
-    summary="Submit a pixel-export job (BEDPE loop / pixel list)",
-    description=(
-        "Upload a BEDPE-formatted loop file (TSV, max 1000 loops). "
-        "The file is validated immediately and the annotation is queued as a "
-        "background Celery task. Poll GET /{job_id}/status until status is "
-        "'success', then download results via the download endpoints. "
-        "Currently limited to chr1 at 10kbp resolution."
-    ),
-)
-async def annotate_loops_bedpe(
-    file: UploadFile = File(...),
-    chrom: str = Form(...),
-    resolution: str = Form("10kbp"),
-):
-    if chrom != "chr1":
-        raise HTTPException(status_code=400, detail="Currently only chr1 is supported")
-    if resolution != "10kbp":
-        raise HTTPException(status_code=400, detail="Currently only 10kbp is supported")
+def _validate_atlas_ids(atlas_ids: list[str]) -> list[str]:
+    """Clean, cap, and existence-check the selected AtlasID group.
 
-    file_bytes = await file.read()
-    if not file_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    Empty -> 400; over MAX_PIXEL_EXPORT_SAMPLES -> 400; unknown AtlasIDs -> 404.
+    """
+    ids = sorted({a.strip() for a in atlas_ids if a and a.strip()})
+    if not ids:
+        raise HTTPException(400, "No samples selected.")
+    if len(ids) > MAX_PIXEL_EXPORT_SAMPLES:
+        raise HTTPException(
+            400,
+            f"Too many samples: {len(ids)}. Max {MAX_PIXEL_EXPORT_SAMPLES} per export "
+            "— narrow the selection.",
+        )
+    ensure_state_loaded()
+    if state.M_main is not None:
+        known = set(state.M_main["AtlasID"].to_list())
+        unknown = [a for a in ids if a not in known]
+        if unknown:
+            raise HTTPException(404, f"Unknown AtlasID values: {', '.join(unknown[:10])}")
+    return ids
 
-    filename = Path(file.filename or "loops.tsv").name
-    job_id = str(uuid.uuid4())
-    job_dir = JOBS_DIR / job_id
-    chunk_dir = job_dir / "chunks"
-    output_dir = job_dir / "outputs"
 
-    job_dir.mkdir(parents=True, exist_ok=True)
-    chunk_dir.mkdir(parents=True, exist_ok=True)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    input_path = job_dir / filename
-    with open(input_path, "wb") as f:
-        f.write(file_bytes)
-
-    # Validate BEDPE format synchronously so malformed files get an immediate 400
-    try:
-        read_and_validate_bedpe(path=input_path, chrom=chrom, max_loops=1000)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except HTTPException:
-        raise
-
-    loop_annotation_task.apply_async(
-        args=[job_id, str(input_path), chrom, resolution],
-        task_id=job_id,
-    )
-
+def _queued(job_id: str, n_samples: int) -> dict:
     return {
         "job_id": job_id,
         "status": "queued",
+        "n_samples": n_samples,
         "status_url": f"/api/v1/exports/pixels/{job_id}/status",
-        "download_tsv_gz": f"/api/v1/exports/pixels/{job_id}/download/tsv",
-        "download_parquet": f"/api/v1/exports/pixels/{job_id}/download/parquet",
-        "summary_url": f"/api/v1/exports/pixels/{job_id}/summary",
+        "download_url": f"/api/v1/exports/pixels/{job_id}/download",
     }
+
+
+@router.post(
+    "/region",
+    summary="Export region pixels for a selected sample group (Parquet)",
+    description=(
+        "Export every pixel in a genomic region for the selected AtlasID group as a "
+        "Parquet file. Async: poll /status, then /download."
+    ),
+    dependencies=[Depends(require_export_key)],
+)
+def export_pixels_region(req: PixelRegionExportRequest):
+    if req.start >= req.end:
+        raise HTTPException(400, "start must be less than end")
+    atlas_ids = _validate_atlas_ids(req.atlas_ids)
+    job_id = str(uuid.uuid4())
+    pixel_region_export_task.apply_async(
+        args=[job_id, atlas_ids, req.chrom, req.start, req.end, req.resolution],
+        task_id=job_id,
+    )
+    return _queued(job_id, len(atlas_ids))
+
+
+@router.post(
+    "/loops",
+    summary="Export specific loops/pixels (BEDPE) for a selected group (Parquet)",
+    description=(
+        "Upload a BEDPE loop list (TSV, max 1000 loops) and select an AtlasID group; "
+        "export the contacts at those bin-pairs across the group as Parquet. Currently "
+        "10kbp resolution. Async: poll /status, then /download."
+    ),
+    dependencies=[Depends(require_export_key)],
+)
+async def export_pixels_loops(
+    file: UploadFile = File(...),
+    chrom: str = Form(...),
+    resolution: Resolution = Form("10kbp"),
+    atlas_ids: list[str] = Form(...),
+):
+    # Resolution is validated to the shared enum (422 on anything else); loops are
+    # only supported at 10kbp for now, so reject the other valid resolutions.
+    if resolution != "10kbp":
+        raise HTTPException(400, "Loop export currently supports 10kbp only")
+
+    ids = _validate_atlas_ids(atlas_ids)
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(400, "Uploaded file is empty")
+
+    job_id = str(uuid.uuid4())
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    input_path = job_dir / Path(file.filename or "loops.bedpe").name
+    input_path.write_bytes(file_bytes)
+
+    # Validate the BEDPE synchronously so a malformed file gets an immediate 400.
+    try:
+        read_and_validate_bedpe(path=input_path, chrom=chrom, max_loops=1000)
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    pixel_loop_export_task.apply_async(
+        args=[job_id, str(input_path), ids, chrom, resolution],
+        task_id=job_id,
+    )
+    return _queued(job_id, len(ids))
 
 
 @router.get(
     "/{job_id}/status",
-    summary="Poll the status of a loop annotation job",
-    description=(
-        "Check whether a loop annotation job is queued, running, or finished. "
-        "On success the response includes n_chunks, n_rows_total, and download URLs. "
-        "On failure the response includes an error message."
-    ),
+    summary="Poll the status of a pixel export job",
 )
-def get_loop_status(job_id: str):
+def get_pixel_export_status(job_id: str):
     task = AsyncResult(job_id, app=celery_app)
-
-    response: dict = {
-        "job_id": job_id,
-        "status": task.status.lower(),
-    }
-
+    response: dict = {"job_id": job_id, "status": task.status.lower()}
     if task.successful():
-        result = task.result
         response["result"] = {
-            **result,
-            "download_tsv_gz": f"/api/v1/exports/pixels/{job_id}/download/tsv",
-            "download_parquet": f"/api/v1/exports/pixels/{job_id}/download/parquet",
-            "summary_url": f"/api/v1/exports/pixels/{job_id}/summary",
+            **task.result,
+            "download_url": f"/api/v1/exports/pixels/{job_id}/download",
         }
     elif task.failed():
         response["error"] = str(task.result)
-
     return response
 
-@router.get(
-    "/{job_id}/summary",
-    summary="Download annotation job summary",
-    description="Return the JSON summary for a completed loop annotation job, including per-chunk row counts.",
-)
-def download_summary(job_id: str):
-    path = JOBS_DIR / job_id / "outputs" / "summary.json"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Summary not found")
-    return FileResponse(path, filename="summary.json")
-
 
 @router.get(
-    "/{job_id}/download/tsv",
-    summary="Download annotated loops as gzipped TSV",
-    description="Stream the annotated loop file as a gzip-compressed TSV for a completed annotation job.",
+    "/{job_id}/download",
+    summary="Download the pixel export as Parquet",
 )
-def download_tsv(job_id: str):
-    path = JOBS_DIR / job_id / "outputs" / "annotated_loops.tsv.gz"
+def download_pixel_export(job_id: str):
+    path = JOBS_DIR / job_id / "pixels.parquet"
     if not path.exists():
-        raise HTTPException(status_code=404, detail="TSV output not found")
-    return FileResponse(path, filename="annotated_loops.tsv.gz")
-
-
-@router.get(
-    "/{job_id}/download/parquet",
-    summary="Download annotated loops as Parquet",
-    description="Stream the annotated loop file as a Parquet file for a completed annotation job.",
-)
-def download_parquet(job_id: str):
-    path = JOBS_DIR / job_id / "outputs" / "annotated_loops.parquet"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Parquet output not found")
-    return FileResponse(path, filename="annotated_loops.parquet")
-
+        raise HTTPException(404, "No export found for this job (not finished or expired).")
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=f"pixels_{job_id}.parquet",
+    )

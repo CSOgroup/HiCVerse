@@ -41,7 +41,7 @@ def get_chrom_parquet_files(resolution: str, chrom: str, chromapi_ids: List[int]
 def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     ensure_state_loaded()
 
-    resolution = req.resolution.value
+    resolution = req.resolution
     chrom = req.chrom
 
     max_samples = CHR_EXPORT_LIMITS.get(resolution)
@@ -76,7 +76,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
 
     chromapi_ids = found["ChromAPI_ID"].to_list()
 
-    value_cols = [v.value for v in req.values]
+    value_cols = list(req.values)
     columns = BASE_COLUMNS + value_cols
 
     files = get_chrom_parquet_files(resolution, chrom, chromapi_ids)

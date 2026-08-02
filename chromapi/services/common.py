@@ -17,8 +17,17 @@ def filter_group_samples(
     DiseaseType: str | None = None,
     CancerType: str | None = None,
     AtlasSampleType: str | None = None,
+    max_samples: int | None = MAX_GROUP_SAMPLES,
 ) -> list[str]:
-    """Return AtlasIDs matching the given metadata filters, capped at MAX_GROUP_SAMPLES."""
+    """Return AtlasIDs matching the given metadata filters.
+
+    Single source of truth for metadata → AtlasID filtering across all routers.
+
+    `max_samples` caps the result via a random down-sample (the region/compartment
+    "group" endpoints pass the default MAX_GROUP_SAMPLES). Callers that rely on their
+    own downstream caps (promoter / transposable, bounded by MAX_PIXEL_QUERY_SIZE /
+    MAX_HEATMAP_SAMPLES) pass ``max_samples=None`` to get the full matched set.
+    """
     if state.M_main is None:
         raise HTTPException(500, "Metadata is not loaded")
 
@@ -41,8 +50,8 @@ def filter_group_samples(
         raise HTTPException(500, "Metadata does not contain AtlasID")
 
     samples = df["AtlasID"].drop_nulls().unique().to_list()
-    if len(samples) > MAX_GROUP_SAMPLES:
-        samples = random.sample(samples, MAX_GROUP_SAMPLES)
+    if max_samples is not None and len(samples) > max_samples:
+        samples = random.sample(samples, max_samples)
     return samples
 
 

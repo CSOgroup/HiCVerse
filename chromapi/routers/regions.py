@@ -2,15 +2,17 @@
 API endpoints for querying genomic region contact interactions and local Hi-C neighborhoods.
 """
 from typing import Union, List, Literal
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from core.limits import light_semaphore, heavy_semaphore, run_guarded
+from core.cache import cached_json, make_key
+from core.security import require_read_key
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
 from services.common import filter_group_samples
 from services import pixel_interactions as pixel_service
-from models.pixels import PixelNeighborhoodRequest
-from models.contacts import ContactRecord
+from models.pixels import PixelNeighborhoodRequest, PixelNeighborhoodRecord
+from models.responses import RegionCompareResponse
 
 
 def _group_label(**filters: str | None) -> str:
@@ -26,6 +28,8 @@ router = APIRouter(tags=["regions"])
     "/regionSlice",
     summary="Query contact interactions for a genomic region",
     description="Fetch contact interaction data for a genomic region across one or more samples.",
+    # Heavy read: UI (same-origin) is exempt; external callers need a key when gating is on.
+    dependencies=[Depends(require_read_key)],
 )
 async def region_query(
     chrom: str,
@@ -38,21 +42,32 @@ async def region_query(
     try:
         params = normalize_region_params(start, end, samples)
 
-        result = await run_guarded(
-            heavy_semaphore,
-            query_region_contacts,
-            chrom,
-            params["start"],
-            params["end"],
-            params["samples"],
-            resolution,
-            format,
-        )
+        key = make_key("regionSlice", {
+            "chrom": chrom,
+            "start": params["start"],
+            "end": params["end"],
+            "samples": sorted(params["samples"]),
+            "resolution": resolution,
+            "format": format,
+        })
 
-        if result.is_empty():
-            raise HTTPException(404, "No data found for the given query.")
+        async def _compute():
+            # Cache is checked first (in cached_json), so a hit never takes a heavy slot.
+            result = await run_guarded(
+                heavy_semaphore,
+                query_region_contacts,
+                chrom,
+                params["start"],
+                params["end"],
+                params["samples"],
+                resolution,
+                format,
+            )
+            if result.is_empty():
+                raise HTTPException(404, "No data found for the given query.")
+            return result.to_dicts()
 
-        return result.to_dicts()
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise
@@ -62,12 +77,14 @@ async def region_query(
 
 @router.get(
     "/compare_groups",
+    response_model=RegionCompareResponse,
     summary="Compare aggregated Hi-C contacts between two sample groups",
     description=(
         "Aggregate contacts for a genomic region across two independently filtered "
         "groups of samples and return both as log2-median KR OE matrices for "
         "split-diamond visualisation."
     ),
+    dependencies=[Depends(require_read_key)],
 )
 async def compare_groups(
     chrom: str = Query(...),
@@ -91,71 +108,83 @@ async def compare_groups(
     AtlasSampleType_B: str | None = Query(None),
 ):
     try:
-        samples_a = filter_group_samples(
-            AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
-            DiseaseType_A, CancerType_A, AtlasSampleType_A,
-        )
-        samples_b = filter_group_samples(
-            AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
-            DiseaseType_B, CancerType_B, AtlasSampleType_B,
-        )
+        key = make_key("compare_groups", {
+            "chrom": chrom, "start": start, "end": end,
+            "resolution": resolution, "value_col": value_col,
+            "A": [AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+                  DiseaseType_A, CancerType_A, AtlasSampleType_A],
+            "B": [AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+                  DiseaseType_B, CancerType_B, AtlasSampleType_B],
+        })
 
-        if not samples_a:
-            raise HTTPException(400, "Group A matched no samples")
-        if not samples_b:
-            raise HTTPException(400, "Group B matched no samples")
+        async def _compute():
+            samples_a = filter_group_samples(
+                AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+                DiseaseType_A, CancerType_A, AtlasSampleType_A,
+            )
+            samples_b = filter_group_samples(
+                AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+                DiseaseType_B, CancerType_B, AtlasSampleType_B,
+            )
 
-        # Heavy: two full region aggregations. Guarded so excess concurrent load is
-        # shed with 503 rather than queued — measured throughput is flat past 2
-        # concurrent while p95 degrades ~7x (see scripts/loadtest/).
-        df_a, df_b = await run_guarded(
-            heavy_semaphore,
-            lambda: (
-                aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
-                aggregate_region_contacts(chrom, start, end, samples_b, resolution, value_col),
-            ),
-        )
+            if not samples_a:
+                raise HTTPException(404, "Group A matched no samples")
+            if not samples_b:
+                raise HTTPException(404, "Group B matched no samples")
 
-        return {
-            "chrom": chrom,
-            "start": start,
-            "end": end,
-            "resolution": resolution,
-            "group_a": {
-                "label": _group_label(
-                    lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
-                    organ=AtlasOrgan_A, disease=DiseaseType_A,
-                    cancer=CancerType_A, sample_type=AtlasSampleType_A,
+            # Heavy: two full region aggregations. Guarded so excess concurrent load is
+            # shed with 503 rather than queued — measured throughput is flat past 2
+            # concurrent while p95 degrades ~7x (see scripts/loadtest/).
+            df_a, df_b = await run_guarded(
+                heavy_semaphore,
+                lambda: (
+                    aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
+                    aggregate_region_contacts(chrom, start, end, samples_b, resolution, value_col),
                 ),
-                "n_samples": len(samples_a),
-                "filters": {
-                    "AtlasCellLineage": AtlasCellLineage_A,
-                    "AtlasCellType": AtlasCellType_A,
-                    "AtlasOrgan": AtlasOrgan_A,
-                    "DiseaseType": DiseaseType_A,
-                    "CancerType": CancerType_A,
-                    "AtlasSampleType": AtlasSampleType_A,
+            )
+
+            return {
+                "chrom": chrom,
+                "start": start,
+                "end": end,
+                "resolution": resolution,
+                "group_a": {
+                    "label": _group_label(
+                        lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
+                        organ=AtlasOrgan_A, disease=DiseaseType_A,
+                        cancer=CancerType_A, sample_type=AtlasSampleType_A,
+                    ),
+                    "n_samples": len(samples_a),
+                    "filters": {
+                        "AtlasCellLineage": AtlasCellLineage_A,
+                        "AtlasCellType": AtlasCellType_A,
+                        "AtlasOrgan": AtlasOrgan_A,
+                        "DiseaseType": DiseaseType_A,
+                        "CancerType": CancerType_A,
+                        "AtlasSampleType": AtlasSampleType_A,
+                    },
+                    "data": df_a.to_dicts() if not df_a.is_empty() else [],
                 },
-                "data": df_a.to_dicts() if not df_a.is_empty() else [],
-            },
-            "group_b": {
-                "label": _group_label(
-                    lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
-                    organ=AtlasOrgan_B, disease=DiseaseType_B,
-                    cancer=CancerType_B, sample_type=AtlasSampleType_B,
-                ),
-                "n_samples": len(samples_b),
-                "filters": {
-                    "AtlasCellLineage": AtlasCellLineage_B,
-                    "AtlasCellType": AtlasCellType_B,
-                    "AtlasOrgan": AtlasOrgan_B,
-                    "DiseaseType": DiseaseType_B,
-                    "CancerType": CancerType_B,
-                    "AtlasSampleType": AtlasSampleType_B,
+                "group_b": {
+                    "label": _group_label(
+                        lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
+                        organ=AtlasOrgan_B, disease=DiseaseType_B,
+                        cancer=CancerType_B, sample_type=AtlasSampleType_B,
+                    ),
+                    "n_samples": len(samples_b),
+                    "filters": {
+                        "AtlasCellLineage": AtlasCellLineage_B,
+                        "AtlasCellType": AtlasCellType_B,
+                        "AtlasOrgan": AtlasOrgan_B,
+                        "DiseaseType": DiseaseType_B,
+                        "CancerType": CancerType_B,
+                        "AtlasSampleType": AtlasSampleType_B,
+                    },
+                    "data": df_b.to_dicts() if not df_b.is_empty() else [],
                 },
-                "data": df_b.to_dicts() if not df_b.is_empty() else [],
-            },
-        }
+            }
+
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise
@@ -165,7 +194,7 @@ async def compare_groups(
 
 @router.post(
     "/pixels/neighborhood",
-    response_model=list[ContactRecord],
+    response_model=list[PixelNeighborhoodRecord],
     summary="Query local Hi-C neighborhood around one genomic anchor",
     description=(
         "Resolve a genomic anchor to a Hi-C bin at the selected resolution, "
@@ -173,14 +202,7 @@ async def compare_groups(
     ),
 )
 async def pixel_neighborhood_query(request: PixelNeighborhoodRequest):
-    MAX_BIN_DISTANCE = 1_000_000
-
-    if request.max_bin_distance > MAX_BIN_DISTANCE:
-        raise HTTPException(
-            400,
-            f"max_bin_distance too large, max {MAX_BIN_DISTANCE}",
-        )
-
+    # max_bin_distance bound is enforced by the request model (Field le=1_000_000 -> 422).
     try:
         result = await run_guarded(
             light_semaphore,

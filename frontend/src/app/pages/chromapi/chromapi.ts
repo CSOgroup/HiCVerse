@@ -4,26 +4,27 @@ import { MetadataService } from '../../services/metadata.service';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
-type ChromApiResponse = {
+type PixelExportResult = {
   job_id: string;
+  mode: string;
   chrom: string;
   resolution: string;
-  n_chunks: number;
-  n_rows_total: number;
-  download_tsv_gz: string;
-  download_parquet: string;
-  summary_url: string;
+  n_rows: number;
+  n_samples: number;
+  file: string;
+  download_url: string;
 };
 
 type LoopStartResponse = {
   job_id: string;
   status: string;
+  n_samples?: number;
 };
 
 type LoopStatusResponse = {
   job_id: string;
   status: string;
-  result?: ChromApiResponse;
+  result?: PixelExportResult;
   error?: string;
 };
 
@@ -70,6 +71,13 @@ type MetadataRow = {
   AtlasSampleType: string;
 };
 
+// Authoritative export sample caps, fetched from the backend (/exports/limits) so the
+// UI never diverges from what the API enforces.
+type ExportLimits = {
+  chromosome: Record<string, number>;  // { "10kbp": 50, "50kbp": 250, "100kbp": 794 }
+  pixel_export: number;                 // flat cap across resolutions
+};
+
 @Component({
   selector: 'app-chromapi',
   standalone: true,
@@ -104,15 +112,19 @@ export class ChromapiComponent {
       this.activeTool.set(null);
     }
 
-    // loop annotation state
+    // pixel-export state
   selectedFile: File | null = null;
   chrom = 'chr1';
   resolution = '100kbp';
+  // Pixel export input mode: a genomic region, or an uploaded BEDPE loop list.
+  pixelMode: 'region' | 'loops' = 'region';
+  regionStart: number | null = null;
+  regionEnd: number | null = null;
 
   // chromosome export state
   isSubmitting = false;
   errorMessage = '';
-  response: ChromApiResponse | null = null;
+  response: PixelExportResult | null = null;
   exportResponse: ChromosomeExportResponse | null = null;
 
   isExporting = false;
@@ -129,7 +141,9 @@ export class ChromapiComponent {
   sampleText = '';
     selectedValues = 'KR_OE';
 
+    // Fallback until /exports/limits loads; the effective cap is currentSampleLimit().
     MAX_EXPORT_SAMPLES = 200;
+    exportLimits = signal<ExportLimits | null>(null);
 
     metadata = signal<MetadataRow[]>([]);
     selectedAtlasIds = signal<Set<string>>(new Set());
@@ -155,6 +169,26 @@ export class ChromapiComponent {
 		private cdr: ChangeDetectorRef) {}
     ngOnInit(): void {
 	this.loadMetadataOptions();
+	this.loadExportLimits();
+    }
+
+    loadExportLimits(): void {
+	this.http.get<ExportLimits>('/api/v1/exports/limits').subscribe({
+	    next: (l) => { this.exportLimits.set(l); this.cdr.detectChanges(); },
+	    error: () => { /* keep the MAX_EXPORT_SAMPLES fallback */ },
+	});
+    }
+
+    // Effective sample cap for the active tool + selected resolution, from the backend.
+    currentSampleLimit(): number {
+	const lim = this.exportLimits();
+	if (!lim) return this.MAX_EXPORT_SAMPLES;
+	if (this.activeTool() === 'loops') return lim.pixel_export;
+	return lim.chromosome[this.resolution] ?? lim.pixel_export;
+    }
+
+    overSampleLimit(): boolean {
+	return this.selectedAtlasIds().size > this.currentSampleLimit();
     }
     // Metadata loading and filtering logic 
 
@@ -222,7 +256,7 @@ export class ChromapiComponent {
 	    const next = new Set(ids);
 
 	    if (checked) {
-		if (next.size >= this.MAX_EXPORT_SAMPLES) return next;
+		if (next.size >= this.currentSampleLimit()) return next;
 		next.add(row.AtlasID);
 	    } else {
 		next.delete(row.AtlasID);
@@ -239,7 +273,7 @@ export class ChromapiComponent {
 	    const next = new Set(ids);
 
 	    for (const row of rows) {
-		if (next.size >= this.MAX_EXPORT_SAMPLES) break;
+		if (next.size >= this.currentSampleLimit()) break;
 		next.add(row.AtlasID);
 	    }
 
@@ -272,39 +306,60 @@ export class ChromapiComponent {
     this.response = null;
   }
 
-  submit(): void {
-    if (!this.selectedFile) {
-      this.errorMessage = 'Please select a BEDPE or TSV file.';
+  submitPixelExport(): void {
+    const atlas_ids = [...this.selectedAtlasIds()];
+    if (atlas_ids.length === 0) {
+      this.errorMessage = 'Select at least one sample for the group.';
       return;
     }
 
-    const formData = new FormData();
-    formData.append('file', this.selectedFile);
-    formData.append('chrom', this.chrom);
-    formData.append('resolution', this.resolution);
-
     this.stopPolling();
-    this.isSubmitting = true;
     this.errorMessage = '';
     this.response = null;
     this.loopJobId = '';
-    this.loopStatus = 'queued';
 
-    // /annotate queues a Celery job and returns a job_id; poll /status until it finishes.
-    this.http.post<LoopStartResponse>('/api/v1/exports/pixels/annotate', formData).subscribe({
-      next: (res) => {
-        this.loopJobId = res.job_id;
-        this.loopStatus = res.status;
-        this.pollLoopStatus(res.job_id);
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        this.errorMessage =
-          err?.error?.detail ?? 'Pixel export failed. Please try again.';
-        this.isSubmitting = false;
-        this.cdr.detectChanges();
-      },
-    });
+    const onNext = (res: LoopStartResponse) => {
+      this.loopJobId = res.job_id;
+      this.loopStatus = res.status;
+      this.pollLoopStatus(res.job_id);
+      this.cdr.detectChanges();
+    };
+    const onError = (err: any) => {
+      this.errorMessage = err?.error?.detail ?? 'Pixel export failed. Please try again.';
+      this.isSubmitting = false;
+      this.cdr.detectChanges();
+    };
+
+    if (this.pixelMode === 'region') {
+      if (this.regionStart == null || this.regionEnd == null ||
+          this.regionStart >= this.regionEnd) {
+        this.errorMessage = 'Enter a valid region (start < end).';
+        return;
+      }
+      this.isSubmitting = true;
+      this.loopStatus = 'queued';
+      this.http.post<LoopStartResponse>('/api/v1/exports/pixels/region', {
+        atlas_ids,
+        chrom: this.chrom,
+        start: this.regionStart,
+        end: this.regionEnd,
+        resolution: this.resolution,
+      }).subscribe({ next: onNext, error: onError });
+    } else {
+      if (!this.selectedFile) {
+        this.errorMessage = 'Select a BEDPE / TSV loop file.';
+        return;
+      }
+      const formData = new FormData();
+      formData.append('file', this.selectedFile);
+      formData.append('chrom', this.chrom);
+      formData.append('resolution', '10kbp');   // loop export is 10kbp only
+      for (const id of atlas_ids) formData.append('atlas_ids', id);
+      this.isSubmitting = true;
+      this.loopStatus = 'queued';
+      this.http.post<LoopStartResponse>('/api/v1/exports/pixels/loops', formData)
+        .subscribe({ next: onNext, error: onError });
+    }
   }
 
   pollLoopStatus(jobId: string): void {
@@ -428,15 +483,22 @@ export class ChromapiComponent {
     
     downloadChromosomeExport(): void {
 	if (!this.exportResponse) return;
-	window.open('/api/v1' + this.exportResponse.download_url, '_blank');
+	// download_url from the backend already includes the /api/v1 prefix; do not add it again.
+	window.open(this.exportResponse.download_url, '_blank');
     }
     
   reset(): void {
+    this.stopPolling();
     this.selectedFile = null;
     this.response = null;
     this.errorMessage = '';
     this.chrom = 'chr1';
     this.resolution = '100kbp';
+    this.regionStart = null;
+    this.regionEnd = null;
+    this.loopJobId = '';
+    this.loopStatus = '';
+    this.isSubmitting = false;
   }
     
     resetExport(): void {

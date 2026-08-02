@@ -14,6 +14,7 @@ submitter email.
 """
 import datetime
 import threading
+from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
@@ -106,7 +107,9 @@ async def create(payload: SubmissionCreate):
     description="Return submissions, optionally filtered by status. Requires the curator key.",
 )
 async def list_all(
-    status: str | None = Query(None, description="pending | approved | rejected"),
+    status: Literal["pending", "approved", "rejected"] | None = Query(
+        None, description="Filter by status: pending | approved | rejected"
+    ),
     x_curator_key: str | None = Header(None),
 ):
     _require_curator(x_curator_key)
@@ -123,16 +126,16 @@ async def list_all(
 )
 async def review(
     submission_id: int,
-    status: str = Query(..., description="approved | rejected"),
+    status: Literal["approved", "rejected", "pending"] = Query(
+        ..., description="approved | rejected | pending"
+    ),
     x_curator_key: str | None = Header(None),
 ):
     _require_curator(x_curator_key)
     if status == "approved":
         record = await run_in_threadpool(submissions.approve_to_curation, submission_id)
-    elif status in ("rejected", "pending"):
+    else:  # "rejected" | "pending" (status is validated to the Literal above)
         record = await run_in_threadpool(submissions.set_status, submission_id, status)
-    else:
-        raise HTTPException(status_code=422, detail="status must be 'approved' or 'rejected'.")
 
     if record is None:
         raise HTTPException(status_code=404, detail=f"Submission {submission_id} not found.")

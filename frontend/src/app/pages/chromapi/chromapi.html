@@ -25,16 +25,16 @@
           <svg *ngSwitchCase="'export'" viewBox="0 0 140 80" preserveAspectRatio="none">
             <rect x="10" y="30" width="48" height="20" rx="10" fill="#1f2937"
               stroke="rgba(255,255,255,0.25)" stroke-width="1"></rect>
-            <rect x="16" y="33" width="9"  height="14" rx="3" fill="#5b21b6"></rect>
-            <rect x="29" y="33" width="6"  height="14" rx="3" fill="#9333ea"></rect>
-            <rect x="39" y="33" width="13" height="14" rx="3" fill="#d946ef"></rect>
+            <rect x="16" y="33" width="9"  height="14" rx="3" fill="#1e3a8a"></rect>
+            <rect x="29" y="33" width="6"  height="14" rx="3" fill="#2563eb"></rect>
+            <rect x="39" y="33" width="13" height="14" rx="3" fill="#3b82f6"></rect>
 
             <rect x="66" y="30" width="64" height="20" rx="10" fill="#1f2937"
               stroke="rgba(255,255,255,0.25)" stroke-width="1"></rect>
-            <rect x="72" y="33" width="11" height="14" rx="3" fill="#ff8f6b"></rect>
-            <rect x="87" y="33" width="7"  height="14" rx="3" fill="#ff4500"></rect>
-            <rect x="98" y="33" width="16" height="14" rx="3" fill="#f97316"></rect>
-            <rect x="118" y="33" width="7" height="14" rx="3" fill="#9333ea"></rect>
+            <rect x="72" y="33" width="11" height="14" rx="3" fill="#60a5fa"></rect>
+            <rect x="87" y="33" width="7"  height="14" rx="3" fill="#0ea5e9"></rect>
+            <rect x="98" y="33" width="16" height="14" rx="3" fill="#38bdf8"></rect>
+            <rect x="118" y="33" width="7" height="14" rx="3" fill="#2563eb"></rect>
 
             <circle cx="62" cy="40" r="7" fill="#0f172a" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"></circle>
             <line x1="10" y1="62" x2="130" y2="62" stroke="rgba(255,255,255,0.25)" stroke-width="1"></line>
@@ -45,13 +45,13 @@
           <!-- Pixel & loop annotation: contact matrix with flagged pixels -->
           <svg *ngSwitchCase="'loops'" viewBox="0 0 140 80" preserveAspectRatio="none">
             <rect x="34" y="8" width="72" height="64" fill="#12131c"></rect>
-            <rect x="34" y="8"  width="18" height="16" fill="#ff8f6b" opacity="0.85"></rect>
-            <rect x="52" y="24" width="18" height="16" fill="#ff6b3d" opacity="0.85"></rect>
-            <rect x="70" y="40" width="18" height="16" fill="#ff8f6b" opacity="0.85"></rect>
-            <rect x="88" y="56" width="18" height="16" fill="#ffa07a" opacity="0.85"></rect>
-            <rect x="52" y="8"  width="18" height="16" fill="#7c3aed" opacity="0.5"></rect>
-            <rect x="70" y="24" width="18" height="16" fill="#6d28d9" opacity="0.45"></rect>
-            <rect x="88" y="8"  width="18" height="16" fill="#5b21b6" opacity="0.4"></rect>
+            <rect x="34" y="8"  width="18" height="16" fill="#3b82f6" opacity="0.85"></rect>
+            <rect x="52" y="24" width="18" height="16" fill="#2563eb" opacity="0.85"></rect>
+            <rect x="70" y="40" width="18" height="16" fill="#3b82f6" opacity="0.85"></rect>
+            <rect x="88" y="56" width="18" height="16" fill="#60a5fa" opacity="0.85"></rect>
+            <rect x="52" y="8"  width="18" height="16" fill="#1e3a8a" opacity="0.5"></rect>
+            <rect x="70" y="24" width="18" height="16" fill="#1e40af" opacity="0.45"></rect>
+            <rect x="88" y="8"  width="18" height="16" fill="#172554" opacity="0.4"></rect>
             <!-- flagged loop pixels -->
             <circle cx="97" cy="16" r="6" fill="none" stroke="#ffffff" stroke-width="2"></circle>
             <circle cx="61" cy="48" r="6" fill="none" stroke="#ffffff" stroke-width="2"></circle>
@@ -72,114 +72,201 @@
       (click)="closeTool()"
     >← All tools</button>
 
-    <!-- LOOP ANNOTATION -->
+    <!-- PIXEL EXPORT -->
     <div *ngIf="activeTool() === 'loops'">
     <section class="card tool-panel">
-  <details>
-    <summary>
-      <span>Pixel export</span>
-      <small>Extract contacts for given pixels (e.g. loop anchors)</small>
-    </summary>
+      <details open>
+        <summary>
+          <span>Pixel export</span>
+          <small>Extract contacts for a region or specific loops across a sample group</small>
+        </summary>
 
-    <div class="tool-body">     
-      <div class="field">
-        <label for="loop-chrom">Chromosome</label>
-        <select id="loop-chrom" [(ngModel)]="chrom">
-          <option value="chr1">chr1</option>
-          <option value="chr2">chr2</option>
-          <option value="chr3">chr3</option>
-          <option value="chr4">chr4</option>
-          <option value="chr5">chr5</option>
-          <option value="chr6">chr6</option>
-          <option value="chr7">chr7</option>
-          <option value="chr8">chr8</option>
-          <option value="chr9">chr9</option>
-          <option value="chr10">chr10</option>
-          <option value="chr11">chr11</option>
-          <option value="chr12">chr12</option>
-          <option value="chr13">chr13</option>
-          <option value="chr14">chr14</option>
-          <option value="chr15">chr15</option>
-          <option value="chr16">chr16</option>
-          <option value="chr17">chr17</option>
-          <option value="chr18">chr18</option>
-          <option value="chr19">chr19</option>
-          <option value="chr20">chr20</option>
-          <option value="chr21">chr21</option>
-          <option value="chr22">chr22</option>
-          <option value="chrX">chrX</option>
-          <option value="chrY">chrY</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="loop-resolution">Resolution</label>
-        <select id="loop-resolution" [(ngModel)]="resolution">
-          <option value="10kbp">10kbp</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="file">BEDPE / TSV file</label>
-        <input id="file" type="file" (change)="onFileSelected($event)" />
-
-        <p class="hint">
-          Required columns: chrom1, start1, end1, chrom2, start2, end2.
-          loopID is optional.
-        </p>
-
-        <p *ngIf="selectedFile">
-          Selected file: {{ selectedFile.name }}
-        </p>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="btn-pixel" (click)="submit()" [disabled]="isSubmitting">
-          {{ isSubmitting ? 'Submitting...' : 'Extract contacts' }}
-        </button>
-
-        <button
-          type="button"
-          class="secondary"
-          (click)="reset()"
-          [disabled]="isSubmitting"
-        >
-          Reset
-        </button>
-      </div>
-
-      <p class="error" *ngIf="errorMessage">
-        {{ errorMessage }}
-      </p>
+        <div class="tool-body">
+          <!-- input mode -->
+          <div class="field">
+            <label>Input mode</label>
+            <div class="actions">
+              <label class="radio">
+                <input type="radio" name="pixelMode" value="region" [(ngModel)]="pixelMode" />
+                Region
+              </label>
+              <label class="radio">
+                <input type="radio" name="pixelMode" value="loops" [(ngModel)]="pixelMode" />
+                Loops (BEDPE)
+              </label>
+            </div>
           </div>
-  </details>
-</section>
+
+          <div class="export-grid">
+            <div class="field">
+              <label for="pix-chrom">Chromosome</label>
+              <select id="pix-chrom" [(ngModel)]="chrom">
+                <option value="chr1">chr1</option>
+                <option value="chr2">chr2</option>
+                <option value="chr3">chr3</option>
+                <option value="chr4">chr4</option>
+                <option value="chr5">chr5</option>
+                <option value="chr6">chr6</option>
+                <option value="chr7">chr7</option>
+                <option value="chr8">chr8</option>
+                <option value="chr9">chr9</option>
+                <option value="chr10">chr10</option>
+                <option value="chr11">chr11</option>
+                <option value="chr12">chr12</option>
+                <option value="chr13">chr13</option>
+                <option value="chr14">chr14</option>
+                <option value="chr15">chr15</option>
+                <option value="chr16">chr16</option>
+                <option value="chr17">chr17</option>
+                <option value="chr18">chr18</option>
+                <option value="chr19">chr19</option>
+                <option value="chr20">chr20</option>
+                <option value="chr21">chr21</option>
+                <option value="chr22">chr22</option>
+                <option value="chrX">chrX</option>
+                <option value="chrY">chrY</option>
+              </select>
+            </div>
+
+            <!-- region-mode fields -->
+            <div class="field" *ngIf="pixelMode === 'region'">
+              <label for="pix-start">Start (bp)</label>
+              <input id="pix-start" type="number" min="0" [(ngModel)]="regionStart" />
+            </div>
+            <div class="field" *ngIf="pixelMode === 'region'">
+              <label for="pix-end">End (bp)</label>
+              <input id="pix-end" type="number" min="0" [(ngModel)]="regionEnd" />
+            </div>
+            <div class="field" *ngIf="pixelMode === 'region'">
+              <label for="pix-res">Resolution</label>
+              <select id="pix-res" [(ngModel)]="resolution">
+                <option value="10kbp">10kbp</option>
+                <option value="50kbp">50kbp</option>
+                <option value="100kbp">100kbp</option>
+              </select>
+            </div>
+
+            <!-- loops-mode field -->
+            <div class="field" *ngIf="pixelMode === 'loops'">
+              <label for="pix-file">BEDPE / TSV loop file (10kbp)</label>
+              <input id="pix-file" type="file" (change)="onFileSelected($event)" />
+              <p class="hint">
+                Required columns: chrom1, start1, end1, chrom2, start2, end2. loopID is optional.
+              </p>
+              <p *ngIf="selectedFile">Selected file: {{ selectedFile.name }}</p>
+            </div>
+          </div>
+
+          <!-- sample selection (shared with chromosome export) -->
+          <div class="sample-selector">
+            <h3>Sample selection</h3>
+            <p class="hint">
+              Filter metadata, then select individual samples or add all matching samples
+              (max {{ currentSampleLimit() }} per export).
+            </p>
+            <p class="error" *ngIf="metadataError()">{{ metadataError() }}</p>
+            <p class="hint" *ngIf="metadataLoading()">Loading sample metadata…</p>
+
+            <div class="filter-grid">
+              <div class="field-group">
+                <label class="field-label">Cell type</label>
+                <select class="select" [ngModel]="atlasCellType()" (ngModelChange)="atlasCellType.set($event)">
+                  <option value="">All cell types</option>
+                  <option *ngFor="let v of cellTypes()" [value]="v">{{ v }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Cell lineage</label>
+                <select class="select" [ngModel]="atlasCellLineage()" (ngModelChange)="atlasCellLineage.set($event)">
+                  <option value="">All lineages</option>
+                  <option *ngFor="let v of cellLineages()" [value]="v">{{ v }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Disease type</label>
+                <select class="select" [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
+                  <option value="">All disease types</option>
+                  <option *ngFor="let v of diseaseTypes()" [value]="v">{{ v }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Cancer type</label>
+                <select class="select" [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
+                  <option value="">All cancer types</option>
+                  <option *ngFor="let v of cancerTypes()" [value]="v">{{ v }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Sample type</label>
+                <select class="select" [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
+                  <option value="">All sample types</option>
+                  <option *ngFor="let v of sampleTypes()" [value]="v">{{ v }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="actions sample-actions">
+              <button type="button" class="secondary" (click)="selectMatchingSamples()" [disabled]="metadataLoading()">
+                Add matching samples
+              </button>
+              <button type="button" class="secondary" (click)="clearSelectedSamples()">Clear selected</button>
+              <button type="button" class="secondary" (click)="resetSampleFilters()">Reset sample filters</button>
+            </div>
+
+            <p class="hint">
+              {{ matchingRows().length }} matching samples · {{ selectedAtlasIds().size }} / {{ currentSampleLimit() }} selected for export
+            </p>
+            <p class="error" *ngIf="overSampleLimit()">
+              Selected {{ selectedAtlasIds().size }} exceeds the {{ currentSampleLimit() }}-sample limit — remove some to export.
+            </p>
+
+            <div class="sample-list" *ngIf="matchingRows().length > 0">
+              <label class="sample-row" *ngFor="let row of matchingRows().slice(0, 100)">
+                <input type="checkbox" [checked]="isSampleSelected(row)"
+                       (change)="toggleSample(row, $any($event.target).checked)" />
+                <span>
+                  <strong>{{ row.AtlasID }}</strong>
+                  <span *ngIf="row.AtlasEntry"> · {{ row.AtlasEntry }}</span>
+                  <span *ngIf="row.AtlasCellType"> · {{ row.AtlasCellType }}</span>
+                  <span *ngIf="row.DiseaseType"> · {{ row.DiseaseType }}</span>
+                  <span *ngIf="row.CancerType"> · {{ row.CancerType }}</span>
+                  <span *ngIf="row.AtlasSampleType"> · {{ row.AtlasSampleType }}</span>
+                </span>
+              </label>
+            </div>
+            <p class="hint" *ngIf="matchingRows().length > 100">
+              Showing first 100 matching samples. Add filters to narrow the list.
+            </p>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn-pixel" (click)="submitPixelExport()"
+                    [disabled]="isSubmitting || overSampleLimit() || selectedAtlasIds().size === 0">
+              {{ isSubmitting ? 'Submitting...' : 'Export pixels (Parquet)' }}
+            </button>
+            <button type="button" class="secondary" (click)="reset()" [disabled]="isSubmitting">Reset</button>
+          </div>
+
+          <p class="hint" *ngIf="loopStatus">Export status: {{ loopStatus }}</p>
+          <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+        </div>
+      </details>
+    </section>
 
     <section class="card" *ngIf="response">
-      <h2>Pixel export results</h2>
-
+      <h2>Pixel export ready</h2>
       <p><strong>Job ID:</strong> {{ response.job_id }}</p>
+      <p><strong>Mode:</strong> {{ response.mode }}</p>
       <p><strong>Chromosome:</strong> {{ response.chrom }}</p>
       <p><strong>Resolution:</strong> {{ response.resolution }}</p>
-      <p><strong>Chunks:</strong> {{ response.n_chunks }}</p>
-      <p><strong>Total rows:</strong> {{ response.n_rows_total }}</p>
-
+      <p><strong>Samples:</strong> {{ response.n_samples }}</p>
+      <p><strong>Rows:</strong> {{ response.n_rows }}</p>
       <div class="downloads">
-        <a [href]="response.download_tsv_gz" download>
-          Download TSV.gz
-        </a>
-
-        <a [href]="response.download_parquet" download>
-          Download Parquet
-        </a>
-
-        <a [href]="response.summary_url" download>
-          Download summary JSON
-        </a>
+        <a [href]="response.download_url" download>Download Parquet</a>
       </div>
     </section>
     </div>
-    <!-- END LOOP ANNOTATION -->
+    <!-- END PIXEL EXPORT -->
     <!-- CHROMOSOME EXPORT -->
     <div *ngIf="activeTool() === 'export'">
     <section class="card tool-panel">
@@ -205,10 +292,10 @@
 
             <li>
               Resolution-specific sample limits:
-              <ul>
-		<li><strong>10kbp</strong> → up to 20 samples</li>
-		<li><strong>50kbp</strong> → up to 100 samples</li>
-		<li><strong>100kbp</strong> → up to 200 samples</li>
+              <ul *ngIf="exportLimits() as lim">
+		<li><strong>10kbp</strong> → up to {{ lim.chromosome['10kbp'] }} samples</li>
+		<li><strong>50kbp</strong> → up to {{ lim.chromosome['50kbp'] }} samples</li>
+		<li><strong>100kbp</strong> → up to {{ lim.chromosome['100kbp'] }} samples</li>
               </ul>
             </li>
 
@@ -386,7 +473,11 @@
 
             <p class="hint">
               {{ matchingRows().length }} matching samples ·
-              {{ selectedAtlasIds().size }} selected for export
+              {{ selectedAtlasIds().size }} / {{ currentSampleLimit() }} selected for export
+            </p>
+            <p class="error" *ngIf="overSampleLimit()">
+              Selected {{ selectedAtlasIds().size }} exceeds the {{ currentSampleLimit() }}-sample
+              limit for {{ resolution }} — remove some, or pick a coarser resolution.
             </p>
 
             <div class="sample-list" *ngIf="matchingRows().length > 0">
@@ -421,7 +512,7 @@
               type="button"
               class="btn-export"
               (click)="exportChromosome()"
-              [disabled]="isExporting"
+              [disabled]="isExporting || overSampleLimit() || selectedAtlasIds().size === 0"
               >
               {{ isExporting ? 'Exporting...' : 'Export chromosome parquet' }}
             </button>

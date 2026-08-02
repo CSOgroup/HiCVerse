@@ -2,10 +2,10 @@
   display: block;
   min-height: 100vh;
 
-  /* Background */
+  /* Background — blue glows (was purple/pink) */
   background:
-    radial-gradient(circle at top left, rgba(168, 85, 247, 0.12), transparent 28%),
-    radial-gradient(circle at top right, rgba(236, 72, 153, 0.10), transparent 25%),
+    radial-gradient(circle at top left, rgba(59, 130, 246, 0.14), transparent 28%),
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.10), transparent 25%),
     #050507;
 
   color: #5f7fff; 

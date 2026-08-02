@@ -7,17 +7,34 @@ once the task reaches 'success'.
 from pathlib import Path
 from celery.result import AsyncResult
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from worker import celery_app
 from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
-from config import JOBS_DIR
+from core.security import require_export_key
+from config import JOBS_DIR, CHR_EXPORT_LIMITS, MAX_PIXEL_EXPORT_SAMPLES
 
 JOBS_DIR = Path(JOBS_DIR)
 
 router = APIRouter(tags=["exports"])
+
+
+@router.get(
+    "/limits",
+    summary="Export sample limits (per resolution for chromosome; flat for pixel)",
+    description=(
+        "The authoritative per-resolution sample caps the backend enforces. The UI "
+        "reads these so its picker and hints never diverge from what exports accept."
+    ),
+)
+def export_limits():
+    return {
+        "chromosome": CHR_EXPORT_LIMITS,          # {resolution: max samples}
+        "pixel_export": MAX_PIXEL_EXPORT_SAMPLES,  # flat cap across resolutions
+    }
+
 
 @router.post(
     "/chromosome",
@@ -25,10 +42,11 @@ router = APIRouter(tags=["exports"])
     description=(
         "Queue an asynchronous Celery task to export all contacts for a given "
         "chromosome and sample set as a Parquet file. Returns a task_id that "
-        "can be polled via GET /exports/chromosome/{task_id}."
+        "can be polled via GET /exports/chromosome/{task_id}. Requires an API key "
+        "(X-API-Key header) when export gating is enabled; subject to a daily quota."
     ),
 )
-def export_chromosome(req: ChromosomeExportRequest):
+def export_chromosome(req: ChromosomeExportRequest, owner: str = Depends(require_export_key)):
     task = chromosome_export_task.delay(req.model_dump())
 
     return {

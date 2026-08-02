@@ -1,45 +1,22 @@
 """
 Endpoints for querying intact L1 transposable element contact profiles.
 """
-import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Depends
 from core.limits import light_semaphore, run_guarded
 
 from config import MAX_PIXEL_QUERY_SIZE
 from state import AppState, get_app_state
 from services import transposable as te_service
+from services.common import filter_group_samples
+from models.common import ValueColumn
+from models.responses import L1ProfileResponse, L1AutocompleteResponse
 
 router = APIRouter(tags=["transposable"])
 
 
-def _filter_samples(
-    state: AppState,
-    AtlasSampleType: str | None = None,
-    AtlasCellLineage: str | None = None,
-    AtlasCellType: str | None = None,
-    DiseaseType: str | None = None,
-    CancerType: str | None = None,
-) -> list[str]:
-    if state.M_main is None:
-        raise HTTPException(500, "Metadata is not loaded")
-    df = state.M_main
-    if AtlasSampleType:
-        df = df.filter(pl.col("AtlasSampleType") == AtlasSampleType)
-    if AtlasCellLineage:
-        df = df.filter(pl.col("AtlasCellLineage") == AtlasCellLineage)
-    if AtlasCellType:
-        df = df.filter(pl.col("AtlasCellType") == AtlasCellType)
-    if DiseaseType:
-        df = df.filter(pl.col("DiseaseType") == DiseaseType)
-    if CancerType:
-        df = df.filter(pl.col("CancerType") == CancerType)
-    if "AtlasID" not in df.columns:
-        raise HTTPException(500, "Metadata does not contain AtlasID")
-    return df["AtlasID"].drop_nulls().unique().to_list()
-
-
 @router.get(
     "/query_l1intact_profile",
+    response_model=L1ProfileResponse,
     summary="Query L1INTACT contact profile",
     description=(
         "Query the aggregated contact profile for an intact L1 transposable element "
@@ -48,8 +25,8 @@ def _filter_samples(
 )
 async def query_l1intact_profile(
     uid: str = Query(..., description="L1CHARITE intact UID"),
-    max_bin_distance: int = Query(100),
-    value: str = Query("KR_OE"),
+    max_bin_distance: int = Query(100, ge=0, le=500),
+    value: ValueColumn = Query("KR_OE"),
     AtlasSampleType: str | None = Query(None),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
@@ -57,18 +34,13 @@ async def query_l1intact_profile(
     CancerType: str | None = Query(None),
     state: AppState = Depends(get_app_state),
 ):
-    MAX_BIN_DISTANCE = 500
-
-    if max_bin_distance > MAX_BIN_DISTANCE:
-        raise HTTPException(400, f"max_bin_distance too large. Max {MAX_BIN_DISTANCE}")
-
-    sample_list = _filter_samples(
-        state=state,
-        AtlasSampleType=AtlasSampleType,
+    sample_list = filter_group_samples(
         AtlasCellLineage=AtlasCellLineage,
         AtlasCellType=AtlasCellType,
         DiseaseType=DiseaseType,
         CancerType=CancerType,
+        AtlasSampleType=AtlasSampleType,
+        max_samples=None,
     )
 
     if not sample_list:
@@ -124,6 +96,7 @@ async def query_l1intact_profile(
 
 @router.get(
     "/l1_ids/autocomplete",
+    response_model=L1AutocompleteResponse,
     summary="Autocomplete L1INTACT UIDs",
     description=(
         "Return up to `limit` intact L1 UIDs whose identifier starts with the query string `q`. "

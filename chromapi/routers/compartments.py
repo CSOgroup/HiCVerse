@@ -1,13 +1,16 @@
 """
 API endpoints for fetching subcompartment annotations for genomic regions or whole chromosomes.
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from typing import Literal, List
 
 from services import subcomp as comp_service
 from services.common import filter_group_samples
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
+from core.cache import cached_json, make_key
+from core.security import require_read_key
+from models.responses import RankProfileResponse, RankCompareResponse
 
 router = APIRouter(tags=["compartments"])
 
@@ -86,6 +89,7 @@ async def subcomp_region(
         "resolution. Results can be returned as JSON or downloaded as CSV."
     ),
     response_description="Whole-chromosome subcompartment matrix.",
+    dependencies=[Depends(require_read_key)],
 )
 async def subcomp_chrom(
     chrom: str = Query(
@@ -130,7 +134,13 @@ def _rank_label(**filters: str | None) -> str:
 
 @router.get(
     "/rank_profile",
+    response_model=RankProfileResponse,
     summary="Aggregated compartment rank profile for a sample group (whole chromosome)",
+    description=(
+        "Mean ± std compartment rank (Calder) per bin across a filtered sample group, "
+        "optionally restricted to a genomic window. Returns one profile for line+band "
+        "visualisation."
+    ),
 )
 async def rank_profile(
     chrom: str = Query(...),
@@ -145,35 +155,44 @@ async def rank_profile(
     AtlasSampleType: str | None = Query(None),
 ):
     try:
-        samples = filter_group_samples(
-            AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
-        )
-        if not samples:
-            raise HTTPException(400, "No samples matched the filters")
+        key = make_key("rank_profile", {
+            "chrom": chrom, "resolution": resolution, "start": start, "end": end,
+            "filters": [AtlasCellLineage, AtlasCellType, AtlasOrgan,
+                        DiseaseType, CancerType, AtlasSampleType],
+        })
 
-        # Light: ~0.9s and ~400 KB even at n=426.
-        df, n_matched = await run_guarded(
-            light_semaphore,
-            lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
-        )
+        async def _compute():
+            samples = filter_group_samples(
+                AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
+            )
+            if not samples:
+                raise HTTPException(404, "No samples matched the filters")
 
-        if n_matched == 0:
-            raise HTTPException(
-                404,
-                "No subcompartment data found for matching samples at this resolution.",
+            # Light: ~0.9s and ~400 KB even at n=426.
+            df, n_matched = await run_guarded(
+                light_semaphore,
+                lambda: comp_service.aggregate_rank_profile(samples, chrom, resolution, start, end)
             )
 
-        return {
-            "chrom": chrom,
-            "resolution": resolution,
-            "label": _rank_label(
-                lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
-                disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
-            ),
-            "n_samples": len(samples),
-            "n_matched": n_matched,
-            "data": df.to_dicts() if not df.is_empty() else [],
-        }
+            if n_matched == 0:
+                raise HTTPException(
+                    404,
+                    "No subcompartment data found for matching samples at this resolution.",
+                )
+
+            return {
+                "chrom": chrom,
+                "resolution": resolution,
+                "label": _rank_label(
+                    lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
+                    disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
+                ),
+                "n_samples": len(samples),
+                "n_matched": n_matched,
+                "data": df.to_dicts() if not df.is_empty() else [],
+            }
+
+        return await cached_json(key, _compute)
 
     except HTTPException:
         raise
@@ -183,6 +202,7 @@ async def rank_profile(
 
 @router.get(
     "/compare_rank",
+    response_model=RankCompareResponse,
     summary="Compare mean compartment rank profiles between two sample groups",
     description=(
         "Compute mean ± std compartment rank (Calder) over a genomic window for "
@@ -217,9 +237,9 @@ async def compare_rank(
         )
 
         if not samples_a:
-            raise HTTPException(400, "Group A matched no samples")
+            raise HTTPException(404, "Group A matched no samples")
         if not samples_b:
-            raise HTTPException(400, "Group B matched no samples")
+            raise HTTPException(404, "Group B matched no samples")
 
         # Light: two rank profiles.
         (df_a, n_matched_a), (df_b, n_matched_b) = await run_guarded(
