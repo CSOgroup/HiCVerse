@@ -3,6 +3,7 @@ API endpoints for querying genomic region contact interactions and local Hi-C ne
 """
 from typing import Union, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 
 from core.limits import light_semaphore, heavy_semaphore, run_guarded
 from core.cache import cached_json, make_key
@@ -12,7 +13,7 @@ from services.region import query_region_contacts, aggregate_region_contacts
 from services.common import filter_group_samples
 from services import pixel_interactions as pixel_service
 from models.pixels import PixelNeighborhoodRequest, PixelNeighborhoodRecord
-from models.responses import RegionCompareResponse
+from models.responses import RegionCompareResponse, RegionContactRecord
 
 
 def _group_label(**filters: str | None) -> str:
@@ -26,8 +27,14 @@ router = APIRouter(tags=["regions"])
 
 @router.get(
     "/regionSlice",
+    response_model=list[RegionContactRecord],
     summary="Query contact interactions for a genomic region",
-    description="Fetch contact interaction data for a genomic region across one or more samples.",
+    description=(
+        "Fetch contact interaction data for a genomic region across one or more samples. "
+        "`format=long` (default) returns one row per contact (schema below); `format=wide` "
+        "returns a pivoted matrix with one dynamic column per AtlasID (returned as-is, "
+        "outside this schema)."
+    ),
     # Heavy read: UI (same-origin) is exempt; external callers need a key when gating is on.
     dependencies=[Depends(require_read_key)],
 )
@@ -67,7 +74,12 @@ async def region_query(
                 raise HTTPException(404, "No data found for the given query.")
             return result.to_dicts()
 
-        return await cached_json(key, _compute)
+        res = await cached_json(key, _compute)
+        # Wide is a pivoted matrix (dynamic per-AtlasID columns) — return it as-is so it
+        # bypasses the long-format response_model instead of getting phantom-keyed.
+        if format == "wide":
+            return JSONResponse(content=res)
+        return res
 
     except HTTPException:
         raise

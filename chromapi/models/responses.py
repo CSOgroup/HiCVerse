@@ -73,6 +73,20 @@ class RankCompareResponse(PassthroughModel):
     group_b: RankGroup
 
 
+# ---- compartments/region + compartments/chrom (long / json shape) ----------------
+class SubcompRecord(PassthroughModel):
+    """One Calder subcompartment row (long format). Extra Calder columns pass through.
+
+    Typed for the default `long`/`json` responses; the `wide` pivot and `csv` download
+    return dynamic-column / file payloads and bypass this model in the router.
+    """
+    AtlasID: str | None = None
+    chrom: str | None = None
+    start: int | None = None
+    end: int | None = None
+    Rank: float | None = None
+
+
 # ---- transposable/query_l1intact_profile -----------------------------------------
 class L1ProfileResponse(PassthroughModel):
     uid: str

@@ -2,7 +2,7 @@
 API endpoints for fetching subcompartment annotations for genomic regions or whole chromosomes.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import Response, JSONResponse
 from typing import Literal, List
 
 from services import subcomp as comp_service
@@ -10,18 +10,20 @@ from services.common import filter_group_samples
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
 from core.security import require_read_key
-from models.responses import RankProfileResponse, RankCompareResponse
+from models.responses import RankProfileResponse, RankCompareResponse, SubcompRecord
 
 router = APIRouter(tags=["compartments"])
 
 # ---------- Region (window query) ----------
 @router.get(
     "/region",
+    response_model=list[SubcompRecord],
     summary="Fetch subcompartment data for a genomic region",
     description=(
         "Returns subcompartment annotations for one or more samples within a "
-        "specified genomic window. Results can be returned in long format or "
-        "pivoted into a wide sample-by-region matrix."
+        "specified genomic window. `format=long` (default) returns one row per "
+        "sample/bin (schema below); `format=wide` returns a pivoted matrix with one "
+        "dynamic column per AtlasID (returned as-is, outside this schema)."
     ),
     response_description="Subcompartment records for the requested genomic interval.",
 )
@@ -75,7 +77,10 @@ async def subcomp_region(
         return []
 
     if format == "wide":
+        # Pivoted matrix (dynamic per-AtlasID columns) — return as-is, bypassing the
+        # long-format response_model.
         df = comp_service.pivot_to_matrix(df)
+        return JSONResponse(content=df.to_dicts())
 
     return df.to_dicts()
 
@@ -83,10 +88,12 @@ async def subcomp_region(
 # ---------- Whole chromosome ----------
 @router.get(
     "/chrom",
+    response_model=list[SubcompRecord],
     summary="Fetch whole-chromosome subcompartment matrix",
     description=(
         "Returns subcompartment data for an entire chromosome at the selected "
-        "resolution. Results can be returned as JSON or downloaded as CSV."
+        "resolution. `format=json` (default) returns long rows (schema below); "
+        "`format=csv` downloads a CSV file (returned as-is)."
     ),
     response_description="Whole-chromosome subcompartment matrix.",
     dependencies=[Depends(require_read_key)],

@@ -13,8 +13,8 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 
-from config import PQ_DB, META_DIR, SUPPORTED_RESOLUTIONS
-from models.common import TableFormat
+from config import PQ_DB, META_DIR
+from models.common import TableFormat, Resolution
 
 BIN_TABLES_ROOT = Path(PQ_DB) / "bin_tables"
 ANN_BINS_ROOT   = META_DIR / "bin_tables"
@@ -65,9 +65,8 @@ IDS_COL_MAP: dict[str, str] = {
 
 router = APIRouter(tags=["bins"])
 
-def _validate_resolution(res: str) -> None:
-    if res not in SUPPORTED_RESOLUTIONS:
-        raise HTTPException(400, f"Unsupported resolution: {res}")
+# `res` is typed as the shared Resolution Literal on every endpoint below, so an
+# unsupported resolution is a 422 (matching the rest of the API) before any handler runs.
 
 
 def _resolve_table_path(
@@ -130,10 +129,9 @@ def _return_table(
     description="Download a bin table as parquet/TSV, or stream it as NDJSON.",
 )
 async def fetch_bin_table(
-    res: str,
+    res: Resolution,
     ftype: TableFormat = TableFormat.parquet,
 ):
-    _validate_resolution(res)
 
     if ftype == TableFormat.gzip:
         raise HTTPException(400, "Bin tables support parquet, tsv, or ndjson")
@@ -154,10 +152,9 @@ async def fetch_bin_table(
     description="Download an annotation table as parquet/gzipped TSV, or stream it as NDJSON.",
 )
 async def fetch_annotations(
-    res: str,
+    res: Resolution,
     ftype: TableFormat = TableFormat.parquet,
 ):
-    _validate_resolution(res)
 
     if ftype == TableFormat.tsv:
         raise HTTPException(
@@ -180,8 +177,7 @@ async def fetch_annotations(
     summary="List available annotation track columns",
     description="Returns the curated list of numeric columns available for the genome browser annotation bar.",
 )
-async def list_annotation_columns(res: str):
-    _validate_resolution(res)
+async def list_annotation_columns(res: Resolution):
     path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
     if not path.is_file():
         raise HTTPException(404, f"Annotation table not found for resolution {res}")
@@ -198,13 +194,12 @@ async def list_annotation_columns(res: str):
     ),
 )
 async def fetch_annotation_region(
-    res:    str,
+    res:    Resolution,
     chrom:  str,
     start:  int,
     end:    int,
     column: str = Query(..., description="Annotation column name (see /columns endpoint)"),
 ):
-    _validate_resolution(res)
 
     if column not in ANN_TRACK_COLUMNS:
         raise HTTPException(
@@ -259,12 +254,11 @@ async def fetch_annotation_region(
     ),
 )
 async def fetch_promoter_bins(
-    res:   str,
+    res:   Resolution,
     chrom: str,
     start: int,
     end:   int,
 ):
-    _validate_resolution(res)
     path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
     if not path.is_file():
         raise HTTPException(404, f"Annotation table not found for resolution {res}")
