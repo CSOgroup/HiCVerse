@@ -10,6 +10,7 @@ django>=3.2,<4.0
 djangorestframework==3.14.0
 django-cors-headers==3.13.0
 django-guardian==2.4.0
+django-prometheus==2.3.1   # app-level RED metrics at /metrics (scraped internally)
 
 scikit-learn>=1.0.0
 scipy>=1.7.0

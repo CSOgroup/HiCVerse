@@ -124,7 +124,7 @@ export class Browse implements OnInit {
     { key: 'DiseaseType', label: 'Disease type', visible: true, always: false },
 
     { key: 'AtlasOrgan', label: 'Organ', visible: false, always: false },
-    { key: 'AtlasCellType', label: 'Cell type', visible: false, always: false },
+    { key: 'AtlasCellType', label: 'Cell type', visible: true, always: false },
     { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false },
 
     { key: 'AtlasSampleGroup', label: 'Sample group', visible: false, always: false },

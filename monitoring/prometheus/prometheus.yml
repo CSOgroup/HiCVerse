@@ -12,6 +12,13 @@ scrape_configs:
     static_configs:
       - targets: ["chromapi:12000"]
 
+  # HiGlass tile server (app-level RED metrics via django-prometheus, multiprocess).
+  # Scraped directly on the container port — /metrics is excluded from the public /hg route.
+  - job_name: higlass
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["higlass-api:8000"]
+
   # Traefik edge metrics (request rate/latency/status for API + frontend)
   - job_name: traefik
     static_configs:

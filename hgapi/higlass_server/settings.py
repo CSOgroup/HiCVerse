@@ -200,7 +200,8 @@ INSTALLED_APPS = [
     'tilesets.apps.TilesetsConfig',
     'fragments.app.FragmentsConfig',
     'corsheaders',
-    'guardian'
+    'guardian',
+    'django_prometheus',
 ]
 
 # We want to avoid loading into memory
@@ -209,6 +210,8 @@ FILE_UPLOAD_HANDLERS = [
 ]
 
 MIDDLEWARE = [
+    # django-prometheus must wrap all other middleware: Before first, After last.
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -217,6 +220,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
 
 AUTHENTICATION_BACKENDS = (

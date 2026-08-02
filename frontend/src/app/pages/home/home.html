@@ -9,7 +9,6 @@
       <a routerLink="/about" class="btn btn-secondary">About</a>
       <a routerLink="/collection" class="btn btn-secondary">Collection</a>
       <a routerLink="/visualize" class="btn btn-primary">Visualize</a>
-      <a href="https://tadshop.unil.ch" target="_blank" rel="noopener" class="btn btn-tadshop">TADshop ↗</a>
     </div>
   </div>
   <div class="hero-panel">
@@ -35,6 +34,43 @@
       <div class="stat-label">{{ stat.label }}</div>
     </div>
   }
+</section>
+
+<!-- ── What makes hicVerse (feature highlights) ── -->
+<section class="section">
+  <div class="features-grid">
+    @for (f of highlights; track f.title) {
+      <div class="feature-card">
+        @if (f.icon) {
+          <div class="feature-icon">{{ f.icon }}</div>
+        }
+        @if (f.logos?.length) {
+          <div class="feature-logos">
+            @for (logo of f.logos; track logo) {
+              <img [src]="logo" [alt]="f.title + ' logo'">
+            }
+          </div>
+        }
+        <h3>{{ f.title }}</h3>
+        @if (f.text) {
+          <p>{{ f.text }}</p>
+        }
+        @if (f.links?.length) {
+          <div class="feature-actions">
+            @for (lnk of f.links; track lnk.label) {
+              @if (lnk.disabled) {
+                <span class="feature-btn feature-btn--off" aria-disabled="true" title="Coming soon">{{ lnk.label }}</span>
+              } @else if (lnk.href) {
+                <a class="feature-btn" [href]="lnk.href" target="_blank" rel="noopener noreferrer">{{ lnk.label }}</a>
+              } @else {
+                <a class="feature-btn" [routerLink]="lnk.routerLink" [fragment]="lnk.fragment">{{ lnk.label }}</a>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
 </section>
 
 <section class="section">

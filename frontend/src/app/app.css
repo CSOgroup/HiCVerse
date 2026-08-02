@@ -103,6 +103,13 @@ body {
   padding: 24px;
 }
 
+/* Data/tool routes (data: { wide: true }) get more horizontal room — heatmaps,
+   matrices, and genome browsers use the space; text pages keep the 1240px cap. */
+.page-shell--wide {
+  max-width: min(1600px, 94vw);
+}
+
+
 /* OPTIONAL CARD STYLE */
 .card {
   background: linear-gradient(

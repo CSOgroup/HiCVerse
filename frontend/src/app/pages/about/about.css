@@ -583,6 +583,21 @@ p {
   color: #ffffff;
 }
 
+/* Portfolio — unique seafoam-green so the author's own link stands apart. */
+.contact-link.portfolio {
+  color: #04271a;
+  background: linear-gradient(135deg, #10b981 0%, #34d399 55%, #6ee7b7 100%);
+  box-shadow:
+    0 4px 14px rgba(16, 185, 129, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.contact-link.portfolio:hover {
+  box-shadow:
+    0 6px 22px rgba(52, 211, 153, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
 .link-icon {
   font-weight: 900;
   font-style: italic;

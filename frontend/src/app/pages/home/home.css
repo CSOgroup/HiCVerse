@@ -397,31 +397,30 @@
 
 .features-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 18px;
 }
 .feature-card {
   background:
     linear-gradient(
       180deg,
-      rgba(255,255,255,0.98) 0%,
-      rgba(248,250,255,0.97) 45%,
-      rgba(238,243,255,0.95) 100%
+      rgba(20,22,30,0.96) 0%,
+      rgba(12,13,19,0.98) 100%
     );
 
-  border: 1px solid rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.08);
 
   border-radius: 20px;
   padding: 24px;
 
   box-shadow:
-    0 12px 40px rgba(0,0,0,0.35),
-    0 0 0 1px rgba(255,255,255,0.04),
-    inset 0 1px 0 rgba(255,255,255,0.65);
+    0 12px 40px rgba(0,0,0,0.45),
+    inset 0 1px 0 rgba(255,255,255,0.05);
 
   transition:
     transform 0.18s ease,
-    box-shadow 0.18s ease;
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .info-card,
@@ -446,21 +445,66 @@
 
 .feature-card h3 {
   margin-top: 0;
-  margin-bottom: 12px;
-  color: #000000;
+  margin-bottom: 8px;
+  color: #f5f7ff;
 }
 
 .feature-card p {
   margin: 0;
-  color: #000000;
-  line-height: 1.7;
+  color: #aeb6cc;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+/* Per-card action buttons (blue pills, readable on the light card). */
+.feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.feature-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.feature-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.5);
+}
+
+/* Disabled / coming-soon button: grey and non-interactive. */
+.feature-btn--off {
+  background: linear-gradient(135deg, #3a3f4b 0%, #2b2f39 100%);
+  color: #8b93a7;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+.feature-btn--off:hover {
+  transform: none;
+  filter: none;
+  box-shadow: none;
 }
 
 /* FEATURE ICONS */
 
 .feature-icon {
-  width: 100px;
-  height: 100px;
+  width: 96px;
+  height: 96px;
 
   display: inline-flex;
   align-items: center;
@@ -468,19 +512,20 @@
 
   border-radius: 22px;
 
+  /* Icon-forward: prominent glyph on a subtle dark-blue chip that reads on the black card. */
   background:
-    linear-gradient(135deg, rgba(245,247,255,0.92), rgba(220,225,240,0.9));
+    linear-gradient(135deg, rgba(59,130,246,0.18), rgba(37,99,235,0.08));
 
-  color: #151722;
+  color: #f5f7ff;
 
-  font-size: 2.4rem;
+  font-size: 3rem;
 
   margin-bottom: 16px;
 
   box-shadow:
-    0 8px 24px rgba(0,0,0,0.25),
-    0 0 24px rgba(168,85,247,0.14),
-    inset 0 1px 0 rgba(255,255,255,0.75);
+    0 8px 24px rgba(0,0,0,0.35),
+    0 0 22px rgba(59,130,246,0.18),
+    inset 0 1px 0 rgba(255,255,255,0.12);
 }
 
 .feature-logos {

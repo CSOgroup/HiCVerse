@@ -5,20 +5,23 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
     { path: '', loadComponent: () => import('./pages/home/home').then(m => m.Home) },
     { path: 'about', loadComponent: () => import('./pages/about/about').then(m => m.About) },
-    { path: 'collection', loadComponent: () => import('./pages/browse/browse').then(m => m.Browse) },
+    { path: 'collection', data: { wide: true }, loadComponent: () => import('./pages/browse/browse').then(m => m.Browse) },
 
     // Visualize — hub page; the genome browsers are reached from its card gallery.
     {
         path: 'visualize',
+        data: { wide: true },
         loadComponent: () =>
             import('./pages/visualization/visualization').then(m => m.VisualizationComponent),
     },
     {
         path: 'igv-view',
+        data: { wide: true },
         loadComponent: () => import('./pages/igv-view/igv-view').then(m => m.IgvView),
     },
     {
         path: 'hic-viewer',
+        data: { wide: true },
         loadComponent: () =>
             import('./pages/higlass-viewer/higlass-viewer').then(m => m.HiglassViewer),
     },
@@ -26,6 +29,7 @@ export const routes: Routes = [
     // Query & Export — loop annotation + chromosome export.
     {
         path: 'query-export',
+        data: { wide: true },
         loadComponent: () => import('./pages/chromapi/chromapi').then(m => m.ChromapiComponent),
     },
 

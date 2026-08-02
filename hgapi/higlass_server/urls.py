@@ -21,4 +21,7 @@ urlpatterns = [
     url(settings.ADMIN_URL, admin.site.urls),
     url(r'^api/v1/', include('tilesets.urls')),
     url(r'^api/v1/', include('fragments.urls')),
+    # Prometheus /metrics — scraped internally (higlass-api:8000); excluded from the
+    # public /hg route in docker-compose so it isn't reachable at /hg/metrics.
+    url(r'', include('django_prometheus.urls')),
 ]

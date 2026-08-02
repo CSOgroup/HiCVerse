@@ -1,5 +1,7 @@
 .chromapi-page {
-  max-width: 1050px;
+  /* Moderate bump (not the full 1600) — dashboard/forms read better a bit wider
+     while the wide page-shell gives the tile gallery and result tables more room. */
+  max-width: min(1400px, 92vw);
   margin: 0 auto;
   padding: 2rem 1rem;
   color: #f5f7ff;
@@ -303,20 +305,30 @@ button.secondary:hover:not(:disabled) {
 }
 
 /* Per-section action colours (override the default gradient; same specificity, later wins). */
-/* Export actions: chromosome + pixel export share ONE identical blue (matches the
-   default button, the tile icons, and the app background). */
-button.btn-export,
-button.btn-pixel {
+/* Chromosome export: deep blue (matches the app background + default button). */
+button.btn-export {
   background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
   box-shadow:
     0 0 14px rgba(59, 130, 246, 0.42),
     inset 0 1px 0 rgba(255,255,255,0.14);
 }
 
-button.btn-export:hover:not(:disabled),
-button.btn-pixel:hover:not(:disabled) {
+button.btn-export:hover:not(:disabled) {
   filter: brightness(1.08);
   box-shadow: 0 0 22px rgba(59, 130, 246, 0.55);
+}
+
+/* Pixel export: lighter sky/cyan blue — deliberately distinct from chromosome export. */
+button.btn-pixel {
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 55%, #38bdf8 100%);
+  box-shadow:
+    0 0 14px rgba(56, 189, 248, 0.45),
+    inset 0 1px 0 rgba(255,255,255,0.18);
+}
+
+button.btn-pixel:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.6);
 }
 
 /* TEXT HELPERS */

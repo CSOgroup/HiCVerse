@@ -3,8 +3,10 @@ import {
   ElementRef,
   ViewChild,
   AfterViewInit,
-  HostListener
+  HostListener,
+  inject
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { select } from 'd3';
 
 type RoadmapGroup = 'root' | 'bio' | 'tech' | 'disease';
@@ -115,8 +117,21 @@ export class About implements AfterViewInit {
 
   // ── Lifecycle ────────────────────────────────────────────────────────────────
 
+  private route = inject(ActivatedRoute);
+
   ngAfterViewInit(): void {
-    // Don't draw on init — roadmap is collapsed by default
+    // Deep-link support: /about#metadata-roadmap (e.g. from the home "Unified metadata
+    // schema" card) opens the collapsed section, draws the chart, and scrolls to it.
+    if (this.route.snapshot.fragment === 'metadata-roadmap') {
+      this.roadmapOpen = true;
+      setTimeout(() => {
+        this.drawMetadataRoadmap();
+        this.metadataRoadmap.nativeElement
+          .closest('#metadata-roadmap')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 350);
+    }
+    // Otherwise don't draw on init — roadmap is collapsed by default.
   }
 
   @HostListener('window:resize')

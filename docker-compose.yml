@@ -217,7 +217,9 @@ services:
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`)"
+      # Exclude /hg/metrics from the public edge — Prometheus scrapes the container
+      # directly (higlass-api:8000), so app metrics never need to be publicly routed.
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`)"
       - "traefik.http.routers.higlass-api.entrypoints=web"
       - "traefik.http.routers.higlass-api.priority=15"
       - "traefik.http.routers.higlass-api.middlewares=strip-hg,hv-ratelimit,hv-inflight"

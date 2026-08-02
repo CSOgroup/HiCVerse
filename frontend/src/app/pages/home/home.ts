@@ -14,11 +14,20 @@ type UniverseRow = {
     clusters: number;
 };
 
+type FeatureLink = {
+    label: string;
+    href?: string;        // external link (opens in new tab)
+    routerLink?: string;  // internal route
+    fragment?: string;    // optional in-page anchor for internal routes
+    disabled?: boolean;   // rendered as a greyed, non-clickable button (coming soon)
+};
+
 type Feature = {
     title: string;
-    text: string;
-    icon: string;
+    text?: string;
+    icon?: string;
     logos?: string[];
+    links?: FeatureLink[];
 };
 
 type UniversePoint = UniverseRow & {
@@ -89,6 +98,45 @@ export class Home implements OnInit, OnDestroy {
 	    icon: '📊',
 	    logos: ['assets/logos/higlass.png']
 	}
+    ];
+
+    // Highlight cards shown on the home page — the science + engineering behind hicVerse,
+    // each linking outward for context.
+    highlights: Feature[] = [
+	{
+	    title: 'Compartment features',
+	    text: 'A/B & Calder sub-compartments.',
+	    icon: '🧬',
+	    links: [
+		{ label: 'CALDER paper ↗', href: 'https://www.nature.com/articles/s41467-021-22666-3' },
+		{ label: 'View in hicVerse', routerLink: '/visualize' },
+	    ],
+	},
+	{
+	    title: 'Consensus TADs',
+	    logos: ['assets/logos/TADshop-white.png'],
+	    links: [
+		{ label: 'Open TADshop ↗', href: 'https://tadshop.unil.ch' },
+	    ],
+	},
+	{
+	    title: 'Unified metadata',
+	    text: 'One annotation schema.',
+	    icon: '🗂️',
+	    links: [
+		{ label: 'See the schema', routerLink: '/about', fragment: 'metadata-roadmap' },
+	    ],
+	},
+	{
+	    title: 'Standardization pipeline',
+	    text: 'Pipeline stack for standardization and database management.',
+	    logos: ['assets/logos/nextflow-lgo.png'],
+	    // Switched off until the pipeline repo/publication is out — then set
+	    // disabled:false and add href: '<repo URL>'.
+	    links: [
+		{ label: 'Go to pipeline', disabled: true },
+	    ],
+	},
     ];
 
     ngOnInit(): void {
