@@ -8,7 +8,12 @@
 # Keeping the first three dot-separated tokens collapses that tree to one of the
 # 8 subcompartments (A.1.1 A.1.2 A.2.1 A.2.2 B.1.1 B.1.2 B.2.1 B.2.2), which is
 # what the browser tracks display. The score column is zeroed; column 9 keeps
-# CALDER's original rank colour.
+# CALDER's original rank colour, converted to the "R,G,B" form bed9 requires
+# (release-1 CALDER emits 255,72,72 while release-2 emits #FF4848 — same palette,
+# different encoding, and bedToBigBed only accepts the former).
+#
+# Running this over already-sliced files is a no-op for the label, so an input
+# directory may hold raw or previously processed BEDs.
 #
 # Author: Karol Piera
 
@@ -22,7 +27,7 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") -i <input_dir> -o <output_dir> [-c <chrom.sizes>] [-j <jobs>]
 
-  -i  Directory of raw CALDER .bed files (searched at maxdepth 1)
+  -i  Directory of CALDER .bed files (searched at maxdepth 1)
   -o  Output directory (created if absent)
   -c  chrom.sizes file [${CHROMSIZES}]
   -j  Parallel jobs [${JOBS}]
@@ -30,11 +35,14 @@ Usage: $(basename "$0") -i <input_dir> -o <output_dir> [-c <chrom.sizes>] [-j <j
 
 Outputs, per input <sample>.bed:
 
-  <output_dir>/bed/<sample>.bed             sliced to the 8 subcompartments,
-                                            score 0, coordinate-sorted (bed9)
-  <output_dir>/bb/<sample>.bb               bigBed
-  <output_dir>/beddb/<sample>_calder.beddb  clodius aggregation for HiGlass
-  <output_dir>/logs/<sample>.log            per-sample tool output + warnings
+  <output_dir>/subcomp_8RGB/<sample>.bed            sliced to the 8 subcompartments,
+                                                    score 0, R,G,B colour, sorted (bed9)
+  <output_dir>/subcomp_BigBed/<sample>.bb           bigBed
+  <output_dir>/subcomp_beddb/<sample>_calder.beddb  clodius aggregation for HiGlass
+  <output_dir>/logs/<sample>.log                    per-sample tool output + warnings
+
+Handles both CALDER colour encodings in column 9: "255,72,72" (release 1) and
+"#FF4848" (release 2). Hex is converted — bed9 accepts only the decimal triplet.
 
 Requires: bedToBigBed (UCSC), clodius (pip install clodius), GNU parallel.
 EOF
@@ -63,9 +71,9 @@ command -v parallel    &>/dev/null || { echo "Error: GNU parallel not found" >&2
 parallel --version 2>/dev/null | head -1 | grep -q '^GNU parallel' \
     || { echo "Error: 'parallel' is not GNU parallel (moreutils version is incompatible)" >&2; exit 1; }
 
-BED_DIR="${OUTPUT_DIR}/bed"
-BB_DIR="${OUTPUT_DIR}/bb"
-BEDDB_DIR="${OUTPUT_DIR}/beddb"
+BED_DIR="${OUTPUT_DIR}/subcomp_8RGB"
+BB_DIR="${OUTPUT_DIR}/subcomp_BigBed"
+BEDDB_DIR="${OUTPUT_DIR}/subcomp_beddb"
 LOG_DIR="${OUTPUT_DIR}/logs"
 mkdir -p "$BED_DIR" "$BB_DIR" "$BEDDB_DIR" "$LOG_DIR"
 
@@ -86,19 +94,42 @@ process_one() {
     # bedToBigBed aborts the whole file on an unknown chrom. The explicit
     # 9-column print guarantees bed9 even if the input carries extra columns.
     awk -v OFS='\t' '
+        function hex2dec(h,   i, c, v, n) {
+            n = 0; h = toupper(h)
+            for (i = 1; i <= length(h); i++) {
+                c = substr(h, i, 1)
+                v = index("0123456789ABCDEF", c) - 1
+                if (v < 0) return -1
+                n = n * 16 + v
+            }
+            return n
+        }
         NR == FNR { ok[$1]; next }
         /^(#|track|browser)/ { next }
         NF < 9 { bad++; next }
         !($1 in ok) { skipped++; next }
         {
-            split($4, a, ".")
-            $4 = a[1] "." a[2] "." a[3]
+            # Truncate only if deeper than 3, so already-sliced input is unchanged
+            # (a blind 3-token join would turn a 2-token label into "A.1.").
+            if (split($4, a, ".") > 3) $4 = a[1] "." a[2] "." a[3]
             $5 = 0
+
+            # bed9 itemRgb must be "R,G,B" or "0"; release-2 CALDER writes "#RRGGBB".
+            if ($9 ~ /^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/) {
+                $9 = hex2dec(substr($9, 2, 2)) "," hex2dec(substr($9, 4, 2)) "," hex2dec(substr($9, 6, 2))
+                hex++
+            } else if ($9 != "0" && $9 !~ /^[0-9]+,[0-9]+,[0-9]+$/) {
+                badrgb++
+                next
+            }
+
             print $1, $2, $3, $4, $5, $6, $7, $8, $9
         }
         END {
             if (bad)     print "[WARN] " bad " malformed line(s) dropped (<9 columns)" > "/dev/stderr"
             if (skipped) print "[WARN] " skipped " line(s) dropped: chrom absent from chrom.sizes" > "/dev/stderr"
+            if (badrgb)  print "[WARN] " badrgb " line(s) dropped: unparseable itemRgb in column 9" > "/dev/stderr"
+            if (hex)     print "[INFO] " hex " hex colour(s) converted to R,G,B" > "/dev/stderr"
         }
     ' "$CHROMSIZES" "$f" 2>>"$log" | sort -k1,1 -k2,2n > "$ready_bed"
 
@@ -108,13 +139,24 @@ process_one() {
         return 1
     fi
 
-    bedToBigBed -type=bed9 "$ready_bed" "$CHROMSIZES" "$bb_file" >>"$log" 2>&1
+    # Both tools create their output file before they can fail, leaving a truncated
+    # artefact behind (a ~1.3 KB bigBed header). Delete it, so a failed sample never
+    # leaves something a later ingest could mistake for a valid track.
+    if ! bedToBigBed -type=bed9 "$ready_bed" "$CHROMSIZES" "$bb_file" >>"$log" 2>&1; then
+        rm -f "$bb_file"
+        echo "  [FAIL] ${n}: bedToBigBed failed (see ${log})" >&2
+        return 1
+    fi
 
-    clodius aggregate bedfile \
+    if ! clodius aggregate bedfile \
         --delimiter $'\t' \
         --chromsizes-filename "$CHROMSIZES" \
         --output-file "$beddb_file" \
-        "$ready_bed" >>"$log" 2>&1
+        "$ready_bed" >>"$log" 2>&1; then
+        rm -f "$beddb_file"
+        echo "  [FAIL] ${n}: clodius failed (see ${log})" >&2
+        return 1
+    fi
 }
 export -f process_one
 export BED_DIR BB_DIR BEDDB_DIR LOG_DIR CHROMSIZES
