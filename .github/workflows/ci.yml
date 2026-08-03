@@ -59,8 +59,12 @@ jobs:
       # installed at runtime (kept out of the prod image); network is allowed for pip.
       - name: chromapi contract tests
         if: matrix.name == 'chromapi'
+        # tests/ is excluded from the image (.dockerignore) so it isn't shipped to prod;
+        # mount the checked-out copy in for the test run. pytest.ini + requirements-dev.txt
+        # ARE in the image (not dockerignored).
         run: |
           docker run --rm \
             -e DATA_ROOT=/data -e JOBS_DIR=/tmp/jobs -e USE_S3=0 -e CACHE_ENABLED=false \
+            -v "${{ github.workspace }}/chromapi/tests:/chromapi/tests:ro" \
             hicverse-chromapi:ci \
             sh -c "pip install -q -r requirements-dev.txt && pytest"
