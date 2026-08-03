@@ -1,0 +1,3 @@
+# Test-only deps — installed in CI, NOT baked into the prod image.
+pytest>=8
+httpx>=0.27          # required by fastapi.testclient

@@ -30,8 +30,9 @@ findmnt_out
 # OS
 .DS_Store
 
-# Dev scripts
+# Dev scripts (scratch test_*.py) — but keep the real backend test suite
 **/test*.py
+!chromapi/tests/test_*.py
 
 # Local tooling / Syncthing
 .claude/
