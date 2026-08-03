@@ -104,11 +104,18 @@ process_one() {
             }
             return n
         }
-        NR == FNR { ok[$1]; next }
+        NR == FNR { sz[$1] = $2; next }
         /^(#|track|browser)/ { next }
         NF < 9 { bad++; next }
-        !($1 in ok) { skipped++; next }
+        !($1 in sz) { skipped++; next }
+        $2 >= sz[$1] { past++; next }
         {
+            # CALDER rounds the last bin of a chromosome up to the bin edge, so the
+            # final interval can end past the chromosome (chr7 +4 kb, chr11 +13 kb).
+            # bedToBigBed rejects the whole file for it; clamp to the real end.
+            if ($3 > sz[$1]) { $3 = sz[$1]; clamped++ }
+            if ($8 > sz[$1]) { $8 = sz[$1] }
+
             # Truncate only if deeper than 3, so already-sliced input is unchanged
             # (a blind 3-token join would turn a 2-token label into "A.1.").
             if (split($4, a, ".") > 3) $4 = a[1] "." a[2] "." a[3]
@@ -128,7 +135,9 @@ process_one() {
         END {
             if (bad)     print "[WARN] " bad " malformed line(s) dropped (<9 columns)" > "/dev/stderr"
             if (skipped) print "[WARN] " skipped " line(s) dropped: chrom absent from chrom.sizes" > "/dev/stderr"
+            if (past)    print "[WARN] " past " line(s) dropped: start beyond chromosome end" > "/dev/stderr"
             if (badrgb)  print "[WARN] " badrgb " line(s) dropped: unparseable itemRgb in column 9" > "/dev/stderr"
+            if (clamped) print "[INFO] " clamped " interval(s) clamped to the chromosome end" > "/dev/stderr"
             if (hex)     print "[INFO] " hex " hex colour(s) converted to R,G,B" > "/dev/stderr"
         }
     ' "$CHROMSIZES" "$f" 2>>"$log" | sort -k1,1 -k2,2n > "$ready_bed"
