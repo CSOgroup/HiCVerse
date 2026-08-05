@@ -18,6 +18,24 @@ def fetch_maps_metadata() -> list[dict]:
     return get_maps_df().to_dicts()
 
 
+def _icontains(column: str, needle: str) -> pl.Expr:
+    """Case-insensitive literal substring match.
+
+    The endpoint documents these filters as case-insensitive, but
+    `str.contains(literal=True)` is case-*sensitive* — so `?organ=Blood` returned
+    nothing against a "blood" column. Lowercasing both sides restores the
+    documented behaviour while keeping literal semantics, so a value containing
+    regex metacharacters (e.g. "T-cell (CD4+)") still matches itself.
+
+    `strict=False` keeps null cells falsy instead of raising.
+    """
+    return pl.col(column).str.to_lowercase().str.contains(
+        needle.lower(),
+        literal=True,
+        strict=False,
+    )
+
+
 def filter_maps_service(
     cell_type: str | None = None,
     organ: str | None = None,
@@ -27,40 +45,13 @@ def filter_maps_service(
 
     df = get_maps_df()
 
-    if cell_type:
-        df = df.filter(
-            pl.col("AtlasCellType").str.contains(
-                cell_type,
-                literal=True,
-                strict=False,
-            )
-        )
-
-    if organ:
-        df = df.filter(
-            pl.col("AtlasOrgan").str.contains(
-                organ,
-                literal=True,
-                strict=False,
-            )
-        )
-
-    if assay:
-        df = df.filter(
-            pl.col("Assay").str.contains(
-                assay,
-                literal=True,
-                strict=False,
-            )
-        )
-
-    if disease:
-        df = df.filter(
-            pl.col("DiseaseType").str.contains(
-                disease,
-                literal=True,
-                strict=False,
-            )
-        )
+    for column, needle in (
+        ("AtlasCellType", cell_type),
+        ("AtlasOrgan", organ),
+        ("Assay", assay),
+        ("DiseaseType", disease),
+    ):
+        if needle:
+            df = df.filter(_icontains(column, needle))
 
     return df.to_dicts()
