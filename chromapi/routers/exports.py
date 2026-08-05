@@ -47,6 +47,24 @@ def export_limits():
     ),
 )
 def export_chromosome(req: ChromosomeExportRequest, owner: str = Depends(require_export_key)):
+    # Enforce the cap here rather than only inside the task. It is enforced in
+    # services/chromosome_export.py too, but that runs on the worker — so an
+    # over-cap request used to be accepted, queued, and fail asynchronously, and
+    # the caller only found out by polling. The pixel export next door rejects the
+    # same mistake with an immediate 400, and /exports/limits advertises this cap
+    # as what the backend accepts. The task-side check stays as defence in depth.
+    atlas_ids = sorted({a.strip() for a in req.atlas_ids if a and a.strip()})
+    if not atlas_ids:
+        raise HTTPException(400, "No samples selected.")
+
+    max_samples = CHR_EXPORT_LIMITS.get(req.resolution)
+    if max_samples is not None and len(atlas_ids) > max_samples:
+        raise HTTPException(
+            400,
+            f"Too many samples for {req.resolution}. "
+            f"Requested {len(atlas_ids)}, max allowed {max_samples}.",
+        )
+
     task = chromosome_export_task.delay(req.model_dump())
 
     return {
