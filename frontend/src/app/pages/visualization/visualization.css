@@ -764,6 +764,34 @@ select option {
   gap: 0.5rem;
 }
 
+/* Plot-type picker in the promoter card header. The global `select { width: 100% }`
+   would stretch it across the card, so it is sized to its content here. */
+.plot-type-picker {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.plot-type-picker label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plot-type-picker select {
+  width: auto;
+  min-width: 16rem;
+  padding: 0.5rem 0.8rem;
+}
+
+.sample-count-warning {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f97316;
+}
+
 .compare-groups-layout {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
