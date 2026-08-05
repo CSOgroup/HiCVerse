@@ -26,6 +26,11 @@ def client():
         "AtlasOrgan":       ["blood", "cervix"],
         "DiseaseType":      ["healthy", "cancer"],
         "CancerType":       [None, "carcinoma"],
+        # Real column (22nd in MasterTable_full_metadata.csv) that /metadata/filter
+        # queries. Without it that endpoint raises ColumnNotFound against the fixture.
+        # The null is deliberate: it exercises the strict=False path that keeps a
+        # missing cell falsy instead of raising mid-filter.
+        "Assay":            [None, "Micro-C"],
     })
     # Non-empty so ensure_metadata_loaded()/ensure_state_loaded() skip the real load.
     state.BIN_TABLES = {r: pl.DataFrame({"BinID": [0]}) for r in ("10kbp", "50kbp", "100kbp")}

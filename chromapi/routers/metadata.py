@@ -1,10 +1,20 @@
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
-from starlette.concurrency import run_in_threadpool
 
+from core.cache import cached_json, make_key
+from core.limits import light_semaphore, run_guarded
 from services import metadata as meta
 
 router = APIRouter(tags=["metadata"])
+
+# These are the most-requested endpoints in the app — every page load reads the
+# master table — and they were the only ones doing real work outside both the cache
+# and the concurrency guards.
+#
+# A long TTL is safe here where it would not be for the query endpoints: the table
+# only changes when a release is published, and cache keys are namespaced by
+# DATA_VERSION (see core/cache.py), so a release bump invalidates every key anyway.
+METADATA_TTL = 24 * 60 * 60
 
 
 @router.get(
@@ -13,7 +23,11 @@ router = APIRouter(tags=["metadata"])
     description="Return the full metadata table as a JSON array, one object per sample.",
 )
 async def list_maps():
-    return await run_in_threadpool(meta.list_maps_service)
+    # The guard sits inside _compute so a cache hit never consumes a query slot.
+    async def _compute():
+        return await run_guarded(light_semaphore, meta.list_maps_service)
+
+    return await cached_json(make_key("metadata_list", {}), _compute, ttl=METADATA_TTL)
 
 
 @router.get(
@@ -31,13 +45,19 @@ async def filter_maps(
     assay: str | None = Query(None),
     disease: str | None = Query(None),
 ):
-    result = await run_in_threadpool(
-        meta.filter_maps_service,
-        cell_type,
-        organ,
-        assay,
-        disease,
-    )
+    params = {"cell_type": cell_type, "organ": organ, "assay": assay, "disease": disease}
+
+    async def _compute():
+        return await run_guarded(
+            light_semaphore,
+            meta.filter_maps_service,
+            cell_type,
+            organ,
+            assay,
+            disease,
+        )
+
+    result = await cached_json(make_key("metadata_filter", params), _compute, ttl=METADATA_TTL)
     return JSONResponse(result)
 
 
@@ -53,4 +73,7 @@ async def filter_maps(
     ),
 )
 async def fetch_metadata():
-    return await run_in_threadpool(meta.fetch_maps_metadata)
+    async def _compute():
+        return await run_guarded(light_semaphore, meta.fetch_maps_metadata)
+
+    return await cached_json(make_key("metadata_fetch", {}), _compute, ttl=METADATA_TTL)
