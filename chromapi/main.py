@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from contextlib import asynccontextmanager
+from core.access_log import access_log_middleware, configure_access_log
 from state import state
 from routers import (
     metadata,
@@ -53,6 +54,11 @@ app = FastAPI(
     ],
 )
 API_PREFIX = "/api/v1"
+
+# One JSON line per request (see core/access_log.py). Registered before the routers
+# so it wraps every one of them.
+configure_access_log()
+app.middleware("http")(access_log_middleware)
 
 # Metadata, bin tables, and file downloads
 app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])
