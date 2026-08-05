@@ -149,11 +149,11 @@
 
       <div class="filter-panel">
 	<div class="filter-row top-row">
-          <label [class.filter-dim]="mainOpts().sampleTypes.length <= 1">
-            <span>Sample type</span>
-            <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
-              <option value="">All sample types</option>
-              <option *ngFor="let v of mainOpts().sampleTypes" [value]="v">{{ v }}</option>
+          <label [class.filter-dim]="mainOpts().organs.length <= 1">
+            <span>Organ</span>
+            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
+              <option value="">All organs</option>
+              <option *ngFor="let v of mainOpts().organs" [value]="v">{{ v }}</option>
             </select>
           </label>
 
@@ -175,6 +175,14 @@
 	</div>
 
 	<div class="filter-row bottom-row">
+          <label [class.filter-dim]="mainOpts().sampleTypes.length <= 1">
+            <span>Sample type</span>
+            <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
+              <option value="">All sample types</option>
+              <option *ngFor="let v of mainOpts().sampleTypes" [value]="v">{{ v }}</option>
+            </select>
+          </label>
+
           <label [class.filter-dim]="mainOpts().diseases.length <= 1">
             <span>Disease type</span>
             <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
@@ -188,14 +196,6 @@
             <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
               <option value="">All cancer types</option>
               <option *ngFor="let v of mainOpts().cancers" [value]="v">{{ v }}</option>
-            </select>
-          </label>
-
-          <label [class.filter-dim]="mainOpts().organs.length <= 1">
-            <span>Organ</span>
-            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
-              <option value="">All organs</option>
-              <option *ngFor="let v of mainOpts().organs" [value]="v">{{ v }}</option>
             </select>
           </label>
 	</div>
