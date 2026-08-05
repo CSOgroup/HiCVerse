@@ -4,8 +4,6 @@ import { MetadataService } from '../../services/metadata.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, debounceTime, skip } from 'rxjs';
 
 import { PromoterProfileChartComponent } from '../../components/promoter-profile-chart/promoter-profile-chart';
 import { PromoterHeatmapComponent } from '../../components/promoter-heatmap/promoter-heatmap';
@@ -150,6 +148,10 @@ export class VisualizationComponent implements OnInit {
     promoterControlsOpen = signal(true);
     l1Open = signal(true);
 
+    // Which promoter plot is on screen. Switching hides the other view but keeps its
+    // data in its signal, so switching back is instant and costs no request.
+    promoterView = signal<'aggregate' | 'heatmap'>('aggregate');
+
     heatmapData = signal<any | null>(null);
     heatmapLoading = signal(false);
     heatmapError = signal('');
@@ -257,48 +259,15 @@ export class VisualizationComponent implements OnInit {
 	}).length;
     });
 
+  // Backend cap on samples per group (MAX_GROUP_SAMPLES in chromapi/services/common.py).
+  // Querying past it is a guaranteed error, so the action buttons are disabled instead.
   readonly PIXEL_QUERY_LIMIT = 600;
 
+  // The metadata filter dropdowns are deliberately NOT watched. They parameterise the
+  // *next* plot added, so changing one leaves the loaded profiles alone — otherwise
+  // building a second comparison group would wipe the first. This matches how the
+  // rank-profile and region-compare tools already behave.
   constructor(private http: HttpClient) {
-    // When any metadata filter dropdown changes, re-run existing profiles automatically.
-    // Gene / L1-UID text inputs are NOT watched here — those only reload on explicit click.
-    combineLatest([
-      toObservable(this.atlasSampleType),
-      toObservable(this.atlasCellLineage),
-      toObservable(this.atlasCellType),
-      toObservable(this.diseaseType),
-      toObservable(this.cancerType),
-      toObservable(this.atlasOrgan),
-    ]).pipe(
-      skip(1),           // ignore the initial synchronous emission on construction
-      debounceTime(250), // coalesce rapid multi-filter changes into one request
-      takeUntilDestroyed(),
-    ).subscribe(() => {
-      const count = this.selectedSampleCount();
-      const withinLimit = count > 0 && count <= this.PIXEL_QUERY_LIMIT;
-
-      if (this.profiles().length > 0) {
-        if (withinLimit) {
-          const prevGenes = this.profiles().map((p: any) => p.geneId as string);
-          this.resetProfiles();
-          this.loading.set(true);
-          prevGenes.forEach(geneId => this.doLoadProfile(geneId));
-        }
-        // If out of limit, leave existing profiles untouched
-      }
-      if (this.l1Profiles().length > 0) {
-        if (withinLimit) {
-          const prevUids = this.l1Profiles().map((p: any) => p.uid as string);
-          this.resetL1Profiles();
-          this.l1Loading.set(true);
-          prevUids.forEach(uid => this.doLoadL1Profile(uid));
-        }
-      }
-      if (this.heatmapData() !== null && withinLimit) {
-        this.loadHeatmap();
-      }
-    });
-
     effect(() => {
       const o = this.mainOpts();
       if (this.atlasSampleType() && !o.sampleTypes.includes(this.atlasSampleType())) this.atlasSampleType.set('');

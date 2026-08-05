@@ -128,7 +128,16 @@
   <div *ngIf="activeTool() === 'promoter'">
   <div class="controls-card">
     <div class="compare-header">
-      <p class="eyebrow" style="margin:0">Compare Promoter Contact Profiles</p>
+      <div class="plot-type-picker">
+        <p class="eyebrow" style="margin:0">Promoter Contact Profiles</p>
+        <label>
+          <span>Plot type</span>
+          <select [ngModel]="promoterView()" (ngModelChange)="promoterView.set($event)">
+            <option value="aggregate">Promoter profile: aggregated view</option>
+            <option value="heatmap">Sample heatmap</option>
+          </select>
+        </label>
+      </div>
       <div class="compare-header-actions">
         <button class="sort-chip" type="button" (click)="resetProfiles(); resetHeatmap()">Reset all</button>
         <button class="sort-chip" type="button" (click)="promoterControlsOpen.set(!promoterControlsOpen())">
@@ -140,11 +149,11 @@
 
       <div class="filter-panel">
 	<div class="filter-row top-row">
-          <label [class.filter-dim]="mainOpts().sampleTypes.length <= 1">
-            <span>Sample type</span>
-            <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
-              <option value="">All sample types</option>
-              <option *ngFor="let v of mainOpts().sampleTypes" [value]="v">{{ v }}</option>
+          <label [class.filter-dim]="mainOpts().organs.length <= 1">
+            <span>Organ</span>
+            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
+              <option value="">All organs</option>
+              <option *ngFor="let v of mainOpts().organs" [value]="v">{{ v }}</option>
             </select>
           </label>
 
@@ -166,6 +175,14 @@
 	</div>
 
 	<div class="filter-row bottom-row">
+          <label [class.filter-dim]="mainOpts().sampleTypes.length <= 1">
+            <span>Sample type</span>
+            <select [ngModel]="atlasSampleType()" (ngModelChange)="atlasSampleType.set($event)">
+              <option value="">All sample types</option>
+              <option *ngFor="let v of mainOpts().sampleTypes" [value]="v">{{ v }}</option>
+            </select>
+          </label>
+
           <label [class.filter-dim]="mainOpts().diseases.length <= 1">
             <span>Disease type</span>
             <select [ngModel]="diseaseType()" (ngModelChange)="diseaseType.set($event)">
@@ -179,14 +196,6 @@
             <select [ngModel]="cancerType()" (ngModelChange)="cancerType.set($event)">
               <option value="">All cancer types</option>
               <option *ngFor="let v of mainOpts().cancers" [value]="v">{{ v }}</option>
-            </select>
-          </label>
-
-          <label [class.filter-dim]="mainOpts().organs.length <= 1">
-            <span>Organ</span>
-            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
-              <option value="">All organs</option>
-              <option *ngFor="let v of mainOpts().organs" [value]="v">{{ v }}</option>
             </select>
           </label>
 	</div>
@@ -231,20 +240,26 @@
           <strong>{{ selectedSampleCount() }}</strong>
 	</div>
 
+	<p *ngIf="selectedSampleCount() > PIXEL_QUERY_LIMIT" class="sample-count-warning">
+          Over the {{ PIXEL_QUERY_LIMIT }}-sample query limit — narrow the filters.
+	</p>
+
 	<button
+          *ngIf="promoterView() === 'aggregate'"
           class="query-button"
           type="button"
           (click)="loadProfile()"
-          [disabled]="loading() || selectedSampleCount() === 0"
+          [disabled]="loading() || selectedSampleCount() === 0 || selectedSampleCount() > PIXEL_QUERY_LIMIT"
 	  >
-          {{ loading() ? 'Loading...' : 'Aggregate promoter profile' }}
+          {{ loading() ? 'Loading...' : 'Add profile' }}
 	</button>
 
 	<button
+          *ngIf="promoterView() === 'heatmap'"
           class="query-button"
           type="button"
           (click)="loadHeatmap()"
-          [disabled]="heatmapLoading() || selectedSampleCount() === 0"
+          [disabled]="heatmapLoading() || selectedSampleCount() === 0 || selectedSampleCount() > PIXEL_QUERY_LIMIT"
 	  >
           {{ heatmapLoading() ? 'Loading...' : 'Load sample heatmap' }}
 	</button>
@@ -253,11 +268,11 @@
     </div><!-- /promoterControlsOpen -->
   </div>
 
-  <p *ngIf="error()" class="error-message">
+  <p *ngIf="promoterView() === 'aggregate' && error()" class="error-message">
     {{ error() }}
   </p>
 
-  <section *ngIf="profiles().length > 0" class="result-card">
+  <section *ngIf="promoterView() === 'aggregate' && profiles().length > 0" class="result-card">
     <div class="result-summary">
       <strong>Promoter profiles: {{ profiles().length }}</strong>
       <span>max {{ MAX_PROFILES }}</span>
@@ -285,16 +300,16 @@
     <app-promoter-profile-chart
       *ngIf="promoterOpen()"
       [profiles]="profiles()"
-      [anchorName]="geneId()"
+      [anchorName]="profiles()[0]?.geneId || geneId()"
       (selectedBinsChange)="onSelectedBins($event)"
       xLabel="Distance from promoter bin [in 10kbp bins]">
     </app-promoter-profile-chart>
 
   </section>
 
-  <p *ngIf="heatmapError()" class="error-message">{{ heatmapError() }}</p>
+  <p *ngIf="promoterView() === 'heatmap' && heatmapError()" class="error-message">{{ heatmapError() }}</p>
 
-  <section *ngIf="heatmapData()" class="result-card">
+  <section *ngIf="promoterView() === 'heatmap' && heatmapData()" class="result-card">
     <div class="result-summary">
       <strong>Sample heatmap: {{ heatmapData()?.gene_id }}</strong>
       <span>{{ heatmapData()?.n_samples }} samples</span>
