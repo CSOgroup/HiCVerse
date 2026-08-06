@@ -3,9 +3,25 @@
   width: 100%;
 }
 
+/* Both overlays are `fixed`, positioned in viewport coordinates.
+ *
+ * They used to be `absolute`, which meant each was clipped by a different
+ * `overflow: hidden` ancestor: the tooltip by .gb-chart below, and this menu by
+ * .viewer-panel on the IGV page. Near an edge they were cut off. No z-index can
+ * fix that — `overflow: hidden` clips regardless of stacking order — so they are
+ * taken out of flow instead, which escapes every clipping ancestor at once.
+ *
+ * `fixed` is only viewport-relative while no ancestor establishes a containing
+ * block (transform / filter / backdrop-filter / will-change / contain). The app
+ * shell is clear today: .topbar has backdrop-filter but is a *sibling* of
+ * .page-shell, not an ancestor. Adding any of those to a wrapper above the
+ * browser would re-trap these, and they would need portalling to <body>.
+ *
+ * z-index clears the sticky .topbar (z-index: 10 in app.css).
+ */
 .gb-ctx-menu {
-  position: absolute;
-  z-index: 200;
+  position: fixed;
+  z-index: 1200;
   min-width: 210px;
   background: rgba(10,11,18,0.98);
   border: 1px solid rgba(255,255,255,0.12);
@@ -201,8 +217,9 @@
   overflow: hidden;
 }
 
+/* See .gb-ctx-menu above for why this is fixed rather than absolute. */
 :host ::ng-deep .gb-tooltip {
-  position: absolute;
+  position: fixed;
   pointer-events: none;
   background: rgba(10,11,18,0.96);
   border: 1px solid rgba(255,255,255,0.12);
@@ -212,7 +229,7 @@
   font-size: 11px;
   font-family: Inter, system-ui, sans-serif;
   line-height: 1.65;
-  z-index: 100;
+  z-index: 1200;
   white-space: nowrap;
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
 }

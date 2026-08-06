@@ -542,10 +542,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
       const onCtx = (event: MouseEvent) => {
         event.preventDefault();
-        const elRect = el.getBoundingClientRect();
+        // Viewport coordinates: .gb-ctx-menu is position:fixed so it escapes the
+        // overflow:hidden ancestors that used to clip it near a panel edge.
         this.ctxMenu = {
-          x: event.clientX - elRect.left,
-          y: event.clientY - elRect.top,
+          x: event.clientX,
+          y: event.clientY,
           track,
           index: ti,
         };
@@ -597,9 +598,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
               `<span style="color:${color};font-weight:700">${lbl}</span>` +
               (d.Rank != null ? `&nbsp;&nbsp;rank: ${(+d.Rank).toFixed(4)}` : '')
             );
-          const rect = el.getBoundingClientRect();
-          tooltip.style('left', `${event.clientX - rect.left + 14}px`)
-                 .style('top',  `${event.clientY - rect.top - 10}px`);
+          // .gb-tooltip is position:fixed — viewport coordinates, no rect offset.
+          tooltip.style('left', `${event.clientX + 14}px`)
+                 .style('top',  `${event.clientY - 10}px`);
         })
         .on('mouseleave', () => tooltip.style('display', 'none'));
     });
@@ -1088,9 +1089,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
                 (d.ids!.length > 12 ? ` …+${d.ids!.length - 12} more` : '');
               tip.style('display', 'block')
                 .html(`<span style="color:${color};font-weight:700">${label}</span><br>${names}`);
-              const elRect = el.getBoundingClientRect();
-              tip.style('left', `${event.clientX - elRect.left + 14}px`)
-                 .style('top',  `${event.clientY - elRect.top - 10}px`);
+              tip.style('left', `${event.clientX + 14}px`)
+                 .style('top',  `${event.clientY - 10}px`);
             })
             .on('mouseleave', () => tip.style('display', 'none'));
         }
@@ -1161,9 +1161,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
           const idList = d.ids.slice(0, 10).join('<br>') + (d.ids.length > 10 ? `<br>…+${d.ids.length - 10} more` : '');
           tip.style('display', 'block')
             .html(`<span style="color:${color};font-weight:700">${d.count} promoter${d.count !== 1 ? 's' : ''}</span><br>${idList}`);
-          const rect = el.getBoundingClientRect();
-          tip.style('left', `${event.clientX - rect.left + 14}px`)
-             .style('top',  `${event.clientY - rect.top - 10}px`);
+          tip.style('left', `${event.clientX + 14}px`)
+             .style('top',  `${event.clientY - 10}px`);
         })
         .on('mouseleave', () => tip.style('display', 'none'));
 
