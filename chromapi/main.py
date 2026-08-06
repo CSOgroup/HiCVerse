@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from core.access_log import access_log_middleware, configure_access_log
 from state import state
 from routers import (
+    annotations,
     metadata,
     files,
     bin_tables,
@@ -43,6 +44,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     openapi_tags=[
         {"name": "metadata", "description": "Dataset metadata and filtering"},
+        {"name": "annotations", "description": "Reference annotations (genes, cytobands)"},
         {"name": "files", "description": "Download Hi-C files (.mcool, .hic)"},
         {"name": "exports", "description": "Export chromosome contact maps and pixel/loop contacts"},
         {"name": "promoters", "description": "Promoter contact queries"},
@@ -64,6 +66,9 @@ app.middleware("http")(access_log_middleware)
 app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])
 app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"])
 app.include_router(bin_tables.router, prefix=f"{API_PREFIX}/bins", tags=["bins"])
+# Reference annotations (genes/cytobands) — shipped as assets, replaces the
+# browser's former runtime calls to api.genome.ucsc.edu.
+app.include_router(annotations.router, prefix=f"{API_PREFIX}/annotations", tags=["annotations"])
 
 # Compartments 
 app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])

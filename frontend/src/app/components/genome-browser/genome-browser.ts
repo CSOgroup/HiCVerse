@@ -215,7 +215,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.ctxMenu = null;
   }
 
-  // ── Reference data (UCSC REST) ────────────────────────────────────────────
+  // ── Reference data (self-hosted, /api/v1/annotations) ─────────────────────
 
   private loadCytobands(chrom: string): void {
     if (this.cytobandCache.has(chrom)) {
@@ -225,10 +225,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       }
       return;
     }
-    const url = `https://api.genome.ucsc.edu/getData/track?genome=hg38&track=cytoBandIdeo&chrom=${chrom}`;
-    this.http.get<any>(url).subscribe({
+    this.http.get<any[]>('/api/v1/annotations/cytobands', { params: { chrom } }).subscribe({
       next: res => {
-        const bands: any[] = res['cytoBandIdeo'] ?? res['cytoBand'] ?? [];
+        const bands: any[] = res ?? [];
         this.cytobandCache.set(chrom, bands);
         if (this.chromLocal === chrom && this.ready) {
           if (!this.hasAutoFit) { this.hasAutoFit = true; this.fitToChrom(); }
@@ -271,27 +270,19 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.genesCovChrom   = '';
     if (this.ready) this.draw();
 
-    const url = `https://api.genome.ucsc.edu/getData/track?genome=hg38&track=ncbiRefSeqCurated&chrom=${chrom}&start=${fetchS}&end=${fetchE}&maxItemsOutput=500`;
-    this.http.get<any>(url).subscribe({
+    this.http.get<any[]>('/api/v1/annotations/genes', {
+      params: { chrom, start: fetchS, end: fetchE },
+    }).subscribe({
       next: res => {
         if (this.genesLoadingKey !== key) return; // superseded by newer request
-        const genes = (res['ncbiRefSeqCurated'] ?? res['ncbiRefSeq'] ?? []) as any[];
-        this.genesData = genes;
+        this.genesData = res ?? [];
         this.genesCovChrom = chrom;
-        // Determine actual coverage:
-        // - if UCSC truncated the result (returned == limit), genes only cover up to the
-        //   last returned gene's end — beyond that there may be more genes we didn't get
-        // - if result was NOT truncated, the entire fetch window is covered (rest is gene desert)
-        const wasTruncated = genes.length >= 500;
-        if (wasTruncated && genes.length > 0) {
-          const lastEnd = genes.reduce((m: number, g: any) =>
-            Math.max(m, g.txEnd ?? g.chromEnd ?? fetchE), 0);
-          this.genesCovStart = fetchS;
-          this.genesCovEnd   = lastEnd;
-        } else {
-          this.genesCovStart = fetchS;
-          this.genesCovEnd   = fetchE;
-        }
+        // The local endpoint returns every gene overlapping the window, so the
+        // fetch window *is* the covered range. UCSC's REST API capped results at
+        // maxItemsOutput, which meant a truncated response only covered up to the
+        // last gene returned — that partial-coverage bookkeeping is gone with it.
+        this.genesCovStart = fetchS;
+        this.genesCovEnd   = fetchE;
         if (this.chromLocal === chrom && this.ready) this.draw();
       },
       error: () => {
