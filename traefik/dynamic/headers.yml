@@ -9,7 +9,21 @@ http:
         customFrameOptionsValue: "SAMEORIGIN"
         referrerPolicy: "strict-origin-when-cross-origin"
         permissionsPolicy: "camera=(), microphone=(), geolocation=()"
-        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://igv.org https://*.amazonaws.com https://hgdownload.soe.ucsc.edu https://raw.githubusercontent.com; worker-src 'self' blob:"
+        # connect-src audited against every external host the app actually calls.
+        #
+        # Removed (nothing referenced them — leftovers from the igv.js era, while
+        # the hosts the app *did* call were never listed, so those fetches were
+        # blocked in production and failed silently):
+        #   igv.org, *.amazonaws.com, hgdownload.soe.ucsc.edu, raw.githubusercontent.com
+        #
+        # api.genome.ucsc.edu is gone for real now — genes and cytobands are served
+        # from /api/v1/annotations (i.e. 'self').
+        #
+        # higlass.io stays and is newly *added*: higlass-viewer builds a viewconf
+        # against https://higlass.io/api/v1 for the hg38 chromosome-label and gene
+        # tilesets. Self-hosting those means ingesting them into our own hgapi;
+        # until then the viewer needs this host.
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
         customResponseHeaders:
           Cross-Origin-Opener-Policy: "same-origin"
           Cross-Origin-Resource-Policy: "same-origin"

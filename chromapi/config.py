@@ -6,8 +6,15 @@ Configuration file for the HiC-Atlas API.
 import os
 from pathlib import Path
 
-DATA_ROOT = Path(os.environ["DATA_ROOT"]) 
+DATA_ROOT = Path(os.environ["DATA_ROOT"])
 JOBS_DIR = Path(os.environ["JOBS_DIR"])
+
+# Reference annotations (genes, cytobands) shipped *with the code* rather than in
+# DATA_ROOT: they are identical on every host and change only when the asset is
+# rebuilt, so keeping them in the image means there is no extra plane to provision
+# per host. Built by scripts/utils/fetch_reference_annotations.sh.
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+REF_GENOME = "hg38"
 
 _use_s3_raw = os.environ.get("USE_S3", "false").lower()
 USE_S3 = _use_s3_raw in ("true", "1", "yes")
