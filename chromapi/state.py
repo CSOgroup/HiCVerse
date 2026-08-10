@@ -5,6 +5,9 @@ Load small static tables into memory on app startup.
 """
 
 import json
+import logging
+from pathlib import Path
+
 import polars as pl
 
 from config import (
@@ -14,6 +17,8 @@ from config import (
     META_HIGLASS_UUIDS,
     LOOKUP_DIR,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AppState:
@@ -47,10 +52,24 @@ class AppState:
             how="left"
         )
 
-        self.FILE_ATT = pl.read_csv(
-            MCOOL_FILE_ATT,
-            separator="\t"
-        )
+        # Optional: nothing reads FILE_ATT today, so a missing/moved file must not take
+        # the whole app down at startup (it did — a relocated table 500'd every endpoint,
+        # including the ones that never touch it). Warn and carry on.
+        if Path(MCOOL_FILE_ATT).exists():
+            self.FILE_ATT = pl.read_csv(
+                MCOOL_FILE_ATT,
+                separator="\t"
+            )
+        else:
+            # Explicitly clear, not just skip: load() can run more than once (see
+            # ensure_state_loaded()), and a stale frame from an earlier load would be
+            # worse than None.
+            self.FILE_ATT = None
+            logger.warning(
+                "mcool file-attribute table not found at %s — FILE_ATT stays None. "
+                "Set MCOOL_FILE_ATT if it has moved.",
+                MCOOL_FILE_ATT,
+            )
 
         self.BIN_TABLES = {
             res: pl.read_csv(

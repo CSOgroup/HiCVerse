@@ -58,7 +58,10 @@ docker compose --env-file .env.prod up --build -d
 
 **Config (`config.py`):** All paths and limits live here. Key variables:
 - `PQ_DB` — root of the contact parquet database (local or `s3://`)
-- `SUB_PQ` — subcompartment (Calder) parquets: `{SUB_PQ}/{resolution}/{AtlasID}/{chrom}.parquet`
+- `SUB_PQ` — subcompartment (Calder) parquets: `{SUB_PQ}/{resolution}/{chrom}.parquet` — one
+  file per chromosome holding all samples (`AtlasID` is a *column*, not a path level); see
+  `_chrom_path()` in `services/subcomp.py`. Only `10kbp` and `50kbp` exist — `routers/compartments.py`
+  types the resolution as `Literal["10kbp","50kbp"]`, unlike the 3-way `SUPPORTED_RESOLUTIONS`.
 - `MAX_PIXEL_QUERY_SIZE = 600`, `MAX_GROUP_SAMPLES = 600` (in `services/common.py`)
 - `MAX_REGION_SIZE_BY_RESOLUTION` — per-resolution region size caps
 
@@ -119,7 +122,7 @@ All D3 components follow the same pattern: `OnChanges` + `AfterViewInit`, `@View
 ```
 /data/
   parquet_database/{resolution}/{chrom}/group_NNN.parquet   # Hi-C contacts
-  parquet_calder/{resolution}/{AtlasID}/{chrom}.parquet     # Calder ranks
+  parquet_calder/{resolution}/{chrom}.parquet               # Calder ranks (AtlasID is a column)
   metadata/
     MasterTable_full_metadata.csv      # master sample metadata
     lookup_tables/                     # JSON lookups loaded at startup

@@ -1,0 +1,115 @@
+"""Tests for `state.load()` itself — the one startup path the contract suite skips.
+
+`tests/conftest.py` injects a synthetic AppState and hands back a TestClient *without*
+a `with` block, so the app lifespan never runs and `state.load()` is never exercised.
+That blind spot let a *moved* data file (MCOOL_FILE_ATT) crash startup with an
+uncaught FileNotFoundError while CI stayed green.
+
+These tests build a throwaway DATA_ROOT out of tmp_path and monkeypatch the path
+constants that `state` imported at module load, so they read no real data and stay
+CI-safe. Nothing here asserts that production files exist — CI runs dataless.
+"""
+import json
+
+import polars as pl
+import pytest
+
+import state as state_module
+from state import state
+
+
+def _write_fixture_root(root, *, with_mcool_table: bool):
+    """Lay out the minimum tree `state.load()` reads. Returns a kwargs dict of paths."""
+    lookups = root / "lookup_tables"
+    lookups.mkdir(parents=True)
+
+    master = root / "master.csv"
+    master.write_text("AtlasID,AtlasCellType,QCScore\nSCA1,GM12878,1.5\nSCA2,HeLa,\n")
+
+    uuids = root / "uuids.tsv"
+    uuids.write_text("AtlasID\tmcool_UUID\tsubcomp_UUID\nSCA1\tuuid-a\tuuid-b\nSCA2\tuuid-c\tuuid-d\n")
+
+    bin_paths = {}
+    for res in ("10kbp", "50kbp", "100kbp"):
+        p = root / f"bins_{res}.tsv"
+        # No header, 4 columns: BinID / chrom / start / end.
+        p.write_text("0\tchr1\t0\t10000\n1\tchr1\t10000\t20000\n")
+        bin_paths[res] = str(p)
+
+    (lookups / "chr_to_prom.json").write_text(json.dumps({"chr1": ["GENE1"]}))
+    (lookups / "promoter_lookup_10kbp.json").write_text(json.dumps({"GENE1": [0], "GENE2": [1]}))
+    (lookups / "AtlasID_to_chromAPI.json").write_text(json.dumps({"SCA1": 0, "SCA2": 1}))
+    (lookups / "l1CHARITEintact_lookup_10kbp.json").write_text(json.dumps({"L1A": [0]}))
+
+    mcool = root / "mcool_fileInfo.tsv"
+    if with_mcool_table:
+        mcool.write_text(
+            "AtlasID\tPath\tAvailableResolutions\tNormalizations\n"
+            "SCA1\t/data/a.mcool\t10000,50000\tKR\n"
+        )
+
+    return {
+        "META_MASTER": master,
+        "META_HIGLASS_UUIDS": uuids,
+        "MCOOL_FILE_ATT": mcool,
+        "BIN_TABLES_PATHS": bin_paths,
+        "LOOKUP_DIR": lookups,
+    }
+
+
+@pytest.fixture
+def loaded_state(tmp_path, monkeypatch):
+    """Point `state`'s module-level path constants at a tmp fixture tree, then restore.
+
+    `state.py` does `from config import META_MASTER, ...`, so the names to patch live on
+    the `state` module, not on `config`.
+    """
+    def _load(*, with_mcool_table: bool):
+        paths = _write_fixture_root(tmp_path / "data", with_mcool_table=with_mcool_table)
+        for name, value in paths.items():
+            monkeypatch.setattr(state_module, name, value)
+        state.load()
+        return state
+
+    # The AppState singleton is shared with every other test in the session; put the
+    # fields load() touches back afterwards so ordering can't matter.
+    snapshot = {k: getattr(state, k) for k in vars(state)}
+    yield _load
+    for k, v in snapshot.items():
+        setattr(state, k, v)
+
+
+def test_load_survives_a_missing_optional_mcool_table(loaded_state):
+    """Regression: a moved MCOOL_FILE_ATT used to raise FileNotFoundError and abort startup.
+
+    Nothing reads FILE_ATT, so its absence must degrade to None rather than taking down
+    every endpoint — including the ones that never touch it.
+    """
+    s = loaded_state(with_mcool_table=False)
+
+    assert s.FILE_ATT is None
+    # The mandatory tables still loaded, i.e. we degraded rather than bailed out.
+    assert s.M_main is not None
+    assert s.M_main.height == 2
+    assert set(s.BIN_TABLES) == {"10kbp", "50kbp", "100kbp"}
+
+
+def test_load_reads_the_mcool_table_when_present(loaded_state):
+    s = loaded_state(with_mcool_table=True)
+
+    assert s.FILE_ATT is not None
+    assert s.FILE_ATT.columns == ["AtlasID", "Path", "AvailableResolutions", "Normalizations"]
+
+
+def test_load_wires_up_lookups_and_derived_fields(loaded_state):
+    s = loaded_state(with_mcool_table=True)
+
+    # HiGlass UUIDs are left-joined onto the master table.
+    assert {"mcool_UUID", "subcomp_UUID"} <= set(s.M_main.columns)
+    # ID_TO_SAMPLE is derived by inverting SAMPLE_TO_ID.
+    assert s.SAMPLE_TO_ID == {"SCA1": 0, "SCA2": 1}
+    assert s.ID_TO_SAMPLE == {0: "SCA1", 1: "SCA2"}
+    # PROMOTER_GENES is the sorted key set of PROM_LOOKUP (frontend autocomplete).
+    assert s.PROMOTER_GENES == ["GENE1", "GENE2"]
+    # Null floats are filled with 0 at load time.
+    assert s.M_main.filter(pl.col("AtlasID") == "SCA2")["QCScore"].item() == 0
