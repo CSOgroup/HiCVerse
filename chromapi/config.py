@@ -46,7 +46,15 @@ META_DIR = DATA_ROOT / "metadata"
 LOOKUP_DIR = META_DIR / "lookup_tables"
 META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
-MCOOL_FILE_ATT = META_DIR / "master_mcool_fileInfo_20260127.tsv"
+# mcool file-attribute table (AtlasID / Path / AvailableResolutions / Normalizations).
+# Moved out of META_DIR into the release-1 tree, so it is addressed from DATA_ROOT and
+# env-overridable — release 2 will ship its own copy elsewhere. NOTE: the similarly named
+# metadata/2026-06-30_MasterTable_mcool_fileInfo.tsv is NOT a drop-in (different schema:
+# sample_id/resolutions/normalizations/chromosomes).
+MCOOL_FILE_ATT = Path(
+    os.environ.get("MCOOL_FILE_ATT")
+    or (DATA_ROOT / "release1" / "metadata" / "master_file_attr" / "master_mcool_fileInfo_20260127.tsv")
+)
 
 # Home-page "Updates from hicVerse" feed — a plain JSON array edited on the server
 # (no frontend rebuild needed). Override the path with UPDATES_FILE if desired.
