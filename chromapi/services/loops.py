@@ -17,10 +17,9 @@ from config import (
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import join_uri, grouped_parquet_path
+from services.common import join_uri
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
-GROUP_SIZE = 50
 
 EMPTY_CHUNK_SUMMARY = pl.DataFrame(
     {
@@ -60,15 +59,6 @@ ID_TO_ATLAS = dict(
 def validate_resolution(resolution: str) -> None:
     if resolution not in SUPPORTED_RESOLUTIONS:
         raise HTTPException(400, f"Unsupported resolution: {resolution}")
-
-
-def group_num_from_id(chromapi_id: int, group_size: int = GROUP_SIZE) -> int:
-    return chromapi_id // group_size
-
-
-def group_path(chrom: str, chromapi_id: int, resolution: str = "10kbp") -> str:
-    validate_resolution(resolution)
-    return grouped_parquet_path(join_uri(PQ_DB, resolution), chrom, chromapi_id, GROUP_SIZE)
 
 
 def chrom_group_paths(chrom: str, resolution: str = "10kbp") -> list[str]:
