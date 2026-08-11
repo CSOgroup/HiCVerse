@@ -305,8 +305,11 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     const parsed = parseLocus(this.locusText);
     if (parsed) {
       this.chromLocal = parsed.chrom;
-      this.viewStart  = parsed.start;
-      this.viewEnd    = parsed.end;
+      // Clamped like every other mutator: a typed locus running past the chromosome end
+      // should snap to it, not scroll into empty space. When the chromosome changes here
+      // its cytobands may not be cached yet, in which case clampView passes the request
+      // through and the subsequent fitToChrom/draw corrects it.
+      [this.viewStart, this.viewEnd] = this.clampView(parsed.start, parsed.end);
       this.lastInteractionMs = Date.now();
       this.emitImmediate();
     } else {
@@ -1225,8 +1228,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       const ratio   = Math.max(0, Math.min(1, mx / innerW));
       const pivot   = this.viewStart + ratio * span;
       const newSpan = span * factor;
-      this.viewStart = Math.max(0, pivot - ratio * newSpan);
-      this.viewEnd   = this.viewStart + newSpan;
+      const rawStart = pivot - ratio * newSpan;
+      [this.viewStart, this.viewEnd] = this.clampView(rawStart, rawStart + newSpan);
       this.syncLocus();
       this.scheduleEmit();
       this.draw();
