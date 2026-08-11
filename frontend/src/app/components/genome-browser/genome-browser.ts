@@ -325,9 +325,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   }
 
   fitToChrom(): void {
-    const bands = this.cytobandCache.get(this.chromLocal);
-    if (!bands?.length) return;
-    const chrLen = bands.reduce((m: number, b: any) => Math.max(m, b.chromEnd ?? b.end ?? 0), 0);
+    const chrLen = this.chromLength;
     if (!chrLen) return;
     this.viewStart = 0;
     this.viewEnd   = chrLen;
@@ -374,11 +372,37 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     if (this.ready) this.draw();
   }
 
+  /** Length of the current chromosome, from its cytobands. 0 until they load. */
+  private get chromLength(): number {
+    const bands = this.cytobandCache.get(this.chromLocal);
+    if (!bands?.length) return 0;
+    return bands.reduce((m: number, b: any) => Math.max(m, b.chromEnd ?? b.end ?? 0), 0);
+  }
+
+  /** Confine a window to [0, chromLength], keeping its span where possible.
+   *
+   * Every view mutator has to go through this. zoomOut() and the drag-pan used to clamp
+   * only the left edge (`Math.max(0, …)`) and leave viewEnd free, so repeated zoom-out
+   * ran off the end of the chromosome, and panning left against position 0 silently
+   * shrank the span — viewStart stopped at 0 while viewEnd kept moving. The ideogram
+   * drag already did this correctly; this is that logic, shared.
+   *
+   * With cytobands not yet loaded (chromLength 0) the request passes through unclamped,
+   * since there is nothing to clamp against.
+   */
+  private clampView(start: number, end: number): [number, number] {
+    const limit = this.chromLength;
+    const span  = Math.max(1, end - start);
+    if (!limit) return [Math.max(0, start), Math.max(1, end)];
+    if (span >= limit) return [0, limit];          // asked for more than the chromosome
+    const s = Math.max(0, Math.min(limit - span, start));
+    return [s, s + span];
+  }
+
   zoomIn(): void {
     const mid  = (this.viewStart + this.viewEnd) / 2;
     const half = (this.viewEnd - this.viewStart) / 4;
-    this.viewStart = Math.max(0, mid - half);
-    this.viewEnd   = mid + half;
+    [this.viewStart, this.viewEnd] = this.clampView(mid - half, mid + half);
     this.syncLocus();
     this.lastInteractionMs = Date.now();
     this.emitImmediate();
@@ -387,8 +411,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
   zoomOut(): void {
     const mid  = (this.viewStart + this.viewEnd) / 2;
     const half = this.viewEnd - this.viewStart;
-    this.viewStart = Math.max(0, mid - half);
-    this.viewEnd   = mid + half;
+    [this.viewStart, this.viewEnd] = this.clampView(mid - half, mid + half);
     this.syncLocus();
     this.lastInteractionMs = Date.now();
     this.emitImmediate();
@@ -1241,8 +1264,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         const dx      = event.clientX - this.dragStartX;
         const bpPerPx = (this.dragStartE - this.dragStartS) / innerW;
         const shift   = dx * bpPerPx;  // positive dx → earlier genomic coords
-        this.viewStart = Math.max(0, this.dragStartS - shift);
-        this.viewEnd   = Math.max(this.viewStart + 1, this.dragStartE - shift);
+        [this.viewStart, this.viewEnd] =
+          this.clampView(this.dragStartS - shift, this.dragStartE - shift);
         this.syncLocus();
         this.draw();
       })
