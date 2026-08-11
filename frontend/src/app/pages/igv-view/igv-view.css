@@ -92,6 +92,16 @@
   white-space: nowrap;
 }
 
+/* Bin size appended to the category label. Inherits nothing from the label's own
+   colour binding, so it stays muted against the coloured category name. */
+.ann-bin-hint {
+  font-size: 0.68rem;
+  color: #64748b;
+  font-weight: 400;
+  font-style: italic;
+  white-space: nowrap;
+}
+
 .ann-track-select {
   padding: 0.3rem 0.6rem;
   border-radius: 8px;

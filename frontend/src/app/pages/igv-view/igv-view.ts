@@ -12,39 +12,30 @@ const ANN_CATEGORIES: {
   resolutionRequired?: '10kbp' | '50kbp';
   tracks: { column: string; label: string; color: string; style?: 'bar' | 'line' }[];
 }[] = [
-  { id: 'repeats', label: 'Repeats', color: '#94a3b8',
+  // One category. Repeats, gene-associated and methylation used to be three separate
+  // pickers, which framed them as different kinds of thing — they are not. Every column
+  // here is the same measurement: a per-bin density (or mean, for methylation) over the
+  // browser's current bin grid. Presenting them as one "feature density" selector says
+  // what is actually being plotted, rather than implying these are annotation tracks.
+  //
+  // ATAC/regulatory and the ABC enhancer columns are deliberately absent, not deleted:
+  // the backend still serves them (see ANN_TRACK_COLUMNS in routers/bin_tables.py), so
+  // re-adding an entry here is all that is needed to bring them back.
+  { id: 'density', label: 'Feature density', color: '#60a5fa',
     tracks: [
-      { column: 'LINE-Density',     label: 'LINE',            color: '#94a3b8' },
-      { column: 'SINE-Density',     label: 'SINE',            color: '#7dd3fc' },
-      { column: 'LTR-Density',      label: 'LTR',             color: '#86efac' },
-      { column: 'DNA-Density',      label: 'DNA transposons', color: '#fda4af' },
-      { column: 'LINE_L1-Density',  label: 'L1',              color: '#a8a29e' },
-      { column: 'SINE_Alu-Density', label: 'Alu',             color: '#93c5fd' },
-    ]},
-  { id: 'gene', label: 'Gene-associated', color: '#60a5fa',
-    tracks: [
-      { column: 'Gene-Density',      label: 'Gene density', color: '#60a5fa' },
-      { column: 'Promoter-Density',  label: 'Promoters',    color: '#34d399' },
-      { column: 'HouseKeep-Density', label: 'Housekeeping', color: '#67e8f9' },
-      { column: 'Exons-Density',     label: 'Exons',        color: '#a3e635' },
-      { column: 'lncRNA-Density',    label: 'lncRNA',       color: '#c084fc' },
-      { column: 'miRNA-Density',     label: 'miRNA',        color: '#e879f9' },
-    ]},
-  { id: 'score', label: 'Score', color: '#f472b6',
-    tracks: [
-      { column: 'met_score', label: 'Methylation', color: '#f472b6', style: 'line' as const },
-    ]},
-  { id: 'regulatory', label: 'ATAC / Regulatory', color: '#f97316',
-    tracks: [
-      { column: 'Consensus_ATAC-Density', label: 'ATAC-seq', color: '#f97316' },
-    ]},
-  { id: 'enhancers', label: 'Enhancers', color: '#fb923c', resolutionRequired: '10kbp',
-    tracks: [
-      { column: 'AbcProm-Density',        label: 'ABC promoters',    color: '#fb923c' },
-      { column: 'AbcShort-Density',       label: 'ABC short',        color: '#fdba74' },
-      { column: 'AbcMid-Density',         label: 'ABC mid',          color: '#fcd34d' },
-      { column: 'AbcLong-Density',        label: 'ABC long',         color: '#fde68a' },
-      { column: 'AbcExtremeLong-Density', label: 'ABC extreme-long', color: '#fef3c7' },
+      { column: 'Gene-Density',      label: 'Gene density',    color: '#60a5fa' },
+      { column: 'Promoter-Density',  label: 'Promoters',       color: '#34d399' },
+      { column: 'HouseKeep-Density', label: 'Housekeeping',    color: '#67e8f9' },
+      { column: 'Exons-Density',     label: 'Exons',           color: '#a3e635' },
+      { column: 'lncRNA-Density',    label: 'lncRNA',          color: '#c084fc' },
+      { column: 'miRNA-Density',     label: 'miRNA',           color: '#e879f9' },
+      { column: 'met_score',         label: 'Methylation',     color: '#f472b6', style: 'line' as const },
+      { column: 'LINE-Density',      label: 'LINE',            color: '#94a3b8' },
+      { column: 'SINE-Density',      label: 'SINE',            color: '#7dd3fc' },
+      { column: 'LTR-Density',       label: 'LTR',             color: '#86efac' },
+      { column: 'DNA-Density',       label: 'DNA transposons', color: '#fda4af' },
+      { column: 'LINE_L1-Density',   label: 'L1',              color: '#a8a29e' },
+      { column: 'SINE_Alu-Density',  label: 'Alu',             color: '#93c5fd' },
     ]},
 ];
 
@@ -107,7 +98,7 @@ export class IgvView implements OnInit {
 
   // ── annotation bars ───────────────────────────────────────────────────────
   readonly annCategories   = ANN_CATEGORIES;
-  selectedAnnColumns       = signal<Record<string, string>>({ repeats: '', gene: '', score: '', regulatory: '', enhancers: '' });
+  selectedAnnColumns       = signal<Record<string, string>>({ density: '' });
   private _annBarMap       = signal<Partial<Record<string, AnnBar>>>({});
   annBars                  = computed<AnnBar[]>(() =>
     ANN_CATEGORIES.map(cat => this._annBarMap()[cat.id]).filter((b): b is AnnBar => !!b)

@@ -13,7 +13,11 @@
 
     <div class="ann-categories-bar">
       <div class="ann-cat" *ngFor="let cat of annCategories">
-        <span class="ann-cat-label" [style.color]="cat.color">{{ cat.label }}</span>
+        <!-- Bin size is shown live, not hardcoded: browserResolution() switches to
+             10kbp only below a 2 Mb span, and is 50kbp when zoomed out further. -->
+        <span class="ann-cat-label" [style.color]="cat.color">
+          {{ cat.label }} <span class="ann-bin-hint">[{{ browserResolution() }} bins]</span>
+        </span>
         <select class="ann-track-select"
                 [ngModel]="selectedAnnColumns()[cat.id]"
                 (ngModelChange)="onCategoryChange(cat.id, $event)"
