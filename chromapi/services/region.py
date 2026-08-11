@@ -205,7 +205,22 @@ def _scan_region_data(
             & (pl.col("BinID2") >= bin_min)
             & (pl.col("BinID2") <= bin_max)
             & (pl.col("dist") <= max_dist)
-            & (pl.col("band_id") <= max_band_id)
+            # NOTE: no band_id predicate here on purpose.
+            #
+            # band_id is a derived bucket, dist // BAND_BINS, and the API cannot assume
+            # which BAND_BINS a given shard was written with. The 50kbp plane currently in
+            # object storage uses dist // 5, while the pipeline's current merge_to_pq.py
+            # uses dist // 10 (as do the 10kbp and 100kbp planes). Filtering
+            # `band_id <= max_dist // 10` against // 5 data silently truncates every query
+            # at dist = 5 * (max_dist // 10) + 4 — measured as a hard cliff at dist 49 over
+            # a 5 Mb window and at dist 14 over a 1.1 Mb window, both matching that formula
+            # exactly. Contacts beyond it were dropped with no error, and rendered as
+            # missing cells in the corner furthest from the diagonal.
+            #
+            # `dist <= max_dist` above is exact and sufficient on its own; the band
+            # predicate only ever existed to help row-group pruning. Correctness first:
+            # a pruning hint that depends on an unversioned encoding convention is not
+            # safe to apply. Reinstate only if band_id is versioned or guaranteed.
         )
         .select([
             "BinID1",

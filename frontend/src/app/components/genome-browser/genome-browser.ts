@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, line as d3Line, pointer, scaleLinear, select } from 'd3';
 
+import { drawGeneTrack } from '../shared/genomic-tracks';
+
 export interface RegionChangeEvent {
   chrom: string;
   start: number;
@@ -908,9 +910,8 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .attr('font-family', 'Inter, system-ui, sans-serif')
       .text('RefSeq');
 
-    // Plus strand: upper lane; minus strand: lower lane — offset prevents overlap
-    const laneH   = Math.floor(GENE_H / 2) - 2;  // ≈ 12px per lane
-    const barH    = 6;
+    // Plus strand: upper lane; minus strand: lower lane — offset prevents overlap.
+    // Must match the lane maths in drawGeneTrack, which draws the features themselves.
     const plusMid  = Math.floor(GENE_H * 0.26);   // ≈ 7
     const minusMid = Math.floor(GENE_H * 0.74);   // ≈ 21
 
@@ -928,159 +929,15 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .attr('text-anchor', 'end').attr('fill', '#f472b6').attr('font-size', 7)
       .attr('font-family', 'Inter, system-ui, sans-serif').text('−');
 
-    // Sorted, and no longer capped at an arbitrary 80. The old cap was applied after
-    // filtering but before any ordering, so which genes survived depended on the order
-    // rows happened to come back in — features appeared and vanished while panning, with
-    // nothing to indicate any had been dropped.
-    const visible = this.genesData
-      .filter((gene: any) => {
-        const s = gene.txStart ?? gene.chromStart ?? 0;
-        const e = gene.txEnd   ?? gene.chromEnd   ?? 0;
-        return e >= this.viewStart && s <= this.viewEnd;
-      })
-      .sort((a: any, b: any) =>
-        (a.txStart ?? a.chromStart ?? 0) - (b.txStart ?? b.chromStart ?? 0));
-
-    // Past this many features the detailed representation is unreadable and slow —
-    // chr1 alone holds 8,739 transcripts, which at four SVG nodes each would be ~35k
-    // elements repainted on every pan. IGV switches to a dense representation at this
-    // point; so do we.
-    const DENSE_LIMIT = 250;
-    if (visible.length > DENSE_LIMIT) {
-      this.drawGenesDense(geneG, visible, xScale, plusMid, minusMid, barH);
-      return;
-    }
-
-    // Track drawn gene symbols per lane to avoid duplicate labels for multi-transcript genes
-    const drawnNamesPlus  = new Set<string>();
-    const drawnNamesMinus = new Set<string>();
-    // Right-hand edge of the last label placed in each lane, so labels stop overprinting
-    // each other when many genes are wide enough to qualify for one.
-    const labelRight = { plus: -Infinity, minus: -Infinity };
-
-    visible.forEach((gene: any) => {
-      const txS  = gene.txStart  ?? gene.chromStart ?? 0;
-      const txE  = gene.txEnd    ?? gene.chromEnd   ?? 0;
-      const cdsS = gene.cdsStart ?? txS;
-      const cdsE = gene.cdsEnd   ?? txE;
-      const isPlus = (gene.strand ?? '+') === '+';
-      const color  = isPlus ? '#60a5fa' : '#f472b6';
-      const ymid   = isPlus ? plusMid : minusMid;
-
-      const x1 = Math.max(0, Math.min(xScale(txS), this.innerW));
-      const x2 = Math.max(0, Math.min(xScale(txE), this.innerW));
-      const w  = x2 - x1;
-      if (w <= 0) return;
-
-      // Transcript spine
-      geneG.append('line')
-        .attr('x1', x1).attr('x2', x2)
-        .attr('y1', ymid).attr('y2', ymid)
-        .attr('stroke', color).attr('stroke-width', 1).attr('opacity', 0.45);
-
-      // CDS block
-      const cx1 = Math.max(0, Math.min(xScale(cdsS), this.innerW));
-      const cx2 = Math.max(0, Math.min(xScale(cdsE), this.innerW));
-      const cw  = cx2 - cx1;
-      if (cw > 0) {
-        geneG.append('rect')
-          .attr('x', cx1).attr('y', ymid - Math.floor(barH / 2))
-          .attr('width', cw).attr('height', barH)
-          .attr('fill', color).attr('opacity', 0.65)
-          .attr('rx', 1.5);
-      }
-
-      // Strand arrow at the 3′ end of the transcript
-      const aw = isPlus ? Math.min(x2 + 5, this.innerW) : Math.max(x1 - 5, 0);
-      geneG.append('polygon')
-        .attr('points', isPlus
-          ? `${aw - 6},${ymid - 3} ${aw},${ymid} ${aw - 6},${ymid + 3}`
-          : `${aw + 6},${ymid - 3} ${aw},${ymid} ${aw + 6},${ymid + 3}`)
-        .attr('fill', color).attr('opacity', 0.80);
-
-      // Gene name — once per symbol per strand (one row per transcript in the source),
-      // and only where it will not collide with the previous label in the same lane.
-      // Width is estimated from the character count rather than measured: getBBox forces
-      // a synchronous layout per label, which is exactly what this path cannot afford.
-      const name       = gene.name2 ?? gene.geneName ?? gene.name ?? '';
-      const drawnNames = isPlus ? drawnNamesPlus : drawnNamesMinus;
-      const shown      = name.length > 14 ? name.slice(0, 13) + '…' : name;
-      const halfLabel  = (shown.length * 4.6) / 2;   // ~4.6 px per char at font-size 8
-      const lxWanted   = Math.max(2, Math.min((x1 + x2) / 2, this.innerW - 2));
-      const lane       = isPlus ? 'plus' : 'minus';
-      const fits       = lxWanted - halfLabel > labelRight[lane] + 4;
-
-      if (w > 20 && name && !drawnNames.has(name) && fits) {
-        drawnNames.add(name);
-        labelRight[lane] = lxWanted + halfLabel;
-        const lx = lxWanted;
-        const ly = isPlus ? ymid - Math.floor(barH / 2) - 3 : ymid + Math.floor(barH / 2) + 9;
-        geneG.append('text')
-          .attr('x', lx).attr('y', ly)
-          .attr('text-anchor', 'middle')
-          .attr('fill', '#94a3b8').attr('font-size', 8)
-          .attr('font-family', 'Inter, system-ui, sans-serif')
-          .text(shown);
-      }
+    // Feature drawing, sorting and the dense fallback now live in the shared renderer,
+    // which the compare-regions matrix uses too.
+    drawGeneTrack(geneG, this.genesData, xScale, {
+      width:     this.innerW,
+      viewStart: this.viewStart,
+      viewEnd:   this.viewEnd,
+      height:    GENE_H,
+      showLanes: false,   // lanes/centre line are drawn above, before this call
     });
-  }
-
-  /** Dense gene rendering for wide views — IGV's behaviour past its expanded threshold.
-   *
-   * Element count is bounded by the pixel width rather than the gene count: every
-   * transcript is rasterised into a per-strand column mask, then contiguous runs are
-   * emitted as single rects. Whole-chromosome chr1 therefore costs a handful of rects
-   * instead of ~35k nodes, and the result reads as gene *density* — which is all that is
-   * legible at this scale anyway. No exon structure, arrows or labels: none of them
-   * survive being drawn sub-pixel.
-   */
-  private drawGenesDense(
-    geneG:    Selection<SVGGElement, unknown, null, undefined>,
-    genes:    any[],
-    xScale:   ScaleLinear<number, number>,
-    plusMid:  number,
-    minusMid: number,
-    barH:     number,
-  ): void {
-    const w = Math.max(1, Math.round(this.innerW));
-    const mask = { plus: new Uint8Array(w + 1), minus: new Uint8Array(w + 1) };
-
-    for (const gene of genes) {
-      const txS = gene.txStart ?? gene.chromStart ?? 0;
-      const txE = gene.txEnd   ?? gene.chromEnd   ?? 0;
-      const a   = Math.max(0, Math.min(w, Math.floor(xScale(txS))));
-      const b   = Math.max(0, Math.min(w, Math.ceil(xScale(txE))));
-      const m   = (gene.strand ?? '+') === '+' ? mask.plus : mask.minus;
-      for (let x = a; x <= b; x++) m[x] = 1;
-    }
-
-    ([['plus', plusMid, '#60a5fa'], ['minus', minusMid, '#f472b6']] as const)
-      .forEach(([lane, ymid, color]) => {
-        const m = mask[lane];
-        let runStart = -1;
-        for (let x = 0; x <= w + 1; x++) {
-          const on = x <= w && m[x] === 1;
-          if (on && runStart < 0) runStart = x;
-          if (!on && runStart >= 0) {
-            geneG.append('rect')
-              .attr('x', runStart)
-              .attr('y', ymid - Math.floor(barH / 2))
-              .attr('width', Math.max(1, x - runStart))
-              .attr('height', barH)
-              .attr('fill', color).attr('opacity', 0.55)
-              .attr('rx', 1);
-            runStart = -1;
-          }
-        }
-      });
-
-    // Say so, rather than letting a dense smear read as the real gene structure.
-    geneG.append('text')
-      .attr('x', this.innerW - 2).attr('y', Math.floor(barH / 2))
-      .attr('text-anchor', 'end')
-      .attr('fill', '#64748b').attr('font-size', 7).attr('font-style', 'italic')
-      .attr('font-family', 'Inter, system-ui, sans-serif')
-      .text(`${genes.length.toLocaleString()} transcripts — zoom in for detail`);
   }
 
   // ── Annotation bar ────────────────────────────────────────────────────────

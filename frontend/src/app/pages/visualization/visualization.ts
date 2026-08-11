@@ -661,6 +661,41 @@ export class VisualizationComponent implements OnInit {
     compareEnd = signal(6000000);
     compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
 
+    /** Well-known loci, as *viewing windows* rather than gene extents.
+     *
+     * Coordinates were derived from the annotation shipped at
+     * chromapi/assets/hg38/ncbiRefSeqCurated.tsv.gz, then padded: the raw features are far
+     * too small to read as Hi-C. The PCDHA/B/G cluster spans 727 kb, HOXD1-13 is 98 kb,
+     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp. Each window
+     * below is ~1-1.8 Mb, which is a few hundred bins at 10 kbp and stays inside
+     * COMPARE_LIMITS, so applying a preset can never leave the form unsubmittable.
+     * MYC is given the wider window deliberately, to include the 8q24 enhancer landscape
+     * rather than the gene body.
+     */
+    readonly REGION_PRESETS: {
+      label: string; chrom: string; start: number; end: number;
+      resolution: '10kbp' | '50kbp' | '100kbp';
+    }[] = [
+      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_600_000, end: 141_700_000, resolution: '10kbp' },
+      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_600_000, end: 176_700_000, resolution: '10kbp' },
+      { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
+      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_600_000, end:   2_600_000, resolution: '10kbp' },
+    ];
+
+    selectedPreset = signal('');
+
+    /** Apply a preset to the region fields. A shortcut that writes the normal signals —
+     * the manual inputs stay authoritative and editable afterwards. */
+    applyRegionPreset(label: string): void {
+      this.selectedPreset.set(label);
+      const p = this.REGION_PRESETS.find(x => x.label === label);
+      if (!p) return;
+      this.compareChrom.set(p.chrom);
+      this.compareStart.set(p.start);
+      this.compareEnd.set(p.end);
+      this.compareResolution.set(p.resolution);
+    }
+
     private readonly COMPARE_LIMITS: Record<string, number> = {
       '10kbp':  2_000_000,
       '50kbp':  10_000_000,
@@ -684,6 +719,35 @@ export class VisualizationComponent implements OnInit {
     groupBDisease = signal('');
     groupBCancer = signal('');
     groupBSampleType = signal('');
+
+    /** True when both groups resolve to the same sample set.
+     *
+     * Comparing a group with itself yields a matrix that is zero everywhere by
+     * construction, which reads as "no difference between these biological groups" rather
+     * than "you compared the same thing twice". Easy to hit by opening the tool and
+     * pressing Compare before touching either filter set, since both then default to the
+     * whole atlas.
+     *
+     * Compares the filter selections rather than the resolved AtlasID lists: two different
+     * filter combinations that happen to select the same samples today are still a
+     * meaningful thing to ask for, and would silently stop working as the atlas grows. */
+    compareGroupsIdentical = computed(() =>
+      this.groupASampleType() === this.groupBSampleType() &&
+      this.groupALineage()    === this.groupBLineage() &&
+      this.groupACellType()   === this.groupBCellType() &&
+      this.groupADisease()    === this.groupBDisease() &&
+      this.groupACancer()     === this.groupBCancer() &&
+      this.groupAOrgan()      === this.groupBOrgan()
+    );
+
+    /** True when neither group is filtered at all — the identical case that is easiest to
+     *  hit by accident, worth its own wording. */
+    compareGroupsUnfiltered = computed(() =>
+      !this.groupASampleType() && !this.groupALineage() && !this.groupACellType() &&
+      !this.groupADisease() && !this.groupACancer() && !this.groupAOrgan() &&
+      !this.groupBSampleType() && !this.groupBLineage() && !this.groupBCellType() &&
+      !this.groupBDisease() && !this.groupBCancer() && !this.groupBOrgan()
+    );
 
     groupACount = computed(() => this.metadata().filter(row => {
       if (this.groupASampleType() && row.AtlasSampleType !== this.groupASampleType()) return false;
@@ -739,12 +803,75 @@ export class VisualizationComponent implements OnInit {
           this.compareLoading.set(false);
         },
       });
+
+      this.loadCompareTracks();
+    }
+
+    // ── Annotation tracks for the compare matrix ──────────────────────────
+    // Genes and a per-group compartment rank profile, drawn above the matrix so a
+    // differential block can be read against something biological.
+    compareGenes = signal<any[]>([]);
+    compareRankA = signal<any | null>(null);
+    compareRankB = signal<any | null>(null);
+
+    /** Fetched alongside the comparison, never blocking it: each failure clears only its
+     *  own track, so the matrix still renders if annotations are unavailable. */
+    private loadCompareTracks() {
+      const chrom = this.compareChrom();
+      const start = this.compareStart();
+      const end   = this.compareEnd();
+
+      this.http.get<any[]>('/api/v1/annotations/genes', {
+        params: { chrom, start: String(start), end: String(end) },
+      }).subscribe({
+        next: rows => this.compareGenes.set(rows ?? []),
+        error: () => this.compareGenes.set([]),
+      });
+
+      // Always 50kbp, independent of the contact resolution.
+      //
+      // The rank panel is an annotation of the region, not a view of the contact matrix,
+      // so there is no reason to tie its bin size to the matrix's. Compartments are
+      // megabase-scale features: 10kbp bins resolve nothing extra about them and cost
+      // five times the rows to aggregate across the group. It also removes the awkward
+      // mapping this used to need — rank_profile accepts only 10kbp/50kbp while the
+      // matrix also offers 100kbp, so coarse comparisons already fell back to 50kbp.
+      const res = '50kbp';
+
+      const rankParams = (g: 'A' | 'B') => {
+        const p: any = { chrom, start: String(start), end: String(end), resolution: res };
+        const pick = (v: string, key: string) => { if (v) p[key] = v; };
+        if (g === 'A') {
+          pick(this.groupALineage(),   'AtlasCellLineage');
+          pick(this.groupACellType(),  'AtlasCellType');
+          pick(this.groupAOrgan(),     'AtlasOrgan');
+          pick(this.groupADisease(),   'DiseaseType');
+          pick(this.groupACancer(),    'CancerType');
+          pick(this.groupASampleType(),'AtlasSampleType');
+        } else {
+          pick(this.groupBLineage(),   'AtlasCellLineage');
+          pick(this.groupBCellType(),  'AtlasCellType');
+          pick(this.groupBOrgan(),     'AtlasOrgan');
+          pick(this.groupBDisease(),   'DiseaseType');
+          pick(this.groupBCancer(),    'CancerType');
+          pick(this.groupBSampleType(),'AtlasSampleType');
+        }
+        return p;
+      };
+
+      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('A') })
+        .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) });
+      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('B') })
+        .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) });
     }
 
     resetCompare() {
       this.compareResult.set(null);
       this.compareError.set('');
       this.compareDiff.set(false);
+      this.compareGenes.set([]);
+      this.compareRankA.set(null);
+      this.compareRankB.set(null);
     }
 
     // ── Rank profiles (standalone, up to 5) ───────────────────────────────

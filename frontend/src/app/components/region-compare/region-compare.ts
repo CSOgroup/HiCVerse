@@ -7,6 +7,8 @@ import { Component,
 import { CommonModule } from '@angular/common';
 import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range, scaleLinear, select } from 'd3';
 
+import { drawGeneTrack, drawRankBand } from '../shared/genomic-tracks';
+
 type Palette = 'rdbu' | 'hicverse';
 const PALETTES: Palette[] = ['rdbu', 'hicverse'];
 
@@ -40,6 +42,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   @Input() result: any = null;
   @Input() maxDist: number = 0;
   @Input() showDiff = false;
+
+  // Annotation tracks drawn above the matrix. All optional and additive — the matrix must
+  // still render if a fetch failed or returned nothing.
+  /** Raw rows from /api/v1/annotations/genes. */
+  @Input() genes: any[] = [];
+  /** RankProfileResponse for each group, from /api/v1/compartments/rank_profile. */
+  @Input() rankA: any = null;
+  @Input() rankB: any = null;
 
   @ViewChild('chart', { static: false }) chartRef!: ElementRef<HTMLDivElement>;
 
@@ -106,11 +116,25 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     const allData = [...dataA, ...dataB];
     const binSize = allData[0].end1 - allData[0].start1;
-    const nBins = Math.round((regionEnd - regionStart) / binSize);
+
+    // The matrix is spanned by the bins actually returned, not by the requested
+    // coordinates. The backend selects every bin *overlapping* the region, so when the
+    // requested start is not a multiple of the bin size the first bin begins before it and
+    // the last ends after it. Indexing off `regionStart` then produced negative indices and
+    // indices of exactly nBins, both of which fall outside the drawn area — the matrix
+    // appeared trimmed. That is invisible at 10kbp for round coordinates and shows up at
+    // 50kbp and 100kbp, where far fewer starts happen to be bin-aligned.
+    // reduce, not Math.min(...arr): the array reaches tens of thousands of bins and spread
+    // would blow the argument limit.
+    const gridStart = allData.reduce(
+      (m, d) => Math.min(m, d.start1, d.start2), Number.POSITIVE_INFINITY);
+    const gridEnd = allData.reduce(
+      (m, d) => Math.max(m, d.end1, d.end2), Number.NEGATIVE_INFINITY);
+    const nBins = Math.max(1, Math.round((gridEnd - gridStart) / binSize));
 
     // ci/cj helpers
-    const ci = (d: ContactBin) => Math.round((d.start1 - regionStart) / binSize);
-    const cj = (d: ContactBin) => Math.round((d.start2 - regionStart) / binSize);
+    const ci = (d: ContactBin) => Math.round((d.start1 - gridStart) / binSize);
+    const cj = (d: ContactBin) => Math.round((d.start2 - gridStart) / binSize);
 
     // Compute auto maxAbs from raw data (used by both modes)
     const rawVals = allData
@@ -121,24 +145,158 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       : 1;
     const maxAbs = this.userMaxAbs ?? this.autoMaxAbs;
 
-    // Layout
+    // Layout. Annotation tracks are stacked into extra headroom above the matrix, so the
+    // geometry is unchanged when there is nothing to show.
     const containerW = el.clientWidth || 900;
-    const margin = { top: 64, right: 30, bottom: 72, left: 90 };
+    const tracksH = this.tracksHeight();
+    // right margin holds the rotated Group A label, mirroring Group B on the left
+    const margin = { top: 64 + tracksH, right: 64, bottom: 72, left: 90 };
     const innerW = containerW - margin.left - margin.right;
-    const cellW = Math.max(1, Math.floor(innerW / nBins));
-    const matrixPx = nBins * cellW;
+    // Matrix size is set first and the cell step derived from it, rather than the reverse.
+    //
+    // cellW used to be floored to a whole pixel and matrixPx built up from it, which
+    // discarded the remainder of innerW / nBins on every column — up to nBins - 1 pixels
+    // in total. At 200 bins in a 780px area that is floor(3.9) = 3, giving a 600px matrix
+    // in a 780px panel. The waste grows with bin count, which is why it showed at 50kbp and
+    // 100kbp (10 Mb and 20 Mb region caps, so counts run near the 200-bin ceiling) and not
+    // at 10kbp, where the 2 Mb cap keeps counts low and the remainder rounds away.
+    //
+    // The 0.9 inset is deliberate: a square map running edge to edge crowds the panel and
+    // leaves the annotation stack above it looking cramped.
+    //
+    // SVG is happy with a fractional step; cells are drawn a hair wider than it (cellDraw)
+    // so crispEdges rounding cannot leave hairline seams between neighbours.
+    const matrixPx = innerW * 0.9;
+    const cellW = matrixPx / nBins;
     const totalW = margin.left + matrixPx + margin.right;
     const totalH = margin.top + matrixPx + margin.bottom;
     const pal = this.currentPalette;
 
     if (this.showDiff) {
-      this.drawDiff(el, dataA, dataB, chrom, nBins, binSize, regionStart,
+      this.drawDiff(el, dataA, dataB, chrom, nBins, binSize, gridStart,
                     ci, cj, cellW, matrixPx, totalW, totalH, margin,
                     group_a?.label ?? 'A', group_b?.label ?? 'B', maxAbs, pal);
     } else {
-      this.drawSplit(el, dataA, dataB, chrom, nBins, binSize, regionStart,
+      this.drawSplit(el, dataA, dataB, chrom, nBins, binSize, gridStart,
                      ci, cj, cellW, matrixPx, totalW, totalH, margin,
                      group_a?.label ?? 'A', group_b?.label ?? 'B', maxAbs, pal);
+    }
+  }
+
+  // ── Annotation tracks ──────────────────────────────────────────────────────
+
+  private static readonly GENE_H = 30;
+  private static readonly RANK_H = 96;
+  private static readonly TRACK_GAP = 22;   // room for the rank legend below the panel
+
+  private hasGenes(): boolean { return (this.genes?.length ?? 0) > 0; }
+  private rankProfiles(): { data: any[]; label: string; color: string }[] {
+    // Group colours match the chips in the controls and the split-view corner labels.
+    return [
+      { p: this.rankA, color: '#a78bfa', fallback: 'Group A' },
+      { p: this.rankB, color: '#f9a8d4', fallback: 'Group B' },
+    ]
+      .filter(x => (x.p?.data?.length ?? 0) > 0)
+      .map(x => ({ data: x.p.data, label: x.p.label || x.fallback, color: x.color }));
+  }
+
+  /** Extra headroom the tracks need above the matrix; 0 when there is nothing to draw. */
+  private tracksHeight(): number {
+    const C = RegionCompareComponent;
+    let h = 0;
+    if (this.rankProfiles().length) h += C.RANK_H + C.TRACK_GAP;
+    if (this.hasGenes())            h += C.GENE_H + C.TRACK_GAP;
+    return h;
+  }
+
+  /**
+   * Draw the gene and rank tracks in the headroom above the matrix.
+   *
+   * `g` is the matrix group, so its origin is the matrix's top-left corner and the tracks
+   * live at negative y. They are drawn on the matrix's own x scale, which is what makes
+   * them align with the columns by construction rather than by coincidence — reusing
+   * RankProfileComponent as a sibling would not, since it hardcodes different margins and
+   * derives its x domain from the data's own extent.
+   */
+  private drawTopTracks(
+    g:           Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx:    number,
+    regionStart: number,
+    regionEnd:   number,
+  ): void {
+    const C = RegionCompareComponent;
+    const profiles = this.rankProfiles();
+    const xScale = scaleLinear().domain([regionStart, regionEnd]).range([0, matrixPx]);
+
+    // Stack upward from the matrix edge: genes nearest the matrix, rank panel above.
+    let yTop = -C.TRACK_GAP;
+
+    if (this.hasGenes()) {
+      yTop -= C.GENE_H;
+      const geneG = g.append('g').attr('transform', `translate(0, ${yTop})`);
+      drawGeneTrack(geneG, this.genes, xScale, {
+        width:     matrixPx,
+        viewStart: regionStart,
+        viewEnd:   regionEnd,
+        height:    C.GENE_H,
+        showLanes: true,
+      });
+      g.append('text')
+        .attr('x', -8).attr('y', yTop + C.GENE_H / 2 + 3)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#60a5fa').attr('font-size', 9).attr('font-weight', '700')
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text('RefSeq');
+      yTop -= C.TRACK_GAP;
+    }
+
+    if (profiles.length) {
+      yTop -= C.RANK_H;
+      const rankG = g.append('g').attr('transform', `translate(0, ${yTop})`);
+      const yScale = scaleLinear().domain([0, 1]).range([C.RANK_H, 0]);
+
+      // Frame + 0.5 reference, matching the standalone rank chart.
+      rankG.append('rect')
+        .attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', C.RANK_H)
+        .attr('fill', 'rgba(255,255,255,0.015)')
+        .attr('stroke', 'rgba(255,255,255,0.06)');
+      rankG.append('line')
+        .attr('x1', 0).attr('x2', matrixPx)
+        .attr('y1', yScale(0.5)).attr('y2', yScale(0.5))
+        .attr('stroke', 'rgba(255,255,255,0.12)').attr('stroke-dasharray', '4 3');
+
+      for (const prof of profiles) {
+        drawRankBand(rankG, prof.data, xScale, yScale, prof.color);
+      }
+
+      [0, 1].forEach(v => {
+        rankG.append('text')
+          .attr('x', -6).attr('y', yScale(v) + 3)
+          .attr('text-anchor', 'end')
+          .attr('fill', '#64748b').attr('font-size', 8)
+          .attr('font-family', 'Inter, system-ui, sans-serif')
+          .text(v.toFixed(0));
+      });
+      rankG.append('text')
+        .attr('transform', `rotate(-90) translate(${-C.RANK_H / 2}, -28)`)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#94a3b8').attr('font-size', 9)
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text('Rank');
+
+      // Legend sits *outside* the panel — one label above it, one below — rather than
+      // floating inside the top-right corner, where it overlapped both the bands and the
+      // other group's label whenever the traces ran high.
+      profiles.forEach((prof, i) => {
+        const above = i === 0;
+        rankG.append('text')
+          .attr('x', 0)
+          .attr('y', above ? -5 : C.RANK_H + 11)
+          .attr('text-anchor', 'start')
+          .attr('fill', prof.color).attr('font-size', 9).attr('font-weight', '700')
+          .attr('font-family', 'Inter, system-ui, sans-serif')
+          .text(`${above ? '▲' : '▼'} ${prof.label.length > 34 ? prof.label.slice(0, 33) + '…' : prof.label}`);
+      });
     }
   }
 
@@ -200,26 +358,79 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', 10).text(chrom);
   }
 
+  /** Group name and sample count, as a title above everything and again beside the
+   *  triangle each group occupies.
+   *
+   *  The counts used to live in a separate result bar under the controls, which repeated
+   *  information the plot itself should carry — and put it far enough from the matrix that
+   *  the reader had to look in two places to know what they were seeing. */
   private appendGroupLabels(
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    // Labels sit in the top margin (negative y) above the matrix
-    const lbl = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 13).attr('font-weight', 700)
+    const nA = this.result?.group_a?.n_samples;
+    const nB = this.result?.group_b?.n_samples;
+    const withN = (label: string, n: number | undefined) =>
+      n == null ? label : `${label} (n=${n})`;
+    const textA = withN(labelA, nA);
+    const textB = withN(labelB, nB);
+
+    // Title above the annotation tracks, so it reads as the title of the whole figure
+    // rather than of the matrix alone.
+    const titleY = -(this.tracksHeight() + 26);
+    const title = g.append('text')
+      .attr('x', matrixPx / 2).attr('y', titleY)
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 14).attr('font-weight', 800)
+      .attr('font-family', 'Inter, system-ui, sans-serif');
+    title.append('tspan').attr('fill', '#a78bfa').text(textA);
+    title.append('tspan').attr('fill', '#64748b').text('  vs  ');
+    title.append('tspan').attr('fill', '#f9a8d4').text(textB);
+
+    this.appendSideLabels(g, matrixPx, textA, textB);
+  }
+
+  /** Figure title alone — diff mode has one triangle, so per-triangle labels do not apply. */
+  private appendTitleOnly(
+    g: Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx: number, labelA: string, labelB: string,
+  ) {
+    const nA = this.result?.group_a?.n_samples;
+    const nB = this.result?.group_b?.n_samples;
+    const withN = (label: string, n: number | undefined) =>
+      n == null ? label : `${label} (n=${n})`;
+    const title = g.append('text')
+      .attr('x', matrixPx / 2).attr('y', -(this.tracksHeight() + 26))
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 14).attr('font-weight', 800)
+      .attr('font-family', 'Inter, system-ui, sans-serif');
+    title.append('tspan').attr('fill', '#a78bfa').text(withN(labelA, nA));
+    title.append('tspan').attr('fill', '#64748b').text('  −  ');
+    title.append('tspan').attr('fill', '#f9a8d4').text(withN(labelB, nB));
+  }
+
+  /** Per-triangle labels — split view only; diff mode has a single triangle. */
+  private appendSideLabels(
+    g: Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx: number, textA: string, textB: string,
+  ) {
+    const side = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
+      s.attr('font-size', 11).attr('font-weight', 700)
        .attr('font-family', 'Inter, system-ui, sans-serif');
 
-    // A = upper triangle → label on the left
-    lbl(g.append('text')
-      .attr('x', 0).attr('y', -38)
-      .attr('text-anchor', 'start').attr('fill', '#a78bfa')
-      .text(`▲ Group A (upper): ${labelA}`));
+    // A occupies the upper-right triangle → rotated down the right edge, mirroring B on
+    // the left. It sat horizontally in the top-right corner before, which read as a stray
+    // caption rather than an axis label and collided with the annotation stack.
+    side(g.append('text')
+      .attr('transform', `rotate(90) translate(${matrixPx / 2}, ${-(matrixPx + 18)})`)
+      .attr('text-anchor', 'middle').attr('fill', '#a78bfa')
+      .text(`▲ ${textA}`));
 
-    // B = lower triangle → label on the right
-    lbl(g.append('text')
-      .attr('x', matrixPx).attr('y', -18)
-      .attr('text-anchor', 'end').attr('fill', '#f9a8d4')
-      .text(`▼ Group B (lower): ${labelB}`));
+    // B occupies the lower-left triangle → rotated down the left edge, clear of the y axis.
+    side(g.append('text')
+      .attr('transform', `rotate(-90) translate(${-matrixPx / 2}, -62)`)
+      .attr('text-anchor', 'middle').attr('fill', '#f9a8d4')
+      .text(`▼ ${textB}`));
   }
 
   private appendTooltip(el: HTMLDivElement) {
@@ -245,15 +456,34 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const defs = svg.append('defs');
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
+    this.drawTopTracks(g, matrixPx, regionStart, regionStart + nBins * binSize);
+
+    // Half a pixel of overlap: with a fractional step, crispEdges snapping can otherwise
+    // leave hairline gaps between neighbouring cells.
+    // Fill each triangle with the no-data grey *before* the cells. The backend drops bin
+    // pairs whose aggregated value is not > 0, so those never reach the client and the page
+    // background used to show through as holes. They cluster at maximum genomic separation
+    // — the far corner — which is why they are obvious at 50kbp (10 Mb region cap) and rare
+    // at 10kbp (2 Mb). One polygon per triangle rather than a grid of empty cells: the
+    // visual is identical and it costs two elements instead of nBins squared.
+    const noData = '#6b7280';
+    g.append('polygon')
+      .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+    g.append('polygon')
+      .attr('points', `0,0 0,${matrixPx} ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+
+    const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cA').data(dataA).join('rect').attr('class', 'cA')
       .attr('x', d => cj(d) * cellW).attr('y', d => ci(d) * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cB').data(dataB).join('rect').attr('class', 'cB')
       .attr('x', d => ci(d) * cellW).attr('y', d => cj(d) * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.45)').attr('stroke-width', 1);
@@ -335,22 +565,45 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const defs = svg.append('defs');
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
+    this.drawTopTracks(g, matrixPx, regionStart, regionStart + nBins * binSize);
+
+    // Upper-right triangle only. A − B is symmetric, so the mirrored lower half carried no
+    // information and doubled the element count (40,000 rects at the 200-bin cap where
+    // 20,000 will do). One triangle also reads as a single derived quantity, which is what
+    // a difference is — split view keeps triangle-against-triangle for its two groups.
+    // The j >= i filter is what guarantees a triangle: it does not rely on the contact rows
+    // happening to be stored with start1 <= start2.
+    const upper = diffData.filter(d => d.j >= d.i);
+
+    // Fill each triangle with the no-data grey *before* the cells. The backend drops bin
+    // pairs whose aggregated value is not > 0, so those never reach the client and the page
+    // background used to show through as holes. They cluster at maximum genomic separation
+    // — the far corner — which is why they are obvious at 50kbp (10 Mb region cap) and rare
+    // at 10kbp (2 Mb). One polygon per triangle rather than a grid of empty cells: the
+    // visual is identical and it costs two elements instead of nBins squared.
+    const noData = '#6b7280';
+    g.append('polygon')
+      .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+
+    const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
-    cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(diffData).join('rect').attr('class', 'du')
+    cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
       .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.diff));
-    cells.selectAll<SVGRectElement, DiffCell>('rect.dl').data(diffData).join('rect').attr('class', 'dl')
-      .attr('x', d => d.i * cellW).attr('y', d => d.j * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.diff));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.diff));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
 
-    // Diff title
-    const t = g.append('text').attr('x', matrixPx / 2).attr('y', -24)
+    this.appendTitleOnly(g, matrixPx, labelA, labelB);
+
+    // Title sits in the now-empty lower-left half, where split view puts its group labels.
+    // That space is otherwise dead, and it keeps the two modes visually parallel.
+    g.append('text')
+      .attr('x', matrixPx * 0.30).attr('y', matrixPx * 0.72)
       .attr('text-anchor', 'middle').attr('font-size', 13).attr('font-weight', 700)
-      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa');
-    t.text(`Diff: A (${labelA}) − B (${labelB})`);
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa')
+      .text(`A (${labelA}) − B (${labelB})`);
 
     const tooltip = this.appendTooltip(el);
     g.append('rect').attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', matrixPx)
@@ -359,7 +612,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const [mx, my] = pointer(event);
         const bi = Math.min(Math.floor(my / cellW), nBins - 1);
         const bj = Math.min(Math.floor(mx / cellW), nBins - 1);
-        if (bi < 0 || bj < 0) { tooltip.style('display', 'none'); return; }
+        // Only the upper-right triangle is drawn, so the blank half must not report values.
+        if (bi < 0 || bj < 0 || bj < bi) { tooltip.style('display', 'none'); return; }
         const i = Math.min(bi, bj); const j = Math.max(bi, bj);
         const s1 = regionStart + i * binSize; const s2 = regionStart + j * binSize;
         const cell = diffData.find(d => d.i === i && d.j === j);

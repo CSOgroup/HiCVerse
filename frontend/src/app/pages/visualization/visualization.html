@@ -449,11 +449,14 @@
     </div>
 
     <div *ngIf="compareControlsOpen()">
+
+    <p class="step-heading">Step 1 — Group selection</p>
     <div class="compare-groups-layout">
 
       <!-- Group A -->
       <div class="group-panel">
-        <div class="group-label-chip group-a-chip">Group A &nbsp;<strong>{{ groupACount() }} samples</strong></div>
+        <div class="group-label-chip group-a-chip">Group A</div>
+        <div class="group-filter-row">
         <label [class.filter-dim]="groupAOpts().sampleTypes.length <= 1">
           <span>Sample type</span>
           <select [ngModel]="groupASampleType()" (ngModelChange)="groupASampleType.set($event)">
@@ -496,13 +499,21 @@
             <option *ngFor="let v of groupAOpts().organs" [value]="v">{{ v }}</option>
           </select>
         </label>
+        </div><!-- /group-filter-row -->
+        <div class="group-count">{{ groupACount() }} samples</div>
       </div>
 
-      <div class="group-vs">vs</div>
+      <!-- Dashed rule with the vs centred on it -->
+      <div class="group-vs-rule">
+        <span class="group-vs-line"></span>
+        <span class="group-vs">vs</span>
+        <span class="group-vs-line"></span>
+      </div>
 
       <!-- Group B -->
       <div class="group-panel">
-        <div class="group-label-chip group-b-chip">Group B &nbsp;<strong>{{ groupBCount() }} samples</strong></div>
+        <div class="group-label-chip group-b-chip">Group B</div>
+        <div class="group-filter-row">
         <label [class.filter-dim]="groupBOpts().sampleTypes.length <= 1">
           <span>Sample type</span>
           <select [ngModel]="groupBSampleType()" (ngModelChange)="groupBSampleType.set($event)">
@@ -545,12 +556,23 @@
             <option *ngFor="let v of groupBOpts().organs" [value]="v">{{ v }}</option>
           </select>
         </label>
+        </div><!-- /group-filter-row -->
+        <div class="group-count">{{ groupBCount() }} samples</div>
       </div>
 
     </div><!-- /compare-groups-layout -->
 
+    <p class="step-heading">Step 2 — Select region</p>
+
     <!-- Region + action row -->
     <div class="compare-region-row">
+      <label>
+        <span>Preset locus</span>
+        <select [ngModel]="selectedPreset()" (ngModelChange)="applyRegionPreset($event)">
+          <option value="">— none —</option>
+          <option *ngFor="let p of REGION_PRESETS" [value]="p.label">{{ p.label }}</option>
+        </select>
+      </label>
       <label>
         <span>Chromosome</span>
         <select [ngModel]="compareChrom()" (ngModelChange)="compareChrom.set($event)">
@@ -577,11 +599,16 @@
         <div *ngIf="compareRegionTooLarge()" class="compare-region-warning">
           Region too large for {{ compareResolution() }}: max {{ compareRegionLimit() / 1e6 | number:'1.0-0' }} Mb
         </div>
+        <div *ngIf="compareGroupsIdentical()" class="compare-region-warning">
+          {{ compareGroupsUnfiltered()
+             ? 'Both groups are the whole atlas — set at least one filter to compare.'
+             : 'Both groups have identical filters — the difference would be zero everywhere.' }}
+        </div>
         <button
           class="query-button"
           type="button"
           (click)="loadCompare()"
-          [disabled]="compareLoading() || groupACount() === 0 || groupBCount() === 0 || compareRegionTooLarge()"
+          [disabled]="compareLoading() || groupACount() === 0 || groupBCount() === 0 || compareRegionTooLarge() || compareGroupsIdentical()"
         >
           {{ compareLoading() ? 'Loading...' : 'Compare Hi-C' }}
         </button>
@@ -590,11 +617,9 @@
       <p *ngIf="compareError()" class="error-message">{{ compareError() }}</p>
 
       <div *ngIf="compareResult()" class="compare-result-bar">
-        <span class="compare-result-meta">
-          {{ compareResult()?.chrom }} &nbsp;·&nbsp;
-          A: <strong>{{ compareResult()?.group_a?.n_samples }}</strong> &nbsp;·&nbsp;
-          B: <strong>{{ compareResult()?.group_b?.n_samples }}</strong> samples
-        </span>
+        <!-- Sample counts moved onto the plot itself (title + per-triangle labels), so
+             only the locus is repeated here. -->
+        <span class="compare-result-meta">{{ compareResult()?.chrom }}</span>
         <button
           class="sort-chip"
           type="button"
@@ -607,7 +632,10 @@
       <app-region-compare
         *ngIf="compareResult()"
         [result]="compareResult()"
-        [showDiff]="compareDiff()">
+        [showDiff]="compareDiff()"
+        [genes]="compareGenes()"
+        [rankA]="compareRankA()"
+        [rankB]="compareRankB()">
       </app-region-compare>
 
     </div><!-- /compareControlsOpen -->

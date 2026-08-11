@@ -15,6 +15,27 @@ def _chrom_path(resolution: str, chrom: str) -> Path:
     return Path(SUB_PQ) / resolution / f"{chrom}.parquet"
 
 
+def _scan_ranks(path: Path) -> pl.LazyFrame:
+    """Scan a subcompartment parquet with Rank normalised to Float64.
+
+    The two resolutions disagree on the dtype of Rank: 10kbp stores it as Float64, 50kbp
+    as a string. Nothing downstream can tell, and the failure is silent in the worst way —
+    aggregate_rank_profile takes .mean()/.std() of the column, which cannot be computed
+    over strings, so every 50kbp rank profile came back empty and the endpoint answered
+    404 "no subcompartment data" as though the samples had no coverage. The IGV
+    subcompartment track never showed the problem because its renderer already does
+    parseFloat(String(d.Rank)) client-side.
+
+    Casting on read fixes both the /rank_profile and /compare_rank paths without a
+    rebuild of the parquet, and is a no-op for the resolution that is already Float64.
+    strict=False so an unparseable value becomes null rather than raising — a null rank is
+    already handled everywhere (it breaks the line rather than being read as zero).
+    """
+    return pl.scan_parquet(str(path)).with_columns(
+        pl.col("Rank").cast(pl.Float64, strict=False)
+    )
+
+
 def available_subcomp_samples(resolution: str = "50kbp") -> set[str]:
     """Return the set of AtlasIDs present in the merged parquet for this resolution."""
     files = sorted((Path(SUB_PQ) / resolution).glob("chr*.parquet"))
@@ -34,7 +55,7 @@ def fetch_subcomp_long(samples, chrom, start, end, resolution="50kbp"):
     if not path.exists():
         return pl.DataFrame()
     return (
-        pl.scan_parquet(str(path))
+        _scan_ranks(path)
         .filter(pl.col("AtlasID").is_in(samples))
         .filter((pl.col("start") <= end) & (pl.col("end") >= start))
         .collect(engine="streaming")
@@ -47,7 +68,7 @@ def fetch_subcomp_chrom(samples, chrom, resolution="50kbp"):
     if not path.exists():
         return pl.DataFrame()
     return (
-        pl.scan_parquet(str(path))
+        _scan_ranks(path)
         .filter(pl.col("AtlasID").is_in(samples))
         .collect(engine="streaming")
     )
@@ -103,4 +124,4 @@ def chr_subcomp_mat(chrom, resolution="50kbp"):
     path = _chrom_path(resolution, chrom)
     if not path.exists():
         return pl.DataFrame()
-    return pl.scan_parquet(str(path)).collect(engine="streaming")
+    return _scan_ranks(path).collect(engine="streaming")
