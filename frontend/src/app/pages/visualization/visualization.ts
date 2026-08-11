@@ -661,6 +661,41 @@ export class VisualizationComponent implements OnInit {
     compareEnd = signal(6000000);
     compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
 
+    /** Well-known loci, as *viewing windows* rather than gene extents.
+     *
+     * Coordinates were derived from the annotation shipped at
+     * chromapi/assets/hg38/ncbiRefSeqCurated.tsv.gz, then padded: the raw features are far
+     * too small to read as Hi-C. The PCDHA/B/G cluster spans 727 kb, HOXD1-13 is 98 kb,
+     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp. Each window
+     * below is ~1-1.8 Mb, which is a few hundred bins at 10 kbp and stays inside
+     * COMPARE_LIMITS, so applying a preset can never leave the form unsubmittable.
+     * MYC is given the wider window deliberately, to include the 8q24 enhancer landscape
+     * rather than the gene body.
+     */
+    readonly REGION_PRESETS: {
+      label: string; chrom: string; start: number; end: number;
+      resolution: '10kbp' | '50kbp' | '100kbp';
+    }[] = [
+      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_600_000, end: 141_700_000, resolution: '10kbp' },
+      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_600_000, end: 176_700_000, resolution: '10kbp' },
+      { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
+      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_600_000, end:   2_600_000, resolution: '10kbp' },
+    ];
+
+    selectedPreset = signal('');
+
+    /** Apply a preset to the region fields. A shortcut that writes the normal signals —
+     * the manual inputs stay authoritative and editable afterwards. */
+    applyRegionPreset(label: string): void {
+      this.selectedPreset.set(label);
+      const p = this.REGION_PRESETS.find(x => x.label === label);
+      if (!p) return;
+      this.compareChrom.set(p.chrom);
+      this.compareStart.set(p.start);
+      this.compareEnd.set(p.end);
+      this.compareResolution.set(p.resolution);
+    }
+
     private readonly COMPARE_LIMITS: Record<string, number> = {
       '10kbp':  2_000_000,
       '50kbp':  10_000_000,
