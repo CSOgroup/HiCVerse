@@ -32,28 +32,57 @@ EMPTY_CHUNK_SUMMARY = pl.DataFrame(
     }
 )
 
-BIN_TABLES: dict[str, pl.DataFrame] = {
-    "10kbp": pl.read_csv(
-        BIN_TABLES_PATHS["10kbp"],
-        separator="\t",
-        has_header=False,
-        new_columns=["BinID", "chrom", "start", "end"],
-    ).with_columns(
-        pl.col("chrom").cast(pl.Utf8),
-        pl.col("BinID").cast(pl.Int32),
-        pl.col("start").cast(pl.Int64),
-        pl.col("end").cast(pl.Int64),
-    )
-}
+# Loaded on first use, not at import. These used to be module-level reads, which made
+# `import services.loops` require a populated META_DIR: the module is only imported
+# lazily (inside the Celery task body), so a missing or moved metadata file skipped
+# state.load()'s pre-flight check entirely and surfaced as a bare FileNotFoundError on
+# the worker, mid-job. CI's `import main` smoke test cannot catch it either, because
+# nothing imports this module at startup. Deferring the reads keeps import dataless and
+# turns a missing file into a message that names the file and the variable to set.
+_BIN_TABLES: dict[str, pl.DataFrame] = {}
+_ID_TO_ATLAS: dict[int, str] | None = None
 
-M_DF = pl.read_csv(META_MASTER, has_header=True)
 
-ID_TO_ATLAS = dict(
-    zip(
-        M_DF["ChromAPI_ID"].cast(pl.Int64).to_list(),
-        M_DF["AtlasID"].to_list(),
-    )
-)
+def _bin_table(resolution: str) -> pl.DataFrame:
+    """Bin table for `resolution`, read once and cached for the process."""
+    if resolution not in _BIN_TABLES:
+        path = Path(BIN_TABLES_PATHS[resolution])
+        if not path.exists():
+            raise RuntimeError(
+                f"Bin table missing: {path}. Set META_DIR to the tree that holds it."
+            )
+        _BIN_TABLES[resolution] = pl.read_csv(
+            path,
+            separator="\t",
+            has_header=False,
+            new_columns=["BinID", "chrom", "start", "end"],
+        ).with_columns(
+            pl.col("chrom").cast(pl.Utf8),
+            pl.col("BinID").cast(pl.Int32),
+            pl.col("start").cast(pl.Int64),
+            pl.col("end").cast(pl.Int64),
+        )
+    return _BIN_TABLES[resolution]
+
+
+def _id_to_atlas() -> dict[int, str]:
+    """ChromAPI_ID -> AtlasID, read once from the master table and cached."""
+    global _ID_TO_ATLAS
+    if _ID_TO_ATLAS is None:
+        path = Path(META_MASTER)
+        if not path.exists():
+            raise RuntimeError(
+                f"Master metadata table missing: {path}. "
+                "Set META_DIR to the tree that holds it."
+            )
+        m_df = pl.read_csv(path, has_header=True)
+        _ID_TO_ATLAS = dict(
+            zip(
+                m_df["ChromAPI_ID"].cast(pl.Int64).to_list(),
+                m_df["AtlasID"].to_list(),
+            )
+        )
+    return _ID_TO_ATLAS
 
 
 def validate_resolution(resolution: str) -> None:
@@ -109,7 +138,7 @@ def normalize_loop_table(
 
 
 def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int]:
-    bins = BIN_TABLES[resolution].filter(pl.col("chrom") == chrom).sort("start")
+    bins = _bin_table(resolution).filter(pl.col("chrom") == chrom).sort("start")
     if bins.is_empty():
         raise HTTPException(404, f"No bins found for {chrom} at {resolution}")
 
@@ -213,7 +242,7 @@ def _get_bin_coords_for_keys(
     resolved_keys: pl.DataFrame,
     resolution: str,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    bins = BIN_TABLES[resolution]
+    bins = _bin_table(resolution)
     needed_bins = sorted(
         set(resolved_keys["BinID1"].to_list()) | set(resolved_keys["BinID2"].to_list())
     )
@@ -373,7 +402,7 @@ def query_loops_bedpe_chr_to_chunks(
                 part.with_columns(
                     [
                         pl.col("ChromAPI_ID")
-                        .replace_strict(ID_TO_ATLAS, return_dtype=pl.Utf8)
+                        .replace_strict(_id_to_atlas(), return_dtype=pl.Utf8)
                         .alias("AtlasID"),
                     ]
                 )

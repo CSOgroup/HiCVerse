@@ -13,10 +13,17 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 
-from config import PQ_DB, META_DIR
+from config import META_DIR
 from models.common import TableFormat, Resolution
 
-BIN_TABLES_ROOT = Path(PQ_DB) / "bin_tables"
+# Both roots are META_DIR: these endpoints serve files off local disk (FileResponse /
+# streamed reads), so the source has to be a real path. It used to be
+# `Path(PQ_DB) / "bin_tables"`, which is correct only when USE_S3 is off — under S3
+# PQ_DB is "s3://bucket/hot/db_parquet" and Path() mangles it to
+# "s3:/bucket/hot/db_parquet/bin_tables", which never exists, so /bins/tables/{res}
+# answered 404 for every request in production. META_DIR/bin_tables holds the same
+# files (the copies under the contact DB are the build-side originals synced to S3).
+BIN_TABLES_ROOT = META_DIR / "bin_tables"
 ANN_BINS_ROOT   = META_DIR / "bin_tables"
 
 # Curated numeric columns available for the genome browser annotation bar.
