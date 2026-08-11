@@ -1,0 +1,39 @@
+name: CI higlass
+
+# Build gate for the HiGlass tile server image (hgapi/). Rarely edited, which is
+# precisely why it is worth splitting out: it used to rebuild on every chromapi and
+# frontend change for no benefit.
+#
+# See ci-chromapi.yml for why the workflows are split and why push-to-main is the
+# single trigger.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hgapi/**'
+      - '.github/workflows/ci-higlass.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-higlass-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build higlass
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build higlass image (gate — no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./hgapi
+          push: false
+          load: false
+          tags: hicverse-higlass:ci
+          cache-from: type=gha,scope=higlass
+          cache-to: type=gha,mode=max,scope=higlass
