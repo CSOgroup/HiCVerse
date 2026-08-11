@@ -22,7 +22,7 @@
 
 # Make output directories if they don't exist
 symlink_path="mnt/ndata/karol/hicVerse/data/release1/db_maps/master_mcool"
-meta='/mnt/ndata/karol/hicVerse/data/metadata/MasterTable_curation.csv'
+meta='/mnt/ndata/karol/hicVerse/data/release1/metadata/MasterTable_curation.csv'
 
 if [[ ! -d "$symlink_path" ]]; then mkdir -p "$symlink_path"; fi
 # remove lod symlinks if they exist
