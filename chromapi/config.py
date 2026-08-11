@@ -40,7 +40,14 @@ print(f"PQ_DB: {PQ_DB}")
 # layout (`or` rather than a get() default, so an empty value also falls back).
 SUB_PQ = Path(os.environ.get("SUB_PQ") or (DATA_ROOT / "parquet_calder"))
 print(f"SUB_PQ: {SUB_PQ}")
-META_DIR = DATA_ROOT / "metadata"
+# Live metadata served in production. Holds real files for shared assets (bin tables,
+# promoter lookups, colors) and for anything written at runtime, plus *relative* symlinks
+# into the active release's frozen metadata — so a release cutover is a symlink swap
+# rather than a migration. Relative matters: docker-compose mounts ./data:/data, so an
+# absolute host path would resolve on the host and dangle inside the container.
+# Set META_DIR to pin the pre-reorg layout (DATA_ROOT/metadata) without a rebuild.
+META_DIR = Path(os.environ.get("META_DIR") or (DATA_ROOT / "hv_metadata"))
+print(f"META_DIR: {META_DIR}")
 
 # Metadata local storage
 LOOKUP_DIR = META_DIR / "lookup_tables"

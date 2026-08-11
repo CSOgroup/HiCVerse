@@ -12,6 +12,7 @@ import polars as pl
 
 from config import (
     BIN_TABLES_PATHS,
+    META_DIR,
     META_MASTER,
     MCOOL_FILE_ATT,
     META_HIGLASS_UUIDS,
@@ -19,6 +20,15 @@ from config import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Lookup JSONs load() opens unconditionally — a missing one is fatal, so it belongs in
+# the pre-flight check rather than surfacing as a bare FileNotFoundError mid-load.
+REQUIRED_LOOKUPS = (
+    "chr_to_prom.json",
+    "promoter_lookup_10kbp.json",
+    "AtlasID_to_chromAPI.json",
+    "l1CHARITEintact_lookup_10kbp.json",
+)
 
 
 class AppState:
@@ -37,7 +47,35 @@ class AppState:
         # Frontend helpers
         self.PROMOTER_GENES: list[str] = []
 
+    def _check_metadata_present(self):
+        """Fail with one message naming every missing file, before any of them is read.
+
+        Without this a half-finished metadata move surfaces as a bare FileNotFoundError
+        on whichever file happens to be read first, which says nothing about the other
+        nine. Deliberately kept inside load() (not at module scope) so importing the app
+        stays dataless — CI builds and the contract tests never call load().
+
+        Not checked here: MCOOL_FILE_ATT is optional by design (handled below), and
+        UPDATES_FILE / SUBMISSIONS_CURATION_CSV are tolerated by their routers.
+        """
+        required = {
+            "META_MASTER": Path(META_MASTER),
+            "META_HIGLASS_UUIDS": Path(META_HIGLASS_UUIDS),
+            **{f"LOOKUP_DIR/{name}": LOOKUP_DIR / name for name in REQUIRED_LOOKUPS},
+            **{f"BIN_TABLES[{res}]": Path(p) for res, p in BIN_TABLES_PATHS.items()},
+        }
+        missing = [f"{label} -> {path}" for label, path in required.items()
+                   if not path.exists()]
+        if missing:
+            raise RuntimeError(
+                "Metadata files missing under META_DIR=%s:\n  %s\n"
+                "Set META_DIR to the tree that holds them, or finish populating it."
+                % (META_DIR, "\n  ".join(missing))
+            )
+
     def load(self):
+        self._check_metadata_present()
+
         self.M_main = (
             pl.read_csv(META_MASTER)
             .with_columns(
