@@ -5,7 +5,9 @@ import { Component,
   ElementRef,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { area as d3Area, axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
+import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
+
+import { drawRankBand } from '../shared/genomic-tracks';
 
 interface RankBin {
   start: number;
@@ -113,35 +115,18 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       const isDefined = (d: RankBin) =>
         d.mean_rank != null && isFinite(d.mean_rank);
 
-      // Shaded band
-      const area = d3Area<RankBin>()
-        .defined(isDefined)
-        .x(d => xScale((d.start + d.end) / 2))
-        .y0(d => yScale(Math.max(0, d.mean_rank - (d.std_rank ?? 0))))
-        .y1(d => yScale(Math.min(1, d.mean_rank + (d.std_rank ?? 0))))
-        .curve(curveMonotoneX);
+      // Band + mean line come from the shared renderer, so this chart and the rank panel
+      // above the compare-regions matrix cannot drift apart visually.
+      drawRankBand(g, data, xScale, yScale, color);
 
-      g.append('path')
-        .datum(data)
-        .attr('d', area)
-        .attr('fill', color)
-        .attr('fill-opacity', 0.18);
-
-      // Mean line
+      // Hit area for tooltip — kept here because the interaction is specific to this
+      // chart; the shared renderer draws no event targets.
       const line = d3Line<RankBin>()
         .defined(isDefined)
         .x(d => xScale((d.start + d.end) / 2))
         .y(d => yScale(d.mean_rank))
         .curve(curveMonotoneX);
 
-      g.append('path')
-        .datum(data)
-        .attr('d', line)
-        .attr('fill', 'none')
-        .attr('stroke', color)
-        .attr('stroke-width', 1.8);
-
-      // Hit area for tooltip
       g.append('path')
         .datum(data)
         .attr('d', line)

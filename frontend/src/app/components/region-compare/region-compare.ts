@@ -7,6 +7,8 @@ import { Component,
 import { CommonModule } from '@angular/common';
 import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range, scaleLinear, select } from 'd3';
 
+import { drawGeneTrack, drawRankBand } from '../shared/genomic-tracks';
+
 type Palette = 'rdbu' | 'hicverse';
 const PALETTES: Palette[] = ['rdbu', 'hicverse'];
 
@@ -40,6 +42,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   @Input() result: any = null;
   @Input() maxDist: number = 0;
   @Input() showDiff = false;
+
+  // Annotation tracks drawn above the matrix. All optional and additive — the matrix must
+  // still render if a fetch failed or returned nothing.
+  /** Raw rows from /api/v1/annotations/genes. */
+  @Input() genes: any[] = [];
+  /** RankProfileResponse for each group, from /api/v1/compartments/rank_profile. */
+  @Input() rankA: any = null;
+  @Input() rankB: any = null;
 
   @ViewChild('chart', { static: false }) chartRef!: ElementRef<HTMLDivElement>;
 
@@ -121,9 +131,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       : 1;
     const maxAbs = this.userMaxAbs ?? this.autoMaxAbs;
 
-    // Layout
+    // Layout. Annotation tracks are stacked into extra headroom above the matrix, so the
+    // geometry is unchanged when there is nothing to show.
     const containerW = el.clientWidth || 900;
-    const margin = { top: 64, right: 30, bottom: 72, left: 90 };
+    const tracksH = this.tracksHeight();
+    const margin = { top: 64 + tracksH, right: 30, bottom: 72, left: 90 };
     const innerW = containerW - margin.left - margin.right;
     const cellW = Math.max(1, Math.floor(innerW / nBins));
     const matrixPx = nBins * cellW;
@@ -139,6 +151,122 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       this.drawSplit(el, dataA, dataB, chrom, nBins, binSize, regionStart,
                      ci, cj, cellW, matrixPx, totalW, totalH, margin,
                      group_a?.label ?? 'A', group_b?.label ?? 'B', maxAbs, pal);
+    }
+  }
+
+  // ── Annotation tracks ──────────────────────────────────────────────────────
+
+  private static readonly GENE_H = 30;
+  private static readonly RANK_H = 96;
+  private static readonly TRACK_GAP = 12;
+
+  private hasGenes(): boolean { return (this.genes?.length ?? 0) > 0; }
+  private rankProfiles(): { data: any[]; label: string; color: string }[] {
+    // Group colours match the chips in the controls and the split-view corner labels.
+    return [
+      { p: this.rankA, color: '#a78bfa', fallback: 'Group A' },
+      { p: this.rankB, color: '#f9a8d4', fallback: 'Group B' },
+    ]
+      .filter(x => (x.p?.data?.length ?? 0) > 0)
+      .map(x => ({ data: x.p.data, label: x.p.label || x.fallback, color: x.color }));
+  }
+
+  /** Extra headroom the tracks need above the matrix; 0 when there is nothing to draw. */
+  private tracksHeight(): number {
+    const C = RegionCompareComponent;
+    let h = 0;
+    if (this.rankProfiles().length) h += C.RANK_H + C.TRACK_GAP;
+    if (this.hasGenes())            h += C.GENE_H + C.TRACK_GAP;
+    return h;
+  }
+
+  /**
+   * Draw the gene and rank tracks in the headroom above the matrix.
+   *
+   * `g` is the matrix group, so its origin is the matrix's top-left corner and the tracks
+   * live at negative y. They are drawn on the matrix's own x scale, which is what makes
+   * them align with the columns by construction rather than by coincidence — reusing
+   * RankProfileComponent as a sibling would not, since it hardcodes different margins and
+   * derives its x domain from the data's own extent.
+   */
+  private drawTopTracks(
+    g:           Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx:    number,
+    regionStart: number,
+    regionEnd:   number,
+  ): void {
+    const C = RegionCompareComponent;
+    const profiles = this.rankProfiles();
+    const xScale = scaleLinear().domain([regionStart, regionEnd]).range([0, matrixPx]);
+
+    // Stack upward from the matrix edge: genes nearest the matrix, rank panel above.
+    let yTop = -C.TRACK_GAP;
+
+    if (this.hasGenes()) {
+      yTop -= C.GENE_H;
+      const geneG = g.append('g').attr('transform', `translate(0, ${yTop})`);
+      drawGeneTrack(geneG, this.genes, xScale, {
+        width:     matrixPx,
+        viewStart: regionStart,
+        viewEnd:   regionEnd,
+        height:    C.GENE_H,
+        showLanes: true,
+      });
+      g.append('text')
+        .attr('x', -8).attr('y', yTop + C.GENE_H / 2 + 3)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#60a5fa').attr('font-size', 9).attr('font-weight', '700')
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text('RefSeq');
+      yTop -= C.TRACK_GAP;
+    }
+
+    if (profiles.length) {
+      yTop -= C.RANK_H;
+      const rankG = g.append('g').attr('transform', `translate(0, ${yTop})`);
+      const yScale = scaleLinear().domain([0, 1]).range([C.RANK_H, 0]);
+
+      // Frame + 0.5 reference, matching the standalone rank chart.
+      rankG.append('rect')
+        .attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', C.RANK_H)
+        .attr('fill', 'rgba(255,255,255,0.015)')
+        .attr('stroke', 'rgba(255,255,255,0.06)');
+      rankG.append('line')
+        .attr('x1', 0).attr('x2', matrixPx)
+        .attr('y1', yScale(0.5)).attr('y2', yScale(0.5))
+        .attr('stroke', 'rgba(255,255,255,0.12)').attr('stroke-dasharray', '4 3');
+
+      for (const prof of profiles) {
+        drawRankBand(rankG, prof.data, xScale, yScale, prof.color);
+      }
+
+      [0, 1].forEach(v => {
+        rankG.append('text')
+          .attr('x', -6).attr('y', yScale(v) + 3)
+          .attr('text-anchor', 'end')
+          .attr('fill', '#64748b').attr('font-size', 8)
+          .attr('font-family', 'Inter, system-ui, sans-serif')
+          .text(v.toFixed(0));
+      });
+      rankG.append('text')
+        .attr('transform', `rotate(-90) translate(${-C.RANK_H / 2}, -28)`)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#94a3b8').attr('font-size', 9)
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text('Rank');
+
+      // Inline legend, top-right of the panel — the matrix owns the width, so there is no
+      // room for the standalone chart's 200px legend gutter.
+      profiles.forEach((prof, i) => {
+        const lx = matrixPx - 8;
+        const ly = 10 + i * 13;
+        rankG.append('text')
+          .attr('x', lx).attr('y', ly)
+          .attr('text-anchor', 'end')
+          .attr('fill', prof.color).attr('font-size', 9).attr('font-weight', '700')
+          .attr('font-family', 'Inter, system-ui, sans-serif')
+          .text(prof.label.length > 28 ? prof.label.slice(0, 27) + '…' : prof.label);
+      });
     }
   }
 
@@ -245,6 +373,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const defs = svg.append('defs');
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
+    this.drawTopTracks(g, matrixPx, regionStart, regionStart + nBins * binSize);
+
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cA').data(dataA).join('rect').attr('class', 'cA')
@@ -335,22 +465,30 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const defs = svg.append('defs');
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
+    this.drawTopTracks(g, matrixPx, regionStart, regionStart + nBins * binSize);
+
+    // Upper-right triangle only. A − B is symmetric, so the mirrored lower half carried no
+    // information and doubled the element count (40,000 rects at the 200-bin cap where
+    // 20,000 will do). One triangle also reads as a single derived quantity, which is what
+    // a difference is — split view keeps triangle-against-triangle for its two groups.
+    // The j >= i filter is what guarantees a triangle: it does not rely on the contact rows
+    // happening to be stored with start1 <= start2.
+    const upper = diffData.filter(d => d.j >= d.i);
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
-    cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(diffData).join('rect').attr('class', 'du')
+    cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
       .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.diff));
-    cells.selectAll<SVGRectElement, DiffCell>('rect.dl').data(diffData).join('rect').attr('class', 'dl')
-      .attr('x', d => d.i * cellW).attr('y', d => d.j * cellW)
       .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.diff));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
 
-    // Diff title
-    const t = g.append('text').attr('x', matrixPx / 2).attr('y', -24)
+    // Title sits in the now-empty lower-left half, where split view puts its group labels.
+    // That space is otherwise dead, and it keeps the two modes visually parallel.
+    g.append('text')
+      .attr('x', matrixPx * 0.30).attr('y', matrixPx * 0.72)
       .attr('text-anchor', 'middle').attr('font-size', 13).attr('font-weight', 700)
-      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa');
-    t.text(`Diff: A (${labelA}) − B (${labelB})`);
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa')
+      .text(`A (${labelA}) − B (${labelB})`);
 
     const tooltip = this.appendTooltip(el);
     g.append('rect').attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', matrixPx)
@@ -359,7 +497,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const [mx, my] = pointer(event);
         const bi = Math.min(Math.floor(my / cellW), nBins - 1);
         const bj = Math.min(Math.floor(mx / cellW), nBins - 1);
-        if (bi < 0 || bj < 0) { tooltip.style('display', 'none'); return; }
+        // Only the upper-right triangle is drawn, so the blank half must not report values.
+        if (bi < 0 || bj < 0 || bj < bi) { tooltip.style('display', 'none'); return; }
         const i = Math.min(bi, bj); const j = Math.max(bi, bj);
         const s1 = regionStart + i * binSize; const s2 = regionStart + j * binSize;
         const cell = diffData.find(d => d.i === i && d.j === j);

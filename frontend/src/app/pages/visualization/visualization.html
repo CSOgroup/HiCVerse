@@ -629,7 +629,10 @@
       <app-region-compare
         *ngIf="compareResult()"
         [result]="compareResult()"
-        [showDiff]="compareDiff()">
+        [showDiff]="compareDiff()"
+        [genes]="compareGenes()"
+        [rankA]="compareRankA()"
+        [rankB]="compareRankB()">
       </app-region-compare>
 
     </div><!-- /compareControlsOpen -->

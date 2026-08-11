@@ -774,12 +774,69 @@ export class VisualizationComponent implements OnInit {
           this.compareLoading.set(false);
         },
       });
+
+      this.loadCompareTracks();
+    }
+
+    // ── Annotation tracks for the compare matrix ──────────────────────────
+    // Genes and a per-group compartment rank profile, drawn above the matrix so a
+    // differential block can be read against something biological.
+    compareGenes = signal<any[]>([]);
+    compareRankA = signal<any | null>(null);
+    compareRankB = signal<any | null>(null);
+
+    /** Fetched alongside the comparison, never blocking it: each failure clears only its
+     *  own track, so the matrix still renders if annotations are unavailable. */
+    private loadCompareTracks() {
+      const chrom = this.compareChrom();
+      const start = this.compareStart();
+      const end   = this.compareEnd();
+
+      this.http.get<any[]>('/api/v1/annotations/genes', {
+        params: { chrom, start: String(start), end: String(end) },
+      }).subscribe({
+        next: rows => this.compareGenes.set(rows ?? []),
+        error: () => this.compareGenes.set([]),
+      });
+
+      // rank_profile only accepts 10kbp/50kbp, while the matrix also offers 100kbp —
+      // asking for 100kbp here would 422, so coarse comparisons fall back to 50kbp.
+      const res = this.compareResolution() === '10kbp' ? '10kbp' : '50kbp';
+
+      const rankParams = (g: 'A' | 'B') => {
+        const p: any = { chrom, start: String(start), end: String(end), resolution: res };
+        const pick = (v: string, key: string) => { if (v) p[key] = v; };
+        if (g === 'A') {
+          pick(this.groupALineage(),   'AtlasCellLineage');
+          pick(this.groupACellType(),  'AtlasCellType');
+          pick(this.groupAOrgan(),     'AtlasOrgan');
+          pick(this.groupADisease(),   'DiseaseType');
+          pick(this.groupACancer(),    'CancerType');
+          pick(this.groupASampleType(),'AtlasSampleType');
+        } else {
+          pick(this.groupBLineage(),   'AtlasCellLineage');
+          pick(this.groupBCellType(),  'AtlasCellType');
+          pick(this.groupBOrgan(),     'AtlasOrgan');
+          pick(this.groupBDisease(),   'DiseaseType');
+          pick(this.groupBCancer(),    'CancerType');
+          pick(this.groupBSampleType(),'AtlasSampleType');
+        }
+        return p;
+      };
+
+      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('A') })
+        .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) });
+      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('B') })
+        .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) });
     }
 
     resetCompare() {
       this.compareResult.set(null);
       this.compareError.set('');
       this.compareDiff.set(false);
+      this.compareGenes.set([]);
+      this.compareRankA.set(null);
+      this.compareRankB.set(null);
     }
 
     // ── Rank profiles (standalone, up to 5) ───────────────────────────────
