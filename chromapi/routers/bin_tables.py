@@ -11,10 +11,16 @@ from pathlib import Path
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
-from fastapi.concurrency import run_in_threadpool
 
 from config import META_DIR
+from core.cache import cached_json, make_key
+from core.limits import light_semaphore, run_guarded
 from models.common import TableFormat, Resolution
+
+# These tables change only when a release is rebuilt, so they can be cached hard. Cache
+# keys are namespaced with DATA_VERSION by make_key(), which is what invalidates them on
+# a release. Matches METADATA_TTL in routers/metadata.py.
+ANN_TTL = 24 * 60 * 60
 
 # Both roots are META_DIR: these endpoints serve files off local disk (FileResponse /
 # streamed reads), so the source has to be a real path. It used to be
@@ -248,7 +254,19 @@ async def fetch_annotation_region(
             rows.append({"start": r["start"], "end": r["end"], "value": r["value"], "ids": ids})
         return rows
 
-    return await run_in_threadpool(_query)
+    # The guard sits inside _compute so a cache hit never consumes a query slot — the
+    # browser re-requests the same window constantly while panning, and those repeats
+    # should cost nothing.
+    async def _compute():
+        return await run_guarded(light_semaphore, _query)
+
+    return await cached_json(
+        make_key("ann_region", {
+            "res": str(res), "chrom": chrom, "start": start, "end": end, "column": column,
+        }),
+        _compute,
+        ttl=ANN_TTL,
+    )
 
 
 @router.get(
@@ -284,11 +302,20 @@ async def fetch_promoter_bins(
             .collect()
         )
 
-    df = await run_in_threadpool(_query)
-    rows = []
-    for r in df.to_dicts():
-        ids = [i.strip() for i in (r["Promoter-IDs-list"] or "").split(",") if i.strip()]
-        if ids:
-            rows.append({"start": r["start"], "end": r["end"],
-                         "count": r["Promoter-Count"], "ids": ids})
-    return rows
+    async def _compute():
+        df = await run_guarded(light_semaphore, _query)
+        rows = []
+        for r in df.to_dicts():
+            ids = [i.strip() for i in (r["Promoter-IDs-list"] or "").split(",") if i.strip()]
+            if ids:
+                rows.append({"start": r["start"], "end": r["end"],
+                             "count": r["Promoter-Count"], "ids": ids})
+        return rows
+
+    return await cached_json(
+        make_key("ann_promoters", {
+            "res": str(res), "chrom": chrom, "start": start, "end": end,
+        }),
+        _compute,
+        ttl=ANN_TTL,
+    )
