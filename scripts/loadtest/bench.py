@@ -253,7 +253,19 @@ async def main() -> None:
                      "`control_metadata` quantifies the overhead.")
 
     conn = aiohttp.TCPConnector(limit=64)
-    async with aiohttp.ClientSession(connector=conn) as session:
+    # Origin matching the base URL, on every request.
+    #
+    # Several of the endpoints under test are gated by require_read_key /
+    # require_export_key. Without an Origin header aiohttp looks like an external
+    # programmatic caller, so once EXPORT_API_KEYS is set every gated scenario returns 401
+    # and the run measures the rejection path rather than the query.
+    #
+    # This is the more faithful request, not a workaround: the benchmark exists to
+    # characterise what the web UI experiences, and the UI is same-origin. It also keeps
+    # the run independent of whatever per-key quota happens to be configured —
+    # _require_api_key returns at the same-origin branch before any Redis check, so a low
+    # API_READ_RATE_LIMIT cannot throttle the benchmark into measuring 429s.
+    async with aiohttp.ClientSession(connector=conn, headers={"Origin": base}) as session:
         print(f"→ fetching metadata from {base} ...", flush=True)
         try:
             rows = await fetch_metadata(session, base)
