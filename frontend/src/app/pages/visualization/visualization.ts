@@ -657,9 +657,15 @@ export class VisualizationComponent implements OnInit {
     ];
 
     compareChrom = signal('chr7');
+    // 1.8 Mb, sized for the default 10kbp resolution whose cap is 2 Mb. The old 5 Mb
+    // default was fine at 50kbp but would land the form over the limit on load now that
+    // 10kbp is the default, disabling Compare before the user touches anything.
     compareStart = signal(1000000);
-    compareEnd = signal(6000000);
-    compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
+    compareEnd = signal(2800000);
+    // Defaults to 10kbp, not 50kbp: the 50kbp contact shards return incomplete long-range
+    // data (see the disabled option in the template), so the old default landed every user
+    // on the one resolution that is currently wrong.
+    compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('10kbp');
 
     /** Well-known loci, as *viewing windows* rather than gene extents.
      *

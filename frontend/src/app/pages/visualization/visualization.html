@@ -589,9 +589,12 @@
       </label>
       <label>
         <span>Hi-C resolution</span>
+        <!-- 50kbp is disabled, not removed: the contact shards at that resolution return
+             incomplete long-range data, which shows as no-data cells in the corner furthest
+             from the diagonal. Re-enable once the shards are rebuilt. -->
         <select [ngModel]="compareResolution()" (ngModelChange)="compareResolution.set($any($event))">
           <option value="10kbp">10 kbp</option>
-          <option value="50kbp">50 kbp</option>
+          <option value="50kbp" disabled>50 kbp — unavailable</option>
           <option value="100kbp">100 kbp</option>
         </select>
       </label>
