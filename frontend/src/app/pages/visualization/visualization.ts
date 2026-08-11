@@ -720,6 +720,35 @@ export class VisualizationComponent implements OnInit {
     groupBCancer = signal('');
     groupBSampleType = signal('');
 
+    /** True when both groups resolve to the same sample set.
+     *
+     * Comparing a group with itself yields a matrix that is zero everywhere by
+     * construction, which reads as "no difference between these biological groups" rather
+     * than "you compared the same thing twice". Easy to hit by opening the tool and
+     * pressing Compare before touching either filter set, since both then default to the
+     * whole atlas.
+     *
+     * Compares the filter selections rather than the resolved AtlasID lists: two different
+     * filter combinations that happen to select the same samples today are still a
+     * meaningful thing to ask for, and would silently stop working as the atlas grows. */
+    compareGroupsIdentical = computed(() =>
+      this.groupASampleType() === this.groupBSampleType() &&
+      this.groupALineage()    === this.groupBLineage() &&
+      this.groupACellType()   === this.groupBCellType() &&
+      this.groupADisease()    === this.groupBDisease() &&
+      this.groupACancer()     === this.groupBCancer() &&
+      this.groupAOrgan()      === this.groupBOrgan()
+    );
+
+    /** True when neither group is filtered at all — the identical case that is easiest to
+     *  hit by accident, worth its own wording. */
+    compareGroupsUnfiltered = computed(() =>
+      !this.groupASampleType() && !this.groupALineage() && !this.groupACellType() &&
+      !this.groupADisease() && !this.groupACancer() && !this.groupAOrgan() &&
+      !this.groupBSampleType() && !this.groupBLineage() && !this.groupBCellType() &&
+      !this.groupBDisease() && !this.groupBCancer() && !this.groupBOrgan()
+    );
+
     groupACount = computed(() => this.metadata().filter(row => {
       if (this.groupASampleType() && row.AtlasSampleType !== this.groupASampleType()) return false;
       if (this.groupALineage() && row.AtlasCellLineage !== this.groupALineage()) return false;

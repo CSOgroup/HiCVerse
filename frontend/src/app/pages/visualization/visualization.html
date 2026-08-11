@@ -599,11 +599,16 @@
         <div *ngIf="compareRegionTooLarge()" class="compare-region-warning">
           Region too large for {{ compareResolution() }}: max {{ compareRegionLimit() / 1e6 | number:'1.0-0' }} Mb
         </div>
+        <div *ngIf="compareGroupsIdentical()" class="compare-region-warning">
+          {{ compareGroupsUnfiltered()
+             ? 'Both groups are the whole atlas — set at least one filter to compare.'
+             : 'Both groups have identical filters — the difference would be zero everywhere.' }}
+        </div>
         <button
           class="query-button"
           type="button"
           (click)="loadCompare()"
-          [disabled]="compareLoading() || groupACount() === 0 || groupBCount() === 0 || compareRegionTooLarge()"
+          [disabled]="compareLoading() || groupACount() === 0 || groupBCount() === 0 || compareRegionTooLarge() || compareGroupsIdentical()"
         >
           {{ compareLoading() ? 'Loading...' : 'Compare Hi-C' }}
         </button>
