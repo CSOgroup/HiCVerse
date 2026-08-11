@@ -116,11 +116,25 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     const allData = [...dataA, ...dataB];
     const binSize = allData[0].end1 - allData[0].start1;
-    const nBins = Math.round((regionEnd - regionStart) / binSize);
+
+    // The matrix is spanned by the bins actually returned, not by the requested
+    // coordinates. The backend selects every bin *overlapping* the region, so when the
+    // requested start is not a multiple of the bin size the first bin begins before it and
+    // the last ends after it. Indexing off `regionStart` then produced negative indices and
+    // indices of exactly nBins, both of which fall outside the drawn area — the matrix
+    // appeared trimmed. That is invisible at 10kbp for round coordinates and shows up at
+    // 50kbp and 100kbp, where far fewer starts happen to be bin-aligned.
+    // reduce, not Math.min(...arr): the array reaches tens of thousands of bins and spread
+    // would blow the argument limit.
+    const gridStart = allData.reduce(
+      (m, d) => Math.min(m, d.start1, d.start2), Number.POSITIVE_INFINITY);
+    const gridEnd = allData.reduce(
+      (m, d) => Math.max(m, d.end1, d.end2), Number.NEGATIVE_INFINITY);
+    const nBins = Math.max(1, Math.round((gridEnd - gridStart) / binSize));
 
     // ci/cj helpers
-    const ci = (d: ContactBin) => Math.round((d.start1 - regionStart) / binSize);
-    const cj = (d: ContactBin) => Math.round((d.start2 - regionStart) / binSize);
+    const ci = (d: ContactBin) => Math.round((d.start1 - gridStart) / binSize);
+    const cj = (d: ContactBin) => Math.round((d.start2 - gridStart) / binSize);
 
     // Compute auto maxAbs from raw data (used by both modes)
     const rawVals = allData
@@ -144,11 +158,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const pal = this.currentPalette;
 
     if (this.showDiff) {
-      this.drawDiff(el, dataA, dataB, chrom, nBins, binSize, regionStart,
+      this.drawDiff(el, dataA, dataB, chrom, nBins, binSize, gridStart,
                     ci, cj, cellW, matrixPx, totalW, totalH, margin,
                     group_a?.label ?? 'A', group_b?.label ?? 'B', maxAbs, pal);
     } else {
-      this.drawSplit(el, dataA, dataB, chrom, nBins, binSize, regionStart,
+      this.drawSplit(el, dataA, dataB, chrom, nBins, binSize, gridStart,
                      ci, cj, cellW, matrixPx, totalW, totalH, margin,
                      group_a?.label ?? 'A', group_b?.label ?? 'B', maxAbs, pal);
     }
@@ -158,7 +172,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
   private static readonly GENE_H = 30;
   private static readonly RANK_H = 96;
-  private static readonly TRACK_GAP = 12;
+  private static readonly TRACK_GAP = 22;   // room for the rank legend below the panel
 
   private hasGenes(): boolean { return (this.genes?.length ?? 0) > 0; }
   private rankProfiles(): { data: any[]; label: string; color: string }[] {
@@ -255,17 +269,18 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text('Rank');
 
-      // Inline legend, top-right of the panel — the matrix owns the width, so there is no
-      // room for the standalone chart's 200px legend gutter.
+      // Legend sits *outside* the panel — one label above it, one below — rather than
+      // floating inside the top-right corner, where it overlapped both the bands and the
+      // other group's label whenever the traces ran high.
       profiles.forEach((prof, i) => {
-        const lx = matrixPx - 8;
-        const ly = 10 + i * 13;
+        const above = i === 0;
         rankG.append('text')
-          .attr('x', lx).attr('y', ly)
-          .attr('text-anchor', 'end')
+          .attr('x', 0)
+          .attr('y', above ? -5 : C.RANK_H + 11)
+          .attr('text-anchor', 'start')
           .attr('fill', prof.color).attr('font-size', 9).attr('font-weight', '700')
           .attr('font-family', 'Inter, system-ui, sans-serif')
-          .text(prof.label.length > 28 ? prof.label.slice(0, 27) + '…' : prof.label);
+          .text(`${above ? '▲' : '▼'} ${prof.label.length > 34 ? prof.label.slice(0, 33) + '…' : prof.label}`);
       });
     }
   }
@@ -328,26 +343,77 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', 10).text(chrom);
   }
 
+  /** Group name and sample count, as a title above everything and again beside the
+   *  triangle each group occupies.
+   *
+   *  The counts used to live in a separate result bar under the controls, which repeated
+   *  information the plot itself should carry — and put it far enough from the matrix that
+   *  the reader had to look in two places to know what they were seeing. */
   private appendGroupLabels(
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    // Labels sit in the top margin (negative y) above the matrix
-    const lbl = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 13).attr('font-weight', 700)
+    const nA = this.result?.group_a?.n_samples;
+    const nB = this.result?.group_b?.n_samples;
+    const withN = (label: string, n: number | undefined) =>
+      n == null ? label : `${label} (n=${n})`;
+    const textA = withN(labelA, nA);
+    const textB = withN(labelB, nB);
+
+    // Title above the annotation tracks, so it reads as the title of the whole figure
+    // rather than of the matrix alone.
+    const titleY = -(this.tracksHeight() + 26);
+    const title = g.append('text')
+      .attr('x', matrixPx / 2).attr('y', titleY)
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 14).attr('font-weight', 800)
+      .attr('font-family', 'Inter, system-ui, sans-serif');
+    title.append('tspan').attr('fill', '#a78bfa').text(textA);
+    title.append('tspan').attr('fill', '#64748b').text('  vs  ');
+    title.append('tspan').attr('fill', '#f9a8d4').text(textB);
+
+    this.appendSideLabels(g, matrixPx, textA, textB);
+  }
+
+  /** Figure title alone — diff mode has one triangle, so per-triangle labels do not apply. */
+  private appendTitleOnly(
+    g: Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx: number, labelA: string, labelB: string,
+  ) {
+    const nA = this.result?.group_a?.n_samples;
+    const nB = this.result?.group_b?.n_samples;
+    const withN = (label: string, n: number | undefined) =>
+      n == null ? label : `${label} (n=${n})`;
+    const title = g.append('text')
+      .attr('x', matrixPx / 2).attr('y', -(this.tracksHeight() + 26))
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 14).attr('font-weight', 800)
+      .attr('font-family', 'Inter, system-ui, sans-serif');
+    title.append('tspan').attr('fill', '#a78bfa').text(withN(labelA, nA));
+    title.append('tspan').attr('fill', '#64748b').text('  −  ');
+    title.append('tspan').attr('fill', '#f9a8d4').text(withN(labelB, nB));
+  }
+
+  /** Per-triangle labels — split view only; diff mode has a single triangle. */
+  private appendSideLabels(
+    g: Selection<SVGGElement, unknown, null, undefined>,
+    matrixPx: number, textA: string, textB: string,
+  ) {
+    const side = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
+      s.attr('font-size', 11).attr('font-weight', 700)
        .attr('font-family', 'Inter, system-ui, sans-serif');
 
-    // A = upper triangle → label on the left
-    lbl(g.append('text')
-      .attr('x', 0).attr('y', -38)
-      .attr('text-anchor', 'start').attr('fill', '#a78bfa')
-      .text(`▲ Group A (upper): ${labelA}`));
+    // A occupies the upper-right triangle → along the top edge of the matrix.
+    side(g.append('text')
+      .attr('x', matrixPx).attr('y', -6)
+      .attr('text-anchor', 'end').attr('fill', '#a78bfa')
+      .text(`▲ ${textA}`));
 
-    // B = lower triangle → label on the right
-    lbl(g.append('text')
-      .attr('x', matrixPx).attr('y', -18)
-      .attr('text-anchor', 'end').attr('fill', '#f9a8d4')
-      .text(`▼ Group B (lower): ${labelB}`));
+    // B occupies the lower-left triangle → rotated down the left edge, clear of the y axis.
+    side(g.append('text')
+      .attr('transform', `rotate(-90) translate(${-matrixPx / 2}, -62)`)
+      .attr('text-anchor', 'middle').attr('fill', '#f9a8d4')
+      .text(`▼ ${textB}`));
   }
 
   private appendTooltip(el: HTMLDivElement) {
@@ -481,6 +547,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
+
+    this.appendTitleOnly(g, matrixPx, labelA, labelB);
 
     // Title sits in the now-empty lower-left half, where split view puts its group labels.
     // That space is otherwise dead, and it keeps the two modes visually parallel.

@@ -612,11 +612,9 @@
       <p *ngIf="compareError()" class="error-message">{{ compareError() }}</p>
 
       <div *ngIf="compareResult()" class="compare-result-bar">
-        <span class="compare-result-meta">
-          {{ compareResult()?.chrom }} &nbsp;·&nbsp;
-          A: <strong>{{ compareResult()?.group_a?.n_samples }}</strong> &nbsp;·&nbsp;
-          B: <strong>{{ compareResult()?.group_b?.n_samples }}</strong> samples
-        </span>
+        <!-- Sample counts moved onto the plot itself (title + per-triangle labels), so
+             only the locus is repeated here. -->
+        <span class="compare-result-meta">{{ compareResult()?.chrom }}</span>
         <button
           class="sort-chip"
           type="button"

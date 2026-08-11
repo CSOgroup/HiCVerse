@@ -14,10 +14,10 @@ import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line 
 export const GENE_PLUS_COLOR  = '#60a5fa';
 export const GENE_MINUS_COLOR = '#f472b6';
 
-/** Past this many visible transcripts the detailed form is unreadable and slow, so the
- *  renderer switches to a density band — the same handoff IGV makes past its expanded
- *  threshold. chr1 alone holds 8,739 transcripts; at four SVG nodes each that would be
- *  ~35k elements repainted on every interaction. */
+/** Past this many visible genes (after collapsing transcripts) the detailed form is
+ *  unreadable and slow, so the renderer switches to a density band — the same handoff IGV
+ *  makes past its expanded threshold. chr1 holds 2,975 symbols across 8,739 transcripts;
+ *  drawn in detail that is tens of thousands of SVG nodes repainted on every interaction. */
 export const DENSE_GENE_LIMIT = 250;
 
 export interface GeneTrackOpts {
@@ -68,14 +68,41 @@ export function drawGeneTrack(
   // Sorted and uncapped. An earlier version capped at 80 *after* filtering but *before*
   // ordering, so which features survived depended on the order rows arrived in and they
   // appeared and vanished while panning.
-  const visible = genes
-    .filter((gene: any) => {
-      const s = gene.txStart ?? gene.chromStart ?? 0;
-      const e = gene.txEnd   ?? gene.chromEnd   ?? 0;
-      return e >= viewStart && s <= viewEnd;
-    })
-    .sort((a: any, b: any) =>
-      (a.txStart ?? a.chromStart ?? 0) - (b.txStart ?? b.chromStart ?? 0));
+  const inView = genes.filter((gene: any) => {
+    const s = gene.txStart ?? gene.chromStart ?? 0;
+    const e = gene.txEnd   ?? gene.chromEnd   ?? 0;
+    return e >= viewStart && s <= viewEnd;
+  });
+
+  // Collapse transcripts to one feature per gene symbol per strand. The annotation holds
+  // one row per *transcript* — 93,455 rows for 29,949 symbols — so drawing rows directly
+  // painted every multi-transcript gene several times over, stacking spines, CDS blocks
+  // and arrows on the same pixels. Collapsing to the union span is IGV's collapsed mode
+  // and is what makes a single clean box per gene.
+  const merged = new Map<string, any>();
+  for (const gene of inView) {
+    const s      = gene.txStart ?? gene.chromStart ?? 0;
+    const e      = gene.txEnd   ?? gene.chromEnd   ?? 0;
+    const strand = gene.strand ?? '+';
+    const name   = gene.name2 ?? gene.geneName ?? gene.name ?? '';
+    // Unnamed rows cannot be grouped by symbol, so key them by position to keep them distinct.
+    const key    = name ? `${name}|${strand}` : `@${s}-${e}|${strand}`;
+    const prev   = merged.get(key);
+    if (!prev) {
+      merged.set(key, {
+        ...gene, name2: name, strand,
+        txStart: s, txEnd: e,
+        cdsStart: gene.cdsStart ?? s, cdsEnd: gene.cdsEnd ?? e,
+      });
+    } else {
+      prev.txStart  = Math.min(prev.txStart, s);
+      prev.txEnd    = Math.max(prev.txEnd, e);
+      prev.cdsStart = Math.min(prev.cdsStart, gene.cdsStart ?? s);
+      prev.cdsEnd   = Math.max(prev.cdsEnd, gene.cdsEnd ?? e);
+    }
+  }
+
+  const visible = [...merged.values()].sort((a: any, b: any) => a.txStart - b.txStart);
 
   if (visible.length > DENSE_GENE_LIMIT) {
     drawGenesDense(geneG, visible, xScale, { width, plusMid, minusMid, barH });
@@ -198,7 +225,7 @@ function drawGenesDense(
     .attr('text-anchor', 'end')
     .attr('fill', '#64748b').attr('font-size', 7).attr('font-style', 'italic')
     .attr('font-family', 'Inter, system-ui, sans-serif')
-    .text(`${genes.length.toLocaleString()} transcripts — zoom in for detail`);
+    .text(`${genes.length.toLocaleString()} genes — zoom in for detail`);
 }
 
 export interface RankBinLike {
