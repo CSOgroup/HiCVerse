@@ -63,7 +63,7 @@ services:
       - "traefik.http.routers.chromapi.entrypoints=websecure"
       - "traefik.http.routers.chromapi.tls=true"
       - "traefik.http.routers.chromapi.priority=10"
-      - "traefik.http.routers.frontend.middlewares=secure-headers@file"
+      - "traefik.http.routers.chromapi.middlewares=secure-headers@file"
       - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
     depends_on:
       - redis
