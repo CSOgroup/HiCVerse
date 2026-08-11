@@ -10,6 +10,7 @@ atlas in place.
 import csv
 import json
 import sqlite3
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from config import SUBMISSIONS_DB, SUBMISSIONS_CURATION_CSV
@@ -18,10 +19,20 @@ from models.submission import ALL_SUBMISSION_FIELDS, CURATION_COLUMNS
 VALID_STATUSES = {"pending", "approved", "rejected"}
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(SUBMISSIONS_DB)
-    conn.row_factory = sqlite3.Row
-    return conn
+@contextmanager
+def _connect():
+    """Open a connection, commit-or-rollback, and *close* it.
+
+    sqlite3's own context manager wraps the transaction only — `with conn:` commits
+    or rolls back but never closes, so using it alone leaked a connection (and its
+    file handle) per call until GC happened to collect it. `closing` around it is
+    what actually releases the handle; the inner `with conn` keeps the existing
+    commit/rollback semantics unchanged.
+    """
+    with closing(sqlite3.connect(SUBMISSIONS_DB)) as conn:
+        conn.row_factory = sqlite3.Row
+        with conn:
+            yield conn
 
 
 def init_db() -> None:

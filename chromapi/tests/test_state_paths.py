@@ -141,3 +141,49 @@ def test_load_wires_up_lookups_and_derived_fields(loaded_state):
     assert s.PROMOTER_GENES == ["GENE1", "GENE2"]
     # Null floats are filled with 0 at load time.
     assert s.M_main.filter(pl.col("AtlasID") == "SCA2")["QCScore"].item() == 0
+
+
+# ---------------------------------------------------------------------------
+# Import-time data dependencies
+# ---------------------------------------------------------------------------
+
+def test_services_loops_imports_without_reading_data():
+    """services.loops must not read metadata at import time.
+
+    It used to build its bin table and ChromAPI_ID->AtlasID map at module scope. That
+    module is imported *lazily* (inside the Celery task body in tasks.py), so those
+    reads bypassed state.load()'s pre-flight check entirely and a moved metadata file
+    surfaced as a bare FileNotFoundError on the worker, mid-job. CI's `import main`
+    smoke test cannot catch it either — nothing imports this module at startup.
+
+    The whole suite runs dataless (DATA_ROOT=/data is not mounted), so simply importing
+    the module here is the assertion: if anything moves back to module scope, this
+    fails at collection time.
+    """
+    import services.loops as loops
+
+    assert loops._BIN_TABLES == {}, "bin table was populated at import time"
+    assert loops._ID_TO_ATLAS is None, "ID_TO_ATLAS was populated at import time"
+
+
+def test_loops_lazy_loaders_name_the_missing_file(tmp_path, monkeypatch):
+    """A missing metadata file should say which file and which variable to set.
+
+    Paths are monkeypatched to a known-absent location rather than relying on the
+    suite's dataless environment, so this stays deterministic if someone runs pytest
+    on a box where /data *is* populated. The caches are cleared too, since a previous
+    test in the same process may have filled them.
+    """
+    import services.loops as loops
+
+    missing = tmp_path / "absent"
+    monkeypatch.setattr(loops, "BIN_TABLES_PATHS", {"10kbp": str(missing / "bins.tsv")})
+    monkeypatch.setattr(loops, "META_MASTER", str(missing / "master.csv"))
+    monkeypatch.setattr(loops, "_BIN_TABLES", {})
+    monkeypatch.setattr(loops, "_ID_TO_ATLAS", None)
+
+    with pytest.raises(RuntimeError, match="Bin table missing"):
+        loops._bin_table("10kbp")
+
+    with pytest.raises(RuntimeError, match="Master metadata table missing"):
+        loops._id_to_atlas()
