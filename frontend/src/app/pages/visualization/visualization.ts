@@ -834,9 +834,15 @@ export class VisualizationComponent implements OnInit {
         error: () => this.compareGenes.set([]),
       });
 
-      // rank_profile only accepts 10kbp/50kbp, while the matrix also offers 100kbp —
-      // asking for 100kbp here would 422, so coarse comparisons fall back to 50kbp.
-      const res = this.compareResolution() === '10kbp' ? '10kbp' : '50kbp';
+      // Always 50kbp, independent of the contact resolution.
+      //
+      // The rank panel is an annotation of the region, not a view of the contact matrix,
+      // so there is no reason to tie its bin size to the matrix's. Compartments are
+      // megabase-scale features: 10kbp bins resolve nothing extra about them and cost
+      // five times the rows to aggregate across the group. It also removes the awkward
+      // mapping this used to need — rank_profile accepts only 10kbp/50kbp while the
+      // matrix also offers 100kbp, so coarse comparisons already fell back to 50kbp.
+      const res = '50kbp';
 
       const rankParams = (g: 'A' | 'B') => {
         const p: any = { chrom, start: String(start), end: String(end), resolution: res };
