@@ -1,0 +1,64 @@
+name: CI chromapi
+
+# Build the chromapi image to prove it builds, then exercise it: an import smoke test
+# (catches bad imports / bogus response_model refs) and the dataless contract suite.
+#
+# Scoped to chromapi/** so a frontend or docs change does not pay for this build —
+# Actions minutes are metered on a private repo, and one push used to bill three image
+# builds regardless of what changed.
+#
+# Single trigger, push-to-main. It fires however a change lands (direct push or merged
+# PR), so nothing escapes the gate; adding `pull_request` back would double-bill every
+# PR, since PR and push are separate concurrency groups. Use workflow_dispatch to run
+# it on demand against a branch before merging.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'chromapi/**'
+      - '.github/workflows/ci-chromapi.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-chromapi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build chromapi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build chromapi image (gate — no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./chromapi
+          push: false
+          load: true          # needed so the steps below can run the image
+          tags: hicverse-chromapi:ci
+          cache-from: type=gha,scope=chromapi
+          cache-to: type=gha,mode=max,scope=chromapi
+
+      # Proves deps install AND the app wires up. state.load() only runs at request
+      # time (and its pre-flight check lives inside load()), so no data is needed here.
+      - name: chromapi import smoke test
+        run: |
+          docker run --rm --network none \
+            -e DATA_ROOT=/data -e JOBS_DIR=/tmp/jobs -e USE_S3=0 \
+            hicverse-chromapi:ci python -c "import main; print('import OK')"
+
+      # Contract tests (dataless): response models, request validation, pure helpers,
+      # state.load() against a tmp fixture tree, and API routing against a fake state.
+      # tests/ is excluded from the image (.dockerignore) so it isn't shipped to prod;
+      # mount the checked-out copy in. pytest.ini + requirements-dev.txt ARE in the image.
+      - name: chromapi contract tests
+        run: |
+          docker run --rm \
+            -e DATA_ROOT=/data -e JOBS_DIR=/tmp/jobs -e USE_S3=0 -e CACHE_ENABLED=false \
+            -v "${{ github.workspace }}/chromapi/tests:/chromapi/tests:ro" \
+            hicverse-chromapi:ci \
+            sh -c "pip install -q -r requirements-dev.txt && pytest"

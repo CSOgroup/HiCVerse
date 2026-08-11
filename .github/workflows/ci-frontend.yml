@@ -1,0 +1,40 @@
+name: CI frontend
+
+# The Docker build runs `ng build`, which is the ONLY place Angular strictTemplates
+# errors surface — `npx tsc --noEmit` does not catch them (and plain `tsc --noEmit`
+# checks nothing at all, since tsconfig.json has "files": [] and uses project
+# references). So this build is the real template gate, not a formality.
+#
+# Scoped to frontend/** — see ci-chromapi.yml for why the workflows are split and why
+# push-to-main is the single trigger.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci-frontend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend image (gate — no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: false
+          load: false         # nothing runs it here; building is the whole test
+          tags: hicverse-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
