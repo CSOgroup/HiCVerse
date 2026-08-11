@@ -10,6 +10,7 @@ constants that `state` imported at module load, so they read no real data and st
 CI-safe. Nothing here asserts that production files exist — CI runs dataless.
 """
 import json
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -99,6 +100,33 @@ def test_load_reads_the_mcool_table_when_present(loaded_state):
 
     assert s.FILE_ATT is not None
     assert s.FILE_ATT.columns == ["AtlasID", "Path", "AvailableResolutions", "Normalizations"]
+
+
+def test_load_names_every_missing_metadata_file(tmp_path, monkeypatch):
+    """A partial metadata move must report all missing files at once, not just the first.
+
+    `state.load()` reads ten files in sequence, so without the pre-flight check the first
+    absent one raised a bare FileNotFoundError naming only itself — you fixed it, restarted,
+    and hit the next. Deleting three here asserts a single RuntimeError lists all three.
+    """
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    paths["META_HIGLASS_UUIDS"].unlink()
+    (paths["LOOKUP_DIR"] / "AtlasID_to_chromAPI.json").unlink()
+    Path(paths["BIN_TABLES_PATHS"]["50kbp"]).unlink()
+
+    with pytest.raises(RuntimeError) as excinfo:
+        state.load()
+
+    message = str(excinfo.value)
+    assert "META_HIGLASS_UUIDS" in message
+    assert "AtlasID_to_chromAPI.json" in message
+    assert "BIN_TABLES[50kbp]" in message
+    # The ones still on disk must not be reported as missing.
+    assert "META_MASTER" not in message
+    assert "chr_to_prom.json" not in message
 
 
 def test_load_wires_up_lookups_and_derived_fields(loaded_state):

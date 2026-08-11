@@ -47,6 +47,9 @@ services:
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
       - "SUB_PQ=${SUB_PQ:-}"
+      # Live metadata root; empty = DATA_ROOT/hv_metadata. Set it to pin the pre-reorg
+      # DATA_ROOT/metadata layout. Must match celery-worker — both read the same tables.
+      - "META_DIR=${META_DIR:-}"
       - "REDIS_URL=redis://redis:6379/0"
       # Response cache + rate limiter (separate Redis instance — see redis-cache below).
       - "CACHE_REDIS_URL=${CACHE_REDIS_URL:-redis://redis-cache:6379/0}"
@@ -179,6 +182,8 @@ services:
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       - "SUB_PQ=${SUB_PQ:-}"
+      # Must match chromapi — the worker reads the same metadata tables.
+      - "META_DIR=${META_DIR:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
       # S3 access for chromosome/pixel export tasks — must match chromapi, or the
       # worker falls back to the (empty) local /data/parquet_database.
