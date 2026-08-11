@@ -149,21 +149,25 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // geometry is unchanged when there is nothing to show.
     const containerW = el.clientWidth || 900;
     const tracksH = this.tracksHeight();
-    const margin = { top: 64 + tracksH, right: 30, bottom: 72, left: 90 };
+    // right margin holds the rotated Group A label, mirroring Group B on the left
+    const margin = { top: 64 + tracksH, right: 64, bottom: 72, left: 90 };
     const innerW = containerW - margin.left - margin.right;
-    // Fractional cell step, so the matrix spans the full available width.
+    // Matrix size is set first and the cell step derived from it, rather than the reverse.
     //
-    // cellW used to be floored to a whole pixel, which discarded the remainder of
-    // innerW / nBins on every column — up to nBins - 1 pixels in total. At 200 bins in a
-    // 780px area that is floor(3.9) = 3, giving a 600px matrix in a 780px panel: a quarter
-    // of the width left blank. The waste scales with bin count, which is why it showed at
-    // 50kbp and 100kbp (10 Mb and 20 Mb region caps, so many more bins in play) and not at
-    // 10kbp, where the 2 Mb cap keeps counts low and the remainder small.
+    // cellW used to be floored to a whole pixel and matrixPx built up from it, which
+    // discarded the remainder of innerW / nBins on every column — up to nBins - 1 pixels
+    // in total. At 200 bins in a 780px area that is floor(3.9) = 3, giving a 600px matrix
+    // in a 780px panel. The waste grows with bin count, which is why it showed at 50kbp and
+    // 100kbp (10 Mb and 20 Mb region caps, so counts run near the 200-bin ceiling) and not
+    // at 10kbp, where the 2 Mb cap keeps counts low and the remainder rounds away.
     //
-    // SVG is happy with fractional geometry; cells are drawn a hair wider than the step
-    // (see cellDraw) so that crispEdges rounding cannot leave hairline seams between them.
-    const cellW = innerW / nBins;
-    const matrixPx = innerW;
+    // The 0.9 inset is deliberate: a square map running edge to edge crowds the panel and
+    // leaves the annotation stack above it looking cramped.
+    //
+    // SVG is happy with a fractional step; cells are drawn a hair wider than it (cellDraw)
+    // so crispEdges rounding cannot leave hairline seams between neighbours.
+    const matrixPx = innerW * 0.9;
+    const cellW = matrixPx / nBins;
     const totalW = margin.left + matrixPx + margin.right;
     const totalH = margin.top + matrixPx + margin.bottom;
     const pal = this.currentPalette;
@@ -414,10 +418,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       s.attr('font-size', 11).attr('font-weight', 700)
        .attr('font-family', 'Inter, system-ui, sans-serif');
 
-    // A occupies the upper-right triangle → along the top edge of the matrix.
+    // A occupies the upper-right triangle → rotated down the right edge, mirroring B on
+    // the left. It sat horizontally in the top-right corner before, which read as a stray
+    // caption rather than an axis label and collided with the annotation stack.
     side(g.append('text')
-      .attr('x', matrixPx).attr('y', -6)
-      .attr('text-anchor', 'end').attr('fill', '#a78bfa')
+      .attr('transform', `rotate(90) translate(${matrixPx / 2}, ${-(matrixPx + 18)})`)
+      .attr('text-anchor', 'middle').attr('fill', '#a78bfa')
       .text(`▲ ${textA}`));
 
     // B occupies the lower-left triangle → rotated down the left edge, clear of the y axis.
@@ -454,6 +460,20 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     // Half a pixel of overlap: with a fractional step, crispEdges snapping can otherwise
     // leave hairline gaps between neighbouring cells.
+    // Fill each triangle with the no-data grey *before* the cells. The backend drops bin
+    // pairs whose aggregated value is not > 0, so those never reach the client and the page
+    // background used to show through as holes. They cluster at maximum genomic separation
+    // — the far corner — which is why they are obvious at 50kbp (10 Mb region cap) and rare
+    // at 10kbp (2 Mb). One polygon per triangle rather than a grid of empty cells: the
+    // visual is identical and it costs two elements instead of nBins squared.
+    const noData = '#6b7280';
+    g.append('polygon')
+      .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+    g.append('polygon')
+      .attr('points', `0,0 0,${matrixPx} ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+
     const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
 
@@ -554,6 +574,18 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // The j >= i filter is what guarantees a triangle: it does not rely on the contact rows
     // happening to be stored with start1 <= start2.
     const upper = diffData.filter(d => d.j >= d.i);
+
+    // Fill each triangle with the no-data grey *before* the cells. The backend drops bin
+    // pairs whose aggregated value is not > 0, so those never reach the client and the page
+    // background used to show through as holes. They cluster at maximum genomic separation
+    // — the far corner — which is why they are obvious at 50kbp (10 Mb region cap) and rare
+    // at 10kbp (2 Mb). One polygon per triangle rather than a grid of empty cells: the
+    // visual is identical and it costs two elements instead of nBins squared.
+    const noData = '#6b7280';
+    g.append('polygon')
+      .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
+      .attr('fill', noData).attr('opacity', 0.5);
+
     const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
     cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
