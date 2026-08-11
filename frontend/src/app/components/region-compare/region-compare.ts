@@ -151,8 +151,19 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const tracksH = this.tracksHeight();
     const margin = { top: 64 + tracksH, right: 30, bottom: 72, left: 90 };
     const innerW = containerW - margin.left - margin.right;
-    const cellW = Math.max(1, Math.floor(innerW / nBins));
-    const matrixPx = nBins * cellW;
+    // Fractional cell step, so the matrix spans the full available width.
+    //
+    // cellW used to be floored to a whole pixel, which discarded the remainder of
+    // innerW / nBins on every column — up to nBins - 1 pixels in total. At 200 bins in a
+    // 780px area that is floor(3.9) = 3, giving a 600px matrix in a 780px panel: a quarter
+    // of the width left blank. The waste scales with bin count, which is why it showed at
+    // 50kbp and 100kbp (10 Mb and 20 Mb region caps, so many more bins in play) and not at
+    // 10kbp, where the 2 Mb cap keeps counts low and the remainder small.
+    //
+    // SVG is happy with fractional geometry; cells are drawn a hair wider than the step
+    // (see cellDraw) so that crispEdges rounding cannot leave hairline seams between them.
+    const cellW = innerW / nBins;
+    const matrixPx = innerW;
     const totalW = margin.left + matrixPx + margin.right;
     const totalH = margin.top + matrixPx + margin.bottom;
     const pal = this.currentPalette;
@@ -441,15 +452,18 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     this.drawTopTracks(g, matrixPx, regionStart, regionStart + nBins * binSize);
 
+    // Half a pixel of overlap: with a fractional step, crispEdges snapping can otherwise
+    // leave hairline gaps between neighbouring cells.
+    const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cA').data(dataA).join('rect').attr('class', 'cA')
       .attr('x', d => cj(d) * cellW).attr('y', d => ci(d) * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cB').data(dataB).join('rect').attr('class', 'cB')
       .attr('x', d => ci(d) * cellW).attr('y', d => cj(d) * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.45)').attr('stroke-width', 1);
@@ -540,10 +554,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // The j >= i filter is what guarantees a triangle: it does not rely on the contact rows
     // happening to be stored with start1 <= start2.
     const upper = diffData.filter(d => d.j >= d.i);
+    const cellDraw = cellW + 0.5;
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
     cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
       .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
-      .attr('width', cellW).attr('height', cellW).attr('fill', d => colorFn(d.diff));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.diff));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
