@@ -1,14 +1,30 @@
-fastapi
-uvicorn[standard]
-polars
-pyarrow
-pandas
-numpy
-python-multipart
-requests
-celery
-redis
-s3fs
-boto3
-prometheus-fastapi-instrumentator
-anthropic
+# Pinned to the versions the dev stack was verified against on 2026-08-12.
+#
+# Production images are built on the VM, not pulled from a registry, so an unpinned
+# requirement is resolved fresh at build time on a different machine days later — anything
+# that moved in between lands in production without appearing in any diff. These pins are
+# what make the VM build the same stack that was tested here.
+#
+# Only the direct dependencies are pinned. The transitive closure is left to pip's
+# resolver: hand-maintaining it here would be a lockfile that nothing keeps up to date.
+# A compiled lockfile (pip-tools or uv) is the durable answer and is noted in the roadmap.
+#
+# To move a version deliberately: bump it here, rebuild with --no-cache, and check the
+# polars-dependent paths (Compare Regions, Compartment Rank Profile) — polars is the one
+# most likely to break silently, since services/subcomp.py uses the post-1.0 pivot(on=...)
+# spelling and collect(engine="streaming").
+
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
+polars==1.43.2
+pyarrow==25.0.1
+pandas==3.0.5
+numpy==2.5.2
+python-multipart==0.0.32
+requests==2.34.2
+celery==5.6.3
+redis==8.1.0
+s3fs==2026.7.0
+boto3==1.43.56
+prometheus-fastapi-instrumentator==8.1.0
+anthropic==0.121.0

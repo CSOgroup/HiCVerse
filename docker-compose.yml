@@ -236,9 +236,18 @@ services:
   # Observability stack — opt-in via `--profile monitoring`.
   # Grafana + Prometheus bind to 127.0.0.1 only; reach them over an SSH tunnel
   # (same model as :8080). Nothing here is on the public domain / Traefik.
+  #
+  # Images pinned 2026-08-12; these five were on :latest, i.e. re-resolving on every pull.
+  # Two carry state in named volumes — grafana_data (dashboard DB) and prometheus_data
+  # (TSDB) — and a Grafana major upgrade migrates the dashboard DB one way only. Pinning
+  # does not itself upgrade anything, but the first recreate after this change will move
+  # them from whatever :latest last resolved to, to the tags below. Back grafana_data up
+  # before that recreate if the dashboards matter:
+  #   docker run --rm -v hicverse_grafana_data:/d -v "$PWD":/b alpine \
+  #     tar czf /b/grafana_data.tgz -C /d .
   # ────────────────────────────────────────────────────────────────────────
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.13.2
     container_name: hicverse-prometheus
     profiles: ["monitoring"]
     restart: unless-stopped
@@ -252,7 +261,7 @@ services:
       - "127.0.0.1:9090:9090"
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.1.3
     container_name: hicverse-grafana
     profiles: ["monitoring"]
     restart: unless-stopped
@@ -270,7 +279,7 @@ services:
       - prometheus
 
   redis-exporter:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.89.0
     container_name: hicverse-redis-exporter
     profiles: ["monitoring"]
     restart: unless-stopped
@@ -280,7 +289,7 @@ services:
       - redis
 
   celery-exporter:
-    image: danihodovic/celery-exporter:latest
+    image: danihodovic/celery-exporter:0.12.2
     container_name: hicverse-celery-exporter
     profiles: ["monitoring"]
     restart: unless-stopped
@@ -290,7 +299,7 @@ services:
       - redis
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: hicverse-cadvisor
     profiles: ["monitoring"]
     restart: unless-stopped
