@@ -1,0 +1,85 @@
+# Production overlay — TLS and security headers.
+#
+#   docker compose --env-file .env.prod \
+#     -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# (deploy-prod.sh does this for you.)
+#
+# WHY THIS FILE EXISTS
+#
+# The VM ran its own docker-compose.prod.yml. When the branches were reconciled and main
+# became the trunk, the dev and prod composes were consolidated into one file and the
+# production half — HTTPS, certificates, the HTTP→HTTPS redirect, and the secure-headers
+# middleware — was lost. The base compose serves plain HTTP on :80 only, which is correct
+# for dev and would be a serious regression in production: traefik/dynamic/headers.yml sets
+# stsSeconds 31536000 with forceSTSHeader, so every browser that has visited the site in the
+# past year holds an HSTS pin and will refuse plain HTTP outright. HSTS cannot be revoked
+# remotely.
+#
+# It is an overlay rather than an edit to the base file because dev runs that same base on
+# :8080 with no certificates on disk — hard-coding cert mounts there would break it.
+#
+# NOTE ON MIDDLEWARE LABELS: Traefik labels are keys, not lists. Repeating
+# `routers.X.middlewares` REPLACES the earlier value rather than appending to it, so each
+# router below restates its base middlewares followed by secure-headers@file. If you change
+# a router's middlewares in docker-compose.yml, change it here too.
+
+services:
+  traefik:
+    command:
+      - "--api.dashboard=${TRAEFIK_DASHBOARD:-false}"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      # The base compose does not set this; the dynamic directory is what supplies
+      # secure-headers and the TLS store.
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      # Everything on :80 is redirected, so the only plain-HTTP response is the redirect.
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.metrics.address=:8082"
+      - "--metrics.prometheus=true"
+      - "--metrics.prometheus.entrypoint=metrics"
+      - "--metrics.prometheus.addEntryPointsLabels=true"
+      - "--metrics.prometheus.addServicesLabels=true"
+    # ports and volumes are SEQUENCES: Compose appends them across files rather than
+    # replacing, so list only what the base does not already have. Repeating the base's
+    # "80:80" here would try to bind it twice. (`command` is the opposite — it is replaced,
+    # which is why the full command is restated above.)
+    ports:
+      - "${TRAEFIK_HTTPS_PORT:-443}:443"
+    volumes:
+      - "./traefik/dynamic:/etc/traefik/dynamic:ro"
+      # Host certificates, read-only. Paths match traefik/dynamic/tls.yml.
+      - "/etc/pki/tls/certs/ca.crt:/certs/ca.crt:ro"
+      - "/etc/pki/tls/private/ca.key:/certs/ca.key:ro"
+
+  frontend:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls=true"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      - "traefik.http.routers.frontend.middlewares=hv-compress,secure-headers@file"
+
+  chromapi:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.chromapi.rule=PathPrefix(`/api`)"
+      - "traefik.http.routers.chromapi.entrypoints=websecure"
+      - "traefik.http.routers.chromapi.tls=true"
+      - "traefik.http.routers.chromapi.priority=10"
+      - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
+      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight,secure-headers@file"
+
+  higlass-api:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`)"
+      - "traefik.http.routers.higlass-api.entrypoints=websecure"
+      - "traefik.http.routers.higlass-api.tls=true"
+      - "traefik.http.routers.higlass-api.priority=15"
+      - "traefik.http.routers.higlass-api.middlewares=strip-hg,hv-ratelimit,hv-inflight,secure-headers@file"
