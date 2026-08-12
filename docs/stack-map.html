@@ -33,7 +33,7 @@ padding-top:.9rem}
 </style>
 <main>
 <h1>HiCVerse — stack map</h1>
-<p class="sub">Generated from source at commit <code>f6f43bf</code> on 2026-08-12.</p>
+<p class="sub">Generated from source at commit <code>6ee4b02</code> on 2026-08-12.</p>
 <p class="lede">Every row is read from the repository, not maintained by hand. The column that matters is <b>pin status</b>: production images are built on the VM rather than pulled from a registry, so an unpinned requirement is resolved fresh at build time on a different machine — and would land in production without appearing in any diff.</p>
 <h2>Services</h2><table><tr><th>Service</th><th>Image or build context</th><th>Profile</th><th>Pin</th></tr>
 <tr><td><b>traefik</b></td><td><code>traefik:v3.0</code></td><td>default</td><td><span class="tag capped">capped</span></td></tr>
@@ -71,31 +71,30 @@ padding-top:.9rem}
 <tr><td><code>prometheus-fastapi-instrumentator</code></td><td><code>==8.1.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>anthropic</code></td><td><code>==0.121.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 </table>
-<h2>higlass-api — Python (7 pinned, 2 capped, 13 unpinned)</h2>
-<div class="note"><b>13 of 22 dependencies have no upper bound.</b> This image is built on the VM like the others, so those resolve to whatever is newest at build time.</div>
+<h2>higlass-api — Python (22 pinned, 0 capped, 0 unpinned)</h2>
 <table><tr><th>Package</th><th>Specifier</th><th>Pin</th></tr>
-<tr><td><code>cooler</code></td><td><code>>=0.8.11</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>clodius</code></td><td><code>>=0.20.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>h5py</code></td><td><code>>=3.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>numpy</code></td><td><code>>=1.21,<1.24</code></td><td><span class="tag capped">capped</span></td></tr>
-<tr><td><code>pandas</code></td><td><code>>=1.3.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>django</code></td><td><code>>=3.2,<4.0</code></td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><code>cooler</code></td><td><code>==0.10.2</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>clodius</code></td><td><code>==0.20.4</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>h5py</code></td><td><code>==3.14.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>numpy</code></td><td><code>==1.23.5</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>pandas</code></td><td><code>==2.3.3</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>django</code></td><td><code>==3.2.25</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>djangorestframework</code></td><td><code>==3.14.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>django-cors-headers</code></td><td><code>==3.13.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>django-guardian</code></td><td><code>==2.4.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>django-prometheus</code></td><td><code>==2.3.1</code></td><td><span class="tag exact">pinned</span></td></tr>
-<tr><td><code>scikit-learn</code></td><td><code>>=1.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>scipy</code></td><td><code>>=1.7.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>scikit-learn</code></td><td><code>==1.6.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>scipy</code></td><td><code>==1.13.1</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>higlass-python</code></td><td><code>==0.4.7</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>jsonschema</code></td><td><code>==4.17.3</code></td><td><span class="tag exact">pinned</span></td></tr>
-<tr><td><code>pybase64</code></td><td><code>>=1.3.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>redis</code></td><td><code>>=4.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>requests</code></td><td><code>>=2.28.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>pybase64</code></td><td><code>==1.5.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>redis</code></td><td><code>==7.0.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>requests</code></td><td><code>==2.32.5</code></td><td><span class="tag exact">pinned</span></td></tr>
 <tr><td><code>slugid</code></td><td><code>==2.0.0</code></td><td><span class="tag exact">pinned</span></td></tr>
-<tr><td><code>Pillow</code></td><td><code>>=9.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>urllib3</code></td><td><code>>=1.26.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>CacheControl</code></td><td><code>>=0.12.0</code></td><td><span class="tag open">unpinned</span></td></tr>
-<tr><td><code>gunicorn</code></td><td><code>>=21.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>Pillow</code></td><td><code>==11.3.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>urllib3</code></td><td><code>==1.26.20</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>CacheControl</code></td><td><code>==0.14.3</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>gunicorn</code></td><td><code>==23.0.0</code></td><td><span class="tag exact">pinned</span></td></tr>
 </table>
 <h2>frontend — Node</h2>
 <div class="note"><b>Lockfile is in sync with package.json</b>, which is what makes <code>npm ci</code> viable — it installs the lock exactly and fails if the two disagree. 775 packages locked.</div>
