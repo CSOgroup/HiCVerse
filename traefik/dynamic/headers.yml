@@ -23,7 +23,20 @@ http:
         # against https://higlass.io/api/v1 for the hg38 chromosome-label and gene
         # tilesets. Self-hosting those means ingesting them into our own hgapi;
         # until then the viewer needs this host.
-        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
+        #
+        # unpkg.com in script-src/style-src: frontend/src/index.html loads react,
+        # react-dom, pixi.js and higlass@1.13.6 (plus hglib.css) from unpkg as UMD
+        # globals, and higlass-embed.ts drives the resulting `hglib`. Production has
+        # not hit this before — the VM's 02ba838 removed the viewer from prod — but
+        # main restores the HiGlass card and the /hic-viewer route, so enforcing the
+        # CSP without this would break a page main newly exposes.
+        #
+        # Better fix, deferred to after the defense: higlass@1.13.6 is already a
+        # declared dependency and already in package-lock.json, just never imported.
+        # Wiring it through angular.json's `scripts` array drops the unpkg dependency
+        # entirely, lets script-src go back to 'self', and removes a third-party
+        # supply-chain exposure on a public site.
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
         customResponseHeaders:
           Cross-Origin-Opener-Policy: "same-origin"
           Cross-Origin-Resource-Policy: "same-origin"
