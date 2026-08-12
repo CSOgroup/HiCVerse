@@ -1,0 +1,111 @@
+<style>
+:root{--bg:#0b0c10;--panel:#15161d;--line:rgba(255,255,255,.09);--fg:#e8eaf2;
+--muted:#98a0b3;--violet:#a78bfa;--orange:#ff8f6b;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+body{margin:0;padding:2.2rem 1.4rem 4rem;background:var(--bg);color:var(--fg);
+font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:1.9rem;font-weight:900;letter-spacing:-.02em;margin:0 0 .25rem}
+h2{font-size:.78rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+color:var(--violet);margin:2.6rem 0 .7rem}
+.sub{color:var(--muted);margin:0 0 .3rem}
+.lede{color:var(--muted);max-width:70ch;margin:1.2rem 0 0}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);
+border-radius:12px;overflow:hidden;margin:.4rem 0 0}
+th,td{text-align:left;padding:.55rem .8rem;border-bottom:1px solid var(--line);
+font-size:.88rem;vertical-align:top}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+background:rgba(255,255,255,.03);font-weight:800}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em}
+.tag{display:inline-block;padding:.08rem .5rem;border-radius:999px;font-size:.7rem;
+font-weight:800;white-space:nowrap}
+.exact{background:rgba(52,211,153,.14);color:var(--ok);border:1px solid rgba(52,211,153,.3)}
+.capped{background:rgba(251,191,36,.13);color:var(--warn);border:1px solid rgba(251,191,36,.3)}
+.open{background:rgba(248,113,113,.13);color:var(--bad);border:1px solid rgba(248,113,113,.32)}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--violet);
+border-radius:0 10px 10px 0;padding:.8rem 1rem;margin:.9rem 0;color:var(--muted);
+max-width:78ch;font-size:.9rem}
+.note b{color:var(--fg)}
+footer{margin-top:3rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--line);
+padding-top:.9rem}
+@media(max-width:640px){table{display:block;overflow-x:auto}}
+</style>
+<main>
+<h1>HiCVerse — stack map</h1>
+<p class="sub">Generated from source at commit <code>f6f43bf</code> on 2026-08-12.</p>
+<p class="lede">Every row is read from the repository, not maintained by hand. The column that matters is <b>pin status</b>: production images are built on the VM rather than pulled from a registry, so an unpinned requirement is resolved fresh at build time on a different machine — and would land in production without appearing in any diff.</p>
+<h2>Services</h2><table><tr><th>Service</th><th>Image or build context</th><th>Profile</th><th>Pin</th></tr>
+<tr><td><b>traefik</b></td><td><code>traefik:v3.0</code></td><td>default</td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><b>frontend</b></td><td>built from <code>./frontend</code></td><td>default</td><td>—</td></tr>
+<tr><td><b>chromapi</b></td><td>built from <code>./chromapi</code></td><td>default</td><td>—</td></tr>
+<tr><td><b>redis</b></td><td><code>redis:7-alpine</code></td><td>default</td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><b>redis-cache</b></td><td><code>redis:7-alpine</code></td><td>default</td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><b>celery-worker</b></td><td>built from <code>./chromapi</code></td><td>default</td><td>—</td></tr>
+<tr><td><b>higlass-api</b></td><td>built from <code>./hgapi</code></td><td>default</td><td>—</td></tr>
+<tr><td><b>prometheus</b></td><td><code>prom/prometheus:v3.13.2</code></td><td>monitoring</td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><b>grafana</b></td><td><code>grafana/grafana:13.1.3</code></td><td>monitoring</td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><b>redis-exporter</b></td><td><code>oliver006/redis_exporter:v1.89.0</code></td><td>monitoring</td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><b>celery-exporter</b></td><td><code>danihodovic/celery-exporter:0.12.2</code></td><td>monitoring</td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><b>cadvisor</b></td><td><code>gcr.io/cadvisor/cadvisor:v0.55.1</code></td><td>monitoring</td><td><span class="tag exact">pinned</span></td></tr>
+</table>
+<h2>Base images</h2><table><tr><th>Built service</th><th>FROM</th></tr>
+<tr><td><b>frontend</b></td><td><code>node:22-alpine</code> → <code>nginx:alpine</code></td></tr>
+<tr><td><b>chromapi / celery-worker</b></td><td><code>python:3.12-slim</code></td></tr>
+<tr><td><b>higlass-api</b></td><td><code>python:3.9-slim</code></td></tr>
+</table>
+<h2>chromapi — Python (14 pinned, 0 capped, 0 unpinned)</h2>
+<table><tr><th>Package</th><th>Specifier</th><th>Pin</th></tr>
+<tr><td><code>fastapi</code></td><td><code>==0.141.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>uvicorn[standard]</code></td><td><code>==0.52.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>polars</code></td><td><code>==1.43.2</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>pyarrow</code></td><td><code>==25.0.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>pandas</code></td><td><code>==3.0.5</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>numpy</code></td><td><code>==2.5.2</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>python-multipart</code></td><td><code>==0.0.32</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>requests</code></td><td><code>==2.34.2</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>celery</code></td><td><code>==5.6.3</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>redis</code></td><td><code>==8.1.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>s3fs</code></td><td><code>==2026.7.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>boto3</code></td><td><code>==1.43.56</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>prometheus-fastapi-instrumentator</code></td><td><code>==8.1.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>anthropic</code></td><td><code>==0.121.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+</table>
+<h2>higlass-api — Python (7 pinned, 2 capped, 13 unpinned)</h2>
+<div class="note"><b>13 of 22 dependencies have no upper bound.</b> This image is built on the VM like the others, so those resolve to whatever is newest at build time.</div>
+<table><tr><th>Package</th><th>Specifier</th><th>Pin</th></tr>
+<tr><td><code>cooler</code></td><td><code>>=0.8.11</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>clodius</code></td><td><code>>=0.20.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>h5py</code></td><td><code>>=3.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>numpy</code></td><td><code>>=1.21,<1.24</code></td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><code>pandas</code></td><td><code>>=1.3.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>django</code></td><td><code>>=3.2,<4.0</code></td><td><span class="tag capped">capped</span></td></tr>
+<tr><td><code>djangorestframework</code></td><td><code>==3.14.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>django-cors-headers</code></td><td><code>==3.13.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>django-guardian</code></td><td><code>==2.4.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>django-prometheus</code></td><td><code>==2.3.1</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>scikit-learn</code></td><td><code>>=1.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>scipy</code></td><td><code>>=1.7.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>higlass-python</code></td><td><code>==0.4.7</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>jsonschema</code></td><td><code>==4.17.3</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>pybase64</code></td><td><code>>=1.3.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>redis</code></td><td><code>>=4.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>requests</code></td><td><code>>=2.28.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>slugid</code></td><td><code>==2.0.0</code></td><td><span class="tag exact">pinned</span></td></tr>
+<tr><td><code>Pillow</code></td><td><code>>=9.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>urllib3</code></td><td><code>>=1.26.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>CacheControl</code></td><td><code>>=0.12.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+<tr><td><code>gunicorn</code></td><td><code>>=21.0.0</code></td><td><span class="tag open">unpinned</span></td></tr>
+</table>
+<h2>frontend — Node</h2>
+<div class="note"><b>Lockfile is in sync with package.json</b>, which is what makes <code>npm ci</code> viable — it installs the lock exactly and fails if the two disagree. 775 packages locked.</div>
+<table><tr><th>Package</th><th>Declared</th><th>Locked</th></tr>
+<tr><td><code>@angular/core</code></td><td><code>^21.2.0</code></td><td><code>21.2.6</code></td></tr>
+<tr><td><code>@angular/cli</code></td><td><code>^21.2.5</code></td><td><code>21.2.5</code></td></tr>
+<tr><td><code>typescript</code></td><td><code>~5.9.2</code></td><td><code>5.9.3</code></td></tr>
+<tr><td><code>rxjs</code></td><td><code>~7.8.0</code></td><td><code>7.8.2</code></td></tr>
+<tr><td><code>d3</code></td><td><code>^7.9.0</code></td><td><code>7.9.0</code></td></tr>
+<tr><td><code>higlass</code></td><td><code>^1.13.3</code></td><td><code>1.13.6</code></td></tr>
+</table>
+<footer>Regenerate with <code>python3 scripts/utils/gen_stack_map.py</code>. Do not edit this file by hand — it is overwritten.</footer>
+</main>
