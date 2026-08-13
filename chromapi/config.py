@@ -92,6 +92,12 @@ CURATOR_API_KEY = os.environ.get("CURATOR_API_KEY") or ""
 # Daily cap on AI-completion calls (crude abuse/cost guard; in-memory per process).
 COMPLETION_DAILY_LIMIT = int(os.environ.get("COMPLETION_DAILY_LIMIT") or "200")
 
+# Daily per-IP cap on stored community submissions. POST /submissions had no limit of
+# any kind, while the AI endpoint beside it had three. Submitting a sample is a rare,
+# deliberate act — this only needs to be generous enough for an honest submitter fixing
+# mistakes, not for bulk entry.
+SUBMISSION_PER_IP_DAILY = int(os.environ.get("SUBMISSION_PER_IP_DAILY") or "10")
+
 # --- Response cache + rate limiter (Redis) --------------------------------
 # A SEPARATE Redis instance from the Celery broker: the broker runs noeviction
 # (never drop a queued task), whereas the cache must be evictable (allkeys-lru).

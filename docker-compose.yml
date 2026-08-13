@@ -100,6 +100,9 @@ services:
       - "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}"
       - "COMPLETION_MODEL=${COMPLETION_MODEL:-}"
       - "COMPLETION_DAILY_LIMIT=${COMPLETION_DAILY_LIMIT:-}"
+      # Per-IP daily caps, Redis-backed so they survive restarts (core/ratelimit.py).
+      - "COMPLETION_PER_IP_DAILY=${COMPLETION_PER_IP_DAILY:-20}"
+      - "SUBMISSION_PER_IP_DAILY=${SUBMISSION_PER_IP_DAILY:-10}"
       - "NCBI_API_KEY=${NCBI_API_KEY:-}"
       - "NCBI_EMAIL=${NCBI_EMAIL:-}"
       - "CURATOR_API_KEY=${CURATOR_API_KEY:-}"
