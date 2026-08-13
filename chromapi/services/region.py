@@ -8,7 +8,15 @@ import polars as pl
 from fastapi import HTTPException
 
 from state import state
-from config import MAX_REGION_SIZE, MAX_REGION_SIZE_BY_RESOLUTION, PQ_DB, SUPPORTED_RESOLUTIONS, USE_S3, POLARS_S3_OPTIONS
+from config import (
+    MAX_PIXEL_QUERY_SIZE,
+    MAX_REGION_SIZE,
+    MAX_REGION_SIZE_BY_RESOLUTION,
+    PQ_DB,
+    SUPPORTED_RESOLUTIONS,
+    USE_S3,
+    POLARS_S3_OPTIONS,
+)
 from services.common import join_uri, grouped_parquet_path
 
 GROUP_SIZES = {
@@ -142,6 +150,7 @@ def _validate_region(
     resolution: str,
     samples: str | Iterable[str],
     strict_size: bool = False,
+    max_samples: int | None = None,
 ) -> tuple[list[str], list[int]]:
     validate_resolution(resolution)
 
@@ -152,6 +161,19 @@ def _validate_region(
         raise HTTPException(
             status_code=400,
             detail="No samples provided",
+        )
+
+    # Cap the sample count before anything is scanned. /regionSlice accepted an unbounded
+    # comma list, so one request could ask for the whole atlas across a 50 Mb region — the
+    # loadtest note in core/limits.py measures ~1.2 GB resident per in-flight query at 426
+    # samples over 10 Mb, and heavy_semaphore lets two of those run at once.
+    if max_samples is not None and len(sample_list) > max_samples:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Too many samples: {len(sample_list)}. Max {max_samples} per region query "
+                "— narrow the selection or use a coarser resolution."
+            ),
         )
 
     if start >= end:
@@ -303,12 +325,19 @@ def query_region_contacts(
     value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "RawCount",
 ) -> pl.DataFrame:
 
+    # strict_size + max_samples: this is the public /regionSlice path, and both caps were
+    # missing here while every comparable endpoint applied them. strict_size picks
+    # MAX_REGION_SIZE_BY_RESOLUTION (200 bins per axis) instead of the flat 50 Mb fallback.
+    # aggregate_region_contacts already validated strictly before calling us, so the
+    # double validation is consistent rather than conflicting.
     _, chromapi_ids = _validate_region(
         chrom=chrom,
         start=start,
         end=end,
         resolution=resolution,
         samples=samples,
+        strict_size=True,
+        max_samples=MAX_PIXEL_QUERY_SIZE,
     )
 
     bounds = get_region_bin_bounds(

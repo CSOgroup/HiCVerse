@@ -13,10 +13,11 @@ Gated by require_export_key (web UI is same-origin exempt; external callers need
 when EXPORT_API_KEYS is set). The group is hard-capped at MAX_PIXEL_EXPORT_SAMPLES.
 """
 from pathlib import Path
+import shutil
 import uuid
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from services.loop_input import read_and_validate_bedpe
@@ -25,7 +26,7 @@ from state import state
 from tasks import pixel_loop_export_task, pixel_region_export_task
 from worker import celery_app
 from core.security import require_export_key
-from config import JOBS_DIR, MAX_PIXEL_EXPORT_SAMPLES, PIXEL_EXPORT_LIMITS
+from config import JOBS_DIR, MAX_BEDPE_BYTES, MAX_PIXEL_EXPORT_SAMPLES, PIXEL_EXPORT_LIMITS
 from models.common import Resolution
 from models.pixel_export import PixelRegionExportRequest
 
@@ -101,6 +102,7 @@ def export_pixels_region(req: PixelRegionExportRequest):
     dependencies=[Depends(require_export_key)],
 )
 async def export_pixels_loops(
+    request: Request,
     file: UploadFile = File(...),
     chrom: str = Form(...),
     resolution: Resolution = Form("10kbp"),
@@ -113,7 +115,20 @@ async def export_pixels_loops(
 
     ids = _validate_atlas_ids(atlas_ids, resolution)
 
-    file_bytes = await file.read()
+    # Bound the upload before it is in memory. `await file.read()` pulls the whole
+    # multipart body into RAM, and nothing else in the stack limits body size — not
+    # Traefik, not nginx (it only serves the SPA), not uvicorn. A BEDPE of MAX_LOOPS
+    # lines is a few hundred kB; MAX_BEDPE_BYTES leaves generous headroom while making
+    # a multi-GB POST a 413 instead of a resident-memory spike.
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_BEDPE_BYTES:
+        raise HTTPException(413, f"Uploaded file too large (max {MAX_BEDPE_BYTES // 1_000_000} MB).")
+
+    # Content-Length is a claim, not a guarantee (and is absent under chunked transfer),
+    # so read with a hard ceiling rather than trusting it.
+    file_bytes = await file.read(MAX_BEDPE_BYTES + 1)
+    if len(file_bytes) > MAX_BEDPE_BYTES:
+        raise HTTPException(413, f"Uploaded file too large (max {MAX_BEDPE_BYTES // 1_000_000} MB).")
     if not file_bytes:
         raise HTTPException(400, "Uploaded file is empty")
 
@@ -124,11 +139,16 @@ async def export_pixels_loops(
     input_path.write_bytes(file_bytes)
 
     # Validate the BEDPE synchronously so a malformed file gets an immediate 400.
+    # On failure the job directory is removed: the upload is written before validation
+    # runs, so every rejected file used to be left on disk forever with no job to
+    # reference it and nothing to clean it up.
     try:
         read_and_validate_bedpe(path=input_path, chrom=chrom, max_loops=1000)
     except HTTPException:
+        shutil.rmtree(job_dir, ignore_errors=True)
         raise
     except ValueError as e:
+        shutil.rmtree(job_dir, ignore_errors=True)
         raise HTTPException(400, str(e))
 
     pixel_loop_export_task.apply_async(

@@ -134,6 +134,20 @@ MAX_PIXEL_EXPORT_SAMPLES = int(os.environ.get("MAX_PIXEL_EXPORT_SAMPLES") or str
 MAX_PIXEL_QUERY_SIZE = 600
 MAX_REGION_SIZE = 50_000_000
 
+# Upload ceiling for the BEDPE loop list (/exports/pixels/loops). No other layer bounds
+# a request body — Traefik has no buffering middleware, nginx only serves the SPA, and
+# uvicorn has no limit — so without this a multi-GB POST became a multi-GB resident
+# allocation. A 1000-loop BEDPE (the max_loops cap in services/loop_input.py) is a few
+# hundred kB, so this is ~50x headroom.
+MAX_BEDPE_BYTES = int(os.environ.get("MAX_BEDPE_BYTES") or str(16 * 1024 * 1024))
+
+# Export retention. Nothing used to delete finished exports: Celery's result_expires
+# drops the *result record* from Redis, not the Parquet file on disk, so JOBS_DIR grew
+# without bound. The sweep is age-based, with a size backstop — a TTL alone does not
+# stop someone filling the volume inside the TTL window.
+JOBS_TTL_HOURS = int(os.environ.get("JOBS_TTL_HOURS") or "24")
+JOBS_MAX_GB = float(os.environ.get("JOBS_MAX_GB") or "50")
+
 # Per-sample heatmap limits. Cost is samples x bins on both sides: the JSON payload
 # (19.9 MB measured at 426 samples / 201 bins) and the client-side SVG render, which
 # draws one rect per cell plus annotation bars. Cap both axes — a sample-only cap
