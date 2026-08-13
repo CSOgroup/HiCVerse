@@ -1,0 +1,91 @@
+name: Security audit
+
+# Dependency CVE scan. Scheduled rather than per-push on purpose: a new advisory lands
+# against code that has not changed, so tying this to a push means finding out when you
+# happen to edit something rather than when the vulnerability is published. The three
+# ci-*.yml workflows stay push-only and path-filtered — this adds ~1 minute a week
+# rather than a cost per commit.
+#
+# Non-blocking by design (continue-on-error): a fresh advisory against a transitive
+# dependency should raise a flag, not stop a release three weeks before a defense. Read
+# the summary, decide, move on.
+#
+# Known and accepted at the time of writing: hgapi pins Django 3.2.25 on python:3.9-slim,
+# both EOL. Recorded as post-defense work in notes/security_review_prelaunch.org — the
+# reachable surface is tile reads, with uploads disabled and /hg/admin unrouted. Expect
+# this job to report them every week until that upgrade happens.
+
+on:
+  schedule:
+    # Mondays 06:00 UTC — findings land before the week starts.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-audit
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit (chromapi + hgapi)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pip-audit
+        run: pip install --quiet pip-audit
+
+      # -r audits the pinned requirement set without installing it, so a package that
+      # cannot build on the runner (or needs a different interpreter, as hgapi does)
+      # is still scanned.
+      - name: Audit chromapi
+        continue-on-error: true
+        run: |
+          echo "### chromapi" >> "$GITHUB_STEP_SUMMARY"
+          pip-audit -r chromapi/requirements.txt --desc 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Audit hgapi
+        continue-on-error: true
+        run: |
+          echo "### hgapi (Django 3.2 / Python 3.9 are EOL — findings expected)" >> "$GITHUB_STEP_SUMMARY"
+          pip-audit -r hgapi/requirements-slim.txt --desc 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  node:
+    name: npm audit (frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # --omit=dev: a devDependency advisory does not affect what ships to a visitor,
+      # and the build toolchain generates enough noise to bury real findings.
+      - name: Audit production dependencies
+        continue-on-error: true
+        working-directory: frontend
+        run: |
+          echo "### frontend (production deps)" >> "$GITHUB_STEP_SUMMARY"
+          npm audit --omit=dev 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # index.html loads react, react-dom, pixi.js and higlass from unpkg with SRI, so
+      # they are NOT covered by npm audit — the lockfile carries different versions
+      # (React 18 / pixi 6) than the page actually executes (React 16 / pixi 5).
+      # Flagged here so the gap is visible rather than assumed covered.
+      - name: Note the CDN-loaded dependencies
+        run: |
+          {
+            echo "### unpkg-loaded (not covered above)"
+            grep -oE 'unpkg\.com/[^"]+' src/index.html || true
+          } >> "$GITHUB_STEP_SUMMARY"
+        working-directory: frontend
