@@ -9,6 +9,7 @@ from services import subcomp as comp_service
 from services.common import filter_group_samples
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.errors import internal_error
 from core.security import require_read_key
 from models.responses import RankProfileResponse, RankCompareResponse, SubcompRecord
 
@@ -204,7 +205,7 @@ async def rank_profile(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Internal error: {str(e)}")
+        raise internal_error(e, "rank_profile")
 
 
 @router.get(
@@ -291,5 +292,5 @@ async def compare_rank(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Internal error: {str(e)}")
+        raise internal_error(e, "compare_rank")
 

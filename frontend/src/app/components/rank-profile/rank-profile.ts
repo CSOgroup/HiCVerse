@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
 
 import { drawRankBand } from '../shared/genomic-tracks';
+import { escapeHtml } from '../shared/escape-html';
 
 interface RankBin {
   start: number;
@@ -145,8 +146,8 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
           tooltip
             .style('display', 'block')
             .html(
-              `<b style="color:${color}">${profile.label}</b> (${profile.n_matched}/${profile.n_samples})<br>` +
-              `${chrom}:${mbFmt(nearest.start)}–${mbFmt(nearest.end)}<br>` +
+              `<b style="color:${color}">${escapeHtml(profile.label)}</b> (${profile.n_matched}/${profile.n_samples})<br>` +
+              `${escapeHtml(chrom)}:${mbFmt(nearest.start)}–${mbFmt(nearest.end)}<br>` +
               `rank: ${nearest.mean_rank.toFixed(4)} ± ${(nearest.std_rank ?? 0).toFixed(4)}`
             );
           const rect = el.getBoundingClientRect();

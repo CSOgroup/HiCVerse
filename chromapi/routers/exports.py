@@ -4,6 +4,7 @@ Async chromosome-level export endpoints backed by Celery.
 Clients POST a request, poll the status endpoint, then download the result
 once the task reaches 'success'.
 """
+import logging
 import re
 from pathlib import Path
 from celery.result import AsyncResult
@@ -16,6 +17,8 @@ from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
 from core.security import require_export_key
 from config import JOBS_DIR, CHR_EXPORT_LIMITS, PIXEL_EXPORT_LIMITS
+
+logger = logging.getLogger(__name__)
 
 JOBS_DIR = Path(JOBS_DIR)
 
@@ -105,7 +108,11 @@ def get_export_status(task_id: str):
         }
 
     elif task.failed():
-        response["error"] = str(task.result)
+        # The worker's exception, not ours to hand out: a failed export typically raises
+        # a Polars/OS error carrying the absolute parquet path it could not read, which
+        # would disclose DATA_ROOT and the shard layout to any caller polling a job.
+        logger.error("chromosome export %s failed: %s", task_id, task.result)
+        response["error"] = "Export failed. The error has been logged."
     return response
 
 

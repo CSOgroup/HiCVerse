@@ -8,6 +8,7 @@ import { Component,
   HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
+import { escapeHtml } from '../shared/escape-html';
 
 type ProfilePoint = {
   relative_bin: number;
@@ -176,7 +177,7 @@ export class PromoterProfileChartComponent implements OnChanges {
         .attr('opacity', d => d.log2_median_KR_OE >= this.threshold ? 1 : 0.2)
         .on('mouseenter', (event, d) => {
           tooltip.style('display', 'block').html(`
-            <strong>${series.label}</strong><br>
+            <strong>${escapeHtml(series.label)}</strong><br>
             relative bin: ${d.relative_bin}<br>
             log₂ median KR OE: ${d.log2_median_KR_OE.toFixed(3)}<br>
             samples: ${d.n_samples}<br>

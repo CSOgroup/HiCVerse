@@ -7,6 +7,7 @@ import {
   HostListener,
 } from '@angular/core';
 import { extent, max, scaleLinear, select } from 'd3';
+import { escapeHtml } from '../shared/escape-html';
 
 export type ConstellationPoint = {
   relative_bin: number;
@@ -204,7 +205,7 @@ export class ConstellationChartComponent implements OnChanges {
 
       dot.on('mouseover', (event: MouseEvent) => {
           tooltip.style('opacity', 1).html(`
-            <div class="tt-label">${b.seriesLabel}</div>
+            <div class="tt-label">${escapeHtml(b.seriesLabel)}</div>
             <div class="tt-row"><span>Bin</span><strong>${b.relative_bin > 0 ? '+' : ''}${b.relative_bin}</strong></div>
             <div class="tt-row"><span>log₂ OE</span><strong>${b.log2_median_KR_OE.toFixed(3)}</strong></div>
             <div class="tt-row"><span>Position</span><strong>${b.target_start.toLocaleString()}–${b.target_end.toLocaleString()}</strong></div>

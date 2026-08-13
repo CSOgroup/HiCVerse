@@ -5,6 +5,7 @@ import { Component,
   HostListener,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
+import { escapeHtml } from '../shared/escape-html';
 
 type HmPalette = 'rdbu' | 'hicverse';
 
@@ -255,10 +256,12 @@ export class PromoterHeatmapComponent implements OnChanges {
       .attr('fill', d => heatColor(d.v))
       .on('mouseenter', (event: MouseEvent, d) => {
         const meta = sampleMeta.get(d.s)!;
+        // Escaped: sample id and the four metadata fields are server-supplied, and the
+        // metadata ones originate in the public submission form. See escape-html.ts.
         tooltip.style('display', 'block').html(`
-          <strong>${d.s}</strong><br>
-          ${meta.lineage} · ${meta.cellType}<br>
-          ${meta.organ} · ${meta.disease}<br>
+          <strong>${escapeHtml(d.s)}</strong><br>
+          ${escapeHtml(meta.lineage)} · ${escapeHtml(meta.cellType)}<br>
+          ${escapeHtml(meta.organ)} · ${escapeHtml(meta.disease)}<br>
           bin: ${d.b}<br>
           log₂ KR OE: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
         `);

@@ -7,6 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, line as d3Line, pointer, scaleLinear, select } from 'd3';
 
 import { drawGeneTrack } from '../shared/genomic-tracks';
+import { escapeHtml } from '../shared/escape-html';
 
 export interface RegionChangeEvent {
   chrom: string;
@@ -611,9 +612,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
           const color = subColor(d);
           tooltip.style('display', 'block')
             .html(
-              `<span style="color:#f97316;font-weight:700">${track.atlasId}</span><br>` +
-              `${this.chromLocal}:${d.start.toLocaleString()}–${d.end.toLocaleString()}<br>` +
-              `<span style="color:${color};font-weight:700">${lbl}</span>` +
+              `<span style="color:#f97316;font-weight:700">${escapeHtml(track.atlasId)}</span><br>` +
+              `${escapeHtml(this.chromLocal)}:${d.start.toLocaleString()}–${d.end.toLocaleString()}<br>` +
+              `<span style="color:${color};font-weight:700">${escapeHtml(lbl)}</span>` +
               (d.Rank != null ? `&nbsp;&nbsp;rank: ${(+d.Rank).toFixed(4)}` : '')
             );
           // .gb-tooltip is position:fixed — viewport coordinates, no rect offset.
@@ -1049,7 +1050,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
               const names = d.ids!.slice(0, 12).join(', ') +
                 (d.ids!.length > 12 ? ` …+${d.ids!.length - 12} more` : '');
               tip.style('display', 'block')
-                .html(`<span style="color:${color};font-weight:700">${label}</span><br>${names}`);
+                .html(`<span style="color:${color};font-weight:700">${escapeHtml(label)}</span><br>${escapeHtml(names)}`);
               tip.style('left', `${event.clientX + 14}px`)
                  .style('top',  `${event.clientY - 10}px`);
             })
@@ -1121,7 +1122,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         .on('mousemove', (event: MouseEvent) => {
           const idList = d.ids.slice(0, 10).join('<br>') + (d.ids.length > 10 ? `<br>…+${d.ids.length - 10} more` : '');
           tip.style('display', 'block')
-            .html(`<span style="color:${color};font-weight:700">${d.count} promoter${d.count !== 1 ? 's' : ''}</span><br>${idList}`);
+            .html(`<span style="color:${color};font-weight:700">${d.count} promoter${d.count !== 1 ? 's' : ''}</span><br>${escapeHtml(idList)}`);
           tip.style('left', `${event.clientX + 14}px`)
              .style('top',  `${event.clientY - 10}px`);
         })
