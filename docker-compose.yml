@@ -105,7 +105,13 @@ services:
       - "traefik.http.middlewares.hv-ratelimit.ratelimit.average=${HV_RATELIMIT_AVG:-50}"
       - "traefik.http.middlewares.hv-ratelimit.ratelimit.burst=${HV_RATELIMIT_BURST:-100}"
       - "traefik.http.middlewares.hv-inflight.inflightreq.amount=${HV_INFLIGHT:-60}"
-      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight"
+      # Body-size ceiling at the edge. Nothing else in the stack bounded a request body:
+      # nginx only serves the SPA, uvicorn has no limit, and the one upload endpoint read
+      # the whole multipart body into memory before validating it. memRequestBodyBytes=0
+      # streams to disk rather than buffering in Traefik's own memory.
+      - "traefik.http.middlewares.hv-bodylimit.buffering.maxRequestBodyBytes=${HV_MAX_BODY_BYTES:-33554432}"
+      - "traefik.http.middlewares.hv-bodylimit.buffering.memRequestBodyBytes=0"
+      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight,hv-bodylimit"
     depends_on:
       - redis
       - redis-cache
@@ -156,11 +162,17 @@ services:
       context: ./chromapi
     container_name: hicverse-celery
     working_dir: /app
+    # -B runs beat inside the worker, which schedules the hourly JOBS_DIR retention
+    # sweep (worker.py beat_schedule). Embedded beat is only correct with a single
+    # worker container: scaling this service out would give every replica its own
+    # scheduler. Move beat to a dedicated service before adding replicas.
     command: >
       celery -A worker:celery_app worker
       --loglevel=INFO
       --pool=threads
       --concurrency=${CELERY_CONCURRENCY:-2}
+      -B
+      --schedule=/tmp/celerybeat-schedule
     # Chromosome exports are the largest single-task memory consumers.
     mem_limit: ${CELERY_MEM_LIMIT:-16g}
     # Celery has no HTTP endpoint, so probe the worker over the broker. Targets this
@@ -182,6 +194,11 @@ services:
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       - "SUB_PQ=${SUB_PQ:-}"
+      # Export retention, applied by the hourly sweep. Age reclaims ordinary finished
+      # exports; the size cap is what bounds deliberate abuse, since the TTL window is
+      # long enough to fill a disk.
+      - "JOBS_TTL_HOURS=${JOBS_TTL_HOURS:-24}"
+      - "JOBS_MAX_GB=${JOBS_MAX_GB:-50}"
       # Must match chromapi — the worker reads the same metadata tables.
       - "META_DIR=${META_DIR:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"

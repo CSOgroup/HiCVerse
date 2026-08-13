@@ -212,9 +212,11 @@ async def compare_groups(
         "Resolve a genomic anchor to a Hi-C bin at the selected resolution, "
         "then return cis contacts involving that bin within max_bin_distance."
     ),
+    # This was the one heavy endpoint with no gate at all — its siblings all carry it.
+    dependencies=[Depends(require_read_key)],
 )
 async def pixel_neighborhood_query(request: PixelNeighborhoodRequest):
-    # max_bin_distance bound is enforced by the request model (Field le=1_000_000 -> 422).
+    # max_bin_distance bound is enforced by the request model (Field le -> 422).
     try:
         result = await run_guarded(
             light_semaphore,

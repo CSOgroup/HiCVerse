@@ -2,10 +2,18 @@ import logging
 from pathlib import Path
 
 from worker import celery_app
+from config import JOBS_DIR, JOBS_MAX_GB, JOBS_TTL_HOURS
 from models.chrom import ChromosomeExportRequest
 from services.chromosome_export import chromosome_export_to_parquet
+from services.jobs_cleanup import sweep_jobs
 
 logger = logging.getLogger(__name__)
+
+
+@celery_app.task(name="tasks.cleanup_jobs_task")
+def cleanup_jobs_task() -> dict:
+    """Hourly retention sweep of JOBS_DIR — see services/jobs_cleanup.py."""
+    return sweep_jobs(JOBS_DIR, ttl_hours=JOBS_TTL_HOURS, max_gb=JOBS_MAX_GB)
 
 
 @celery_app.task(name="tasks.chromosome_export_task")

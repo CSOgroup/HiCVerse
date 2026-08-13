@@ -73,7 +73,7 @@ services:
       - "traefik.http.routers.chromapi.tls=true"
       - "traefik.http.routers.chromapi.priority=10"
       - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
-      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight,secure-headers@file"
+      - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight,hv-bodylimit,secure-headers@file"
 
   higlass-api:
     labels:
