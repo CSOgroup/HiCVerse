@@ -37,6 +37,18 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
     }
   }
 
+  /** Animate the view to a genomic window, in cumulative genome coordinates.
+   *
+   * Exposed rather than having callers rebuild the viewconf: setViewConfig would
+   * regenerate every track uid and discard the colour scale and any track tweaks
+   * the user made. Fine for a full reset, wrong for "show me a different region".
+   *
+   * No-ops before the viewer has mounted, so an early call is harmless.
+   */
+  zoomTo(viewUid: string, x: [number, number], y: [number, number], ms = 500): void {
+    this.api?.zoomTo(viewUid, x[0], x[1], y[0], y[1], ms);
+  }
+
   private mount() {
     if (typeof hglib === 'undefined') {
       console.error('HiGlass (hglib) not loaded — check angular.json scripts');
