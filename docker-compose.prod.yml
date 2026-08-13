@@ -78,7 +78,9 @@ services:
   higlass-api:
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`)"
+      # Must stay in sync with docker-compose.yml — see the rationale there. The rule is
+      # restated in full because a label is a key, not an append.
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`) && !PathPrefix(`/hg/admin`) && !PathPrefix(`/hg/api/v1/api-auth`)"
       - "traefik.http.routers.higlass-api.entrypoints=websecure"
       - "traefik.http.routers.higlass-api.tls=true"
       - "traefik.http.routers.higlass-api.priority=15"

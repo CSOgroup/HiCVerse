@@ -11,7 +11,7 @@ from state import state
 from models.chrom import ChromosomeExportRequest
 from constants.hic import VALUE_COLUMN_DTYPES
 
-from services.common import ensure_state_loaded, grouped_parquet_path, join_uri
+from services.common import ensure_state_loaded, grouped_parquet_path, join_uri, validate_chrom
 from config import (
     PQ_DB,
     JOBS_DIR,
@@ -31,6 +31,11 @@ def get_chrom_parquet_files(resolution: str, chrom: str, chromapi_ids: List[int]
     the same pattern used by the region / promoter / pixel query services. Only the
     shards containing the requested ChromAPI_IDs are read.
     """
+    # `req.chrom` is a bare str on the request model and reaches this without a bin-table
+    # lookup first, unlike the region/promoter paths. Read impact is nil today (only files
+    # literally named group_NNN.parquet with the contact schema are opened), but the export
+    # also builds an output filename from `chrom` — one refactor away from a write primitive.
+    chrom = validate_chrom(chrom)
     group_size = PARQUET_GROUP_SIZE[resolution]
     base = join_uri(PQ_DB, resolution)   # layout is {PQ_DB}/{resolution}/{chrom}/group_NNN.parquet
     return sorted({

@@ -13,7 +13,6 @@ https://docs.djangoproject.com/en/1.10/ref/settings/
 import json
 import os
 import os.path as op
-import slugid
 import math
 
 from django.core.exceptions import ImproperlyConfigured
@@ -90,17 +89,42 @@ def get_setting(name, default=None, settings=local_settings):
 
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = get_setting('SECRET_KEY', slugid.nice())
+#
+# This used to fall back to slugid.nice(), i.e. a fresh random key per process. With
+# WORKERS=4 (entrypoint.sh) that meant four different signing keys, all rotating on every
+# restart, so a session or CSRF token only validated when the request happened to land on
+# the worker that minted it — roughly one time in four, presenting as flaky logins rather
+# than as a configuration error. Required from the environment now, so the failure is loud.
+SECRET_KEY = os.environ.get('SECRET_KEY') or ''
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be set in the environment (add it to .env.dev / .env.prod). "
+        "It used to default to a random per-process value, which silently broke session "
+        "and CSRF signing across gunicorn workers."
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = get_setting('DEBUG', False)
+#
+# get_setting returns the raw *string* from the environment, so `DEBUG=False` in an env
+# file would have evaluated truthy and turned debug on in production. Parse explicitly.
+DEBUG = str(get_setting('DEBUG', 'False')).strip().lower() in ('1', 'true', 'yes', 'on')
 
+# Was ['*'], which disables Django's Host validation entirely — the one control that stops
+# Host-header poisoning of absolute URLs and redirects. That matters more here than usual
+# because USE_X_FORWARDED_HOST is True (see below), so the Host is taken from a header the
+# client supplies.
+#
+# The defaults cover internal callers only: Prometheus scrapes higlass-api:8000 directly on
+# the compose network, and healthchecks use localhost. The public hostname is added in
+# production via ALLOWED_HOSTS (comma-separated) or SITE_URL in .env.prod.
 ALLOWED_HOSTS = [
-    '*',
+    h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()
 ]
 
 if 'SITE_URL' in os.environ:
     ALLOWED_HOSTS += [os.environ['SITE_URL']]
+
+ALLOWED_HOSTS += ['localhost', '127.0.0.1', 'higlass-api']
 
 # this specifies where uploaded files will be place
 # (e.g. BASE_DIR/media/uplaods/file.x)

@@ -212,6 +212,15 @@ services:
     environment:
       - "HIGLASS_SERVER_BASE_DIR=/data"
       - "WORKERS=${HG_WORKERS:-4}"
+      # Required — settings.py refuses to start without it. It used to default to a
+      # random per-process value, so each of the WORKERS gunicorn processes signed with
+      # a different key. Any value works as long as it is stable; generate once with
+      #   python -c "import secrets; print(secrets.token_urlsafe(50))"
+      - "SECRET_KEY=${HG_SECRET_KEY:-}"
+      # Comma-separated public hostnames. localhost/127.0.0.1/higlass-api are always
+      # appended in settings.py for healthchecks and the internal Prometheus scrape,
+      # so this only needs the public name (e.g. hicverse.unil.ch).
+      - "ALLOWED_HOSTS=${HG_ALLOWED_HOSTS:-}"
       # Cross-origin embedders to allow (comma-separated). Empty = same-origin only
       # (the frontend loads tiles same-origin, so it needs no entry here).
       - "HG_CORS_ALLOWED_ORIGINS=${HG_CORS_ALLOWED_ORIGINS:-}"
@@ -224,7 +233,14 @@ services:
       - "traefik.enable=true"
       # Exclude /hg/metrics from the public edge — Prometheus scrapes the container
       # directly (higlass-api:8000), so app metrics never need to be publicly routed.
-      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`)"
+      # /hg/admin and /hg/api/v1/api-auth are excluded the same way /metrics is: the
+      # Django URLconf mounts admin.site.urls (hgapi/higlass_server/urls.py) and DRF's
+      # session-login view, and the registry DB carries a real superuser. Through the
+      # admin, that account can edit or delete every Tileset/ViewConf/Project — the rows
+      # that map HiGlass to the .mcool files. UPLOAD_ENABLED=False does NOT cover this:
+      # that gate is on the DRF write views, and admin model deletion is a separate path.
+      # Tile reads are unaffected.
+      - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`) && !PathPrefix(`/hg/admin`) && !PathPrefix(`/hg/api/v1/api-auth`)"
       - "traefik.http.routers.higlass-api.entrypoints=web"
       - "traefik.http.routers.higlass-api.priority=15"
       - "traefik.http.routers.higlass-api.middlewares=strip-hg,hv-ratelimit,hv-inflight"
