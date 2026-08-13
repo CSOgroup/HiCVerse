@@ -240,10 +240,16 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
-    # 'django.middleware.csrf.CsrfViewMiddleware',
+    # Re-enabled. Tile reads are GETs and are unaffected; DRF's write views are already
+    # gated on UPLOAD_ENABLED=False, so this costs nothing today and means any future
+    # authenticated write cannot be replayed from another origin.
+    'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Re-enabled. Traefik's secure-headers sets X-Frame-Options SAMEORIGIN, but only
+    # when the production overlay is loaded — this makes the app defend itself rather
+    # than depend on how it was deployed.
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
 
@@ -367,6 +373,25 @@ if 'APP_BASEPATH' in os.environ:
     STATIC_URL = op.join(os.environ['APP_BASEPATH'], 'hgs-static') + "/"
 
 ADMIN_URL = r'^admin/'
+
+# --- Cookie hardening -------------------------------------------------------
+# None of these were set, so session and CSRF cookies went out without the Secure
+# flag — they would be sent over plain HTTP if a client ever reached the app that way.
+# SECURE_PROXY_SSL_HEADER above already tells Django it is behind a TLS-terminating
+# proxy, so it can set Secure correctly.
+#
+# Opt-out via env because dev serves plain HTTP on :8080: a Secure cookie there is
+# simply never stored, which would break any local login.
+_secure_cookies = str(os.environ.get('SECURE_COOKIES', 'True')).strip().lower() in ('1', 'true', 'yes', 'on')
+
+SESSION_COOKIE_SECURE = _secure_cookies
+CSRF_COOKIE_SECURE = _secure_cookies
+SESSION_COOKIE_HTTPONLY = True      # Django's default, stated explicitly
+CSRF_COOKIE_HTTPONLY = True
+# Lax rather than Strict: the admin's own POST flows are same-site, and Strict would
+# break arriving at a logged-in page via an external link.
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
 
 # STATICFILES_DIRS = (
 #    os.path.join(BASE_DIR, 'static'),

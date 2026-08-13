@@ -7,6 +7,19 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
+      # Edge access log. Until now nothing logged at the edge at all: chromapi's own
+      # middleware covers /api only, so the frontend and every /hg route were invisible.
+      # After launch that is the difference between reconstructing an incident and
+      # guessing about it.
+      #
+      # headers.defaultmode=drop matters — API keys travel in X-API-Key, and the default
+      # would put them in the log. Only the three headers named below are kept.
+      - "--accesslog=true"
+      - "--accesslog.format=json"
+      - "--accesslog.fields.headers.defaultmode=drop"
+      - "--accesslog.fields.headers.names.User-Agent=keep"
+      - "--accesslog.fields.headers.names.Referer=keep"
+      - "--accesslog.fields.headers.names.X-Forwarded-For=keep"
       # Prometheus metrics on an internal-only entrypoint (:8082, not published).
       - "--entrypoints.metrics.address=:8082"
       - "--metrics.prometheus=true"
@@ -40,7 +53,20 @@ services:
     container_name: hicverse-chromapi
     volumes:
       - "./data:/data"
-      - "${HOME}/.aws:/root/.aws:ro"
+      # AWS credentials for the container Traefik forwards all /api traffic to, running
+      # as root. Both consumers — boto3 in routers/files.py and Polars via
+      # POLARS_S3_OPTIONS — use the *read-only* profile (AWS_HV_PROFILE_R, default
+      # "hicverse-r") and nothing else. A developer's ~/.aws typically also holds
+      # `default` and a read-write profile, so mounting the whole directory hands the
+      # public-facing container write access to the Hi-C bucket it never uses: any
+      # file-read primitive becomes "modify or delete the atlas" rather than "read it".
+      #
+      # Point AWS_PROFILE_DIR at a directory containing ONLY the read-only profile:
+      #   mkdir -p /opt/hicverse/secrets/aws-ro && chmod 700 /opt/hicverse/secrets/aws-ro
+      #   # credentials:  [hicverse-r] with just that profile's key pair
+      #   # config:       [profile hicverse-r] + region
+      # Defaults to ${HOME}/.aws so dev is unchanged.
+      - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
@@ -186,8 +212,13 @@ services:
       start_period: 180s
     volumes:
       - "./data:/data"
-      - "./chromapi:/app"
-      - "${HOME}/.aws:/root/.aws:ro"
+      # Read-only: the worker executes this code, it has no reason to write it. Mounted
+      # read-write, a write primitive in the worker could rewrite its own source on the
+      # host — code execution that survives a rebuild. Safe to pin now because the beat
+      # schedule file was moved to /tmp (see the -B flag above); nothing else writes here.
+      - "./chromapi:/app:ro"
+      # See the chromapi service for why this is not ${HOME}/.aws.
+      - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "REDIS_URL=redis://redis:6379/0"
@@ -241,6 +272,10 @@ services:
       # Cross-origin embedders to allow (comma-separated). Empty = same-origin only
       # (the frontend loads tiles same-origin, so it needs no entry here).
       - "HG_CORS_ALLOWED_ORIGINS=${HG_CORS_ALLOWED_ORIGINS:-}"
+      # Secure flag on session/CSRF cookies. Default True; dev serves plain HTTP on
+      # :8080, where a Secure cookie is never stored — set SECURE_COOKIES=False there
+      # if you need a working local login.
+      - "SECURE_COOKIES=${SECURE_COOKIES:-True}"
     # Bounded so cAdvisor reports a spec limit for the tile server — this makes the
     # "Memory vs limit (%)" panel and the ContainerMemoryNearLimit alert (both keyed
     # on container_spec_memory_limit_bytes > 0) apply to higlass, not just chromapi.
