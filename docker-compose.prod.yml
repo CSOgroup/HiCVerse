@@ -33,6 +33,15 @@ services:
       # The base compose does not set this; the dynamic directory is what supplies
       # secure-headers and the TLS store.
       - "--providers.file.directory=/etc/traefik/dynamic"
+      # Access log — must be restated here. `command` is REPLACED across compose files,
+      # not merged, so anything added to the base command is silently dropped in
+      # production unless it also appears in this list. See the note above.
+      - "--accesslog=true"
+      - "--accesslog.format=json"
+      - "--accesslog.fields.headers.defaultmode=drop"
+      - "--accesslog.fields.headers.names.User-Agent=keep"
+      - "--accesslog.fields.headers.names.Referer=keep"
+      - "--accesslog.fields.headers.names.X-Forwarded-For=keep"
       - "--entrypoints.web.address=:80"
       - "--entrypoints.websecure.address=:443"
       # Everything on :80 is redirected, so the only plain-HTTP response is the redirect.
