@@ -27,7 +27,39 @@ function shortUid(): string {
 // its running offset. Both constants below were verified against the actual
 // chromsizes tileset this viewconf loads (hg38chromsizes, NyITQvZsS_mOFNlz5C2LJg):
 // it orders chr1..chr22,X,Y first, putting chr7 at 1,232,004,303 + 159,345,973.
-const CHR7_DOMAIN: [number, number]   = [1_232_004_303, 1_391_350_276];
+// Same set as visualization.ts and genome-browser.ts, so all three tools offer the
+// same chromosomes. chrY is included and simply renders empty for female samples.
+const CHROM_DOMAINS: Record<string, [number, number]> = {
+  chr1:  [           0,  248_956_422],
+  chr2:  [ 248_956_422,  491_149_951],
+  chr3:  [ 491_149_951,  689_445_510],
+  chr4:  [ 689_445_510,  879_660_065],
+  chr5:  [ 879_660_065, 1_061_198_324],
+  chr6:  [1_061_198_324, 1_232_004_303],
+  chr7:  [1_232_004_303, 1_391_350_276],
+  chr8:  [1_391_350_276, 1_536_488_912],
+  chr9:  [1_536_488_912, 1_674_883_629],
+  chr10: [1_674_883_629, 1_808_681_051],
+  chr11: [1_808_681_051, 1_943_767_673],
+  chr12: [1_943_767_673, 2_077_042_982],
+  chr13: [2_077_042_982, 2_191_407_310],
+  chr14: [2_191_407_310, 2_298_451_028],
+  chr15: [2_298_451_028, 2_400_442_217],
+  chr16: [2_400_442_217, 2_490_780_562],
+  chr17: [2_490_780_562, 2_574_038_003],
+  chr18: [2_574_038_003, 2_654_411_288],
+  chr19: [2_654_411_288, 2_713_028_904],
+  chr20: [2_713_028_904, 2_777_473_071],
+  chr21: [2_777_473_071, 2_824_183_054],
+  chr22: [2_824_183_054, 2_875_001_522],
+  chrX:  [2_875_001_522, 3_031_042_417],
+  chrY:  [3_031_042_417, 3_088_269_832],
+};
+
+const DEFAULT_CHROM = 'chr7';
+
+// Derived, not a second copy — the landing view and the selector cannot drift apart.
+const CHR7_DOMAIN: [number, number] = CHROM_DOMAINS[DEFAULT_CHROM];
 
 // End of chrY, NOT the tileset's full extent. That tileset carries 455 entries
 // totalling 3,209,286,105 — chrM plus ~430 alt/patch contigs after chrY. Zooming
@@ -79,14 +111,34 @@ export class HiglassViewer implements OnInit {
   // re-reading it, and HiGlass treats it as the same view rather than a new one.
   private readonly viewUid = shortUid();
 
+  readonly CHROMOSOMES = Object.keys(CHROM_DOMAINS);
+
+  /** Which chromosome the view is on. '' while showing the whole genome, so the
+   *  selector never claims a chromosome that is not what you are looking at. */
+  selectedChrom = signal<string>(DEFAULT_CHROM);
+
+  /** Sample panel open/closed — collapsing it hands its width to the map. */
+  panelOpen = signal(true);
+
+  showChrom(chrom: string): void {
+    const domain = CHROM_DOMAINS[chrom];
+    if (!domain) return;
+    this.selectedChrom.set(chrom);
+    this.embed?.zoomTo(this.viewUid, domain, domain);
+  }
+
   /** Zoom out to the whole genome — the trans / translocation overview. */
   showWholeGenome(): void {
+    this.selectedChrom.set('');
     this.embed?.zoomTo(this.viewUid, GENOME_DOMAIN, GENOME_DOMAIN);
   }
 
-  /** Back to the chr7 landing view. */
-  showLandingView(): void {
-    this.embed?.zoomTo(this.viewUid, CHR7_DOMAIN, CHR7_DOMAIN);
+  togglePanel(): void {
+    this.panelOpen.update(v => !v);
+    // HiGlass measures its container and will not re-fit on its own, so the map
+    // would keep its old width until the next real resize. Fire after the CSS
+    // width transition (200ms) so it measures the settled size, not a mid-animation one.
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 250);
   }
 
   // Metadata
@@ -144,6 +196,9 @@ export class HiglassViewer implements OnInit {
 
   selectSample(s: SampleMeta) {
     this.activeSampleId.set(s['AtlasID']);
+    // A rebuilt viewconf re-lands on initialXDomain, so the selector has to follow
+    // it back or it would show whatever chromosome the previous sample was left on.
+    this.selectedChrom.set(DEFAULT_CHROM);
     this.viewconf.set(this.buildViewconf(s['mcool_UUID']!, s['subcomp_UUID'] ?? ''));
   }
 
@@ -151,6 +206,7 @@ export class HiglassViewer implements OnInit {
     const mcool = this.inputMcool.trim();
     if (!mcool) return;
     this.activeSampleId.set(null);
+    this.selectedChrom.set(DEFAULT_CHROM);
     this.viewconf.set(this.buildViewconf(mcool, this.inputCalder.trim()));
   }
 

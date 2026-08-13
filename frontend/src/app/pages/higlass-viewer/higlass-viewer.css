@@ -3,18 +3,22 @@
   height: 100%;
 }
 
+/* Sits inside .viewer-header now rather than on its own line, which was costing
+   ~60px of height for a single link. Height is the dimension that limits a square
+   contact map, so it is worth reclaiming. */
 .viewer-back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0.5rem 0 0.9rem;
-  padding: 8px 14px;
-  border-radius: 12px;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 8px;
   background: rgba(59, 130, 246, 0.16);
   border: 1px solid rgba(96, 165, 250, 0.45);
   color: #bfdbfe;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
   text-decoration: none;
   transition: background 0.2s ease, transform 0.2s ease;
 }
@@ -24,10 +28,13 @@
   transform: translateX(-2px);
 }
 
+/* 60px sticky .topbar + 48px of .page-shell vertical padding (24px top and bottom).
+   The padding used to be unaccounted for, which made the document 100vh + 48px:
+   the page scrolled and the bottom of the map sat below the fold. */
 .viewer-shell {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 60px);
+  height: calc(100vh - 60px - 48px);
 }
 
 /* ── page header ─────────────────────────────────────────────────────── */
@@ -67,6 +74,7 @@
   flex: 1;
   min-height: 0;
   background: #ffffff;
+  position: relative;   /* anchors .panel-toggle */
 }
 
 /* ── left sample panel ───────────────────────────────────────────────── */
@@ -79,6 +87,53 @@
   background: var(--hg-surface, rgba(17, 18, 24, 0.97));
   border-right: 1px solid var(--hg-border, #2a2d3a);
   overflow: hidden;
+  transition: width 0.2s ease;
+}
+
+/* Collapsed: the map takes the width, since .matrix-wrapper is already flex: 1.
+   togglePanel() dispatches a resize afterwards — HiGlass measures its container
+   and will not re-fit on its own. */
+.sample-panel--collapsed {
+  width: 0;
+  border-right-color: transparent;
+}
+
+/* Anchored to .viewer-page, not the panel: at width 0 a child of the panel would
+   be invisible and there would be no way to reopen it. Sits at the panel's inner
+   edge and slides left with it. */
+.panel-toggle {
+  position: absolute;
+  top: 8px;
+  left: 244px;
+  z-index: 6;
+  transition: left 0.2s ease;
+
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--hg-border, #2a2d3a);
+  background: rgba(17, 18, 24, 0.92);
+  color: #c4c9e2;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.panel-toggle--collapsed { left: 8px; }
+
+.panel-toggle:hover { background: rgba(40, 42, 56, 0.95); }
+
+.view-scope-select {
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: #fff;
+  color: #111827;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .panel-header {
@@ -291,7 +346,9 @@
 .view-scope-bar {
   position: absolute;
   top: 10px;
-  left: 10px;
+  /* Clears .panel-toggle, which sits at left: 8px (22px wide) once the panel is
+     collapsed and .matrix-wrapper starts at x=0. */
+  left: 40px;
   z-index: 5;
 
   display: flex;

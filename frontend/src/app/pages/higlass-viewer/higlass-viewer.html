@@ -1,8 +1,9 @@
 <div class="viewer-shell">
 
-  <a routerLink="/visualize" class="viewer-back">← Back to Visualize</a>
-
+  <!-- Back link lives in the header row: on its own line it cost ~60px of height
+       for one link, and height is the dimension that limits a square contact map. -->
   <div class="viewer-header">
+    <a routerLink="/visualize" class="viewer-back">← Visualize</a>
     <span class="viewer-eyebrow">HiGlass Viewer</span>
     <span class="viewer-title">Hi-C Contact Maps</span>
     <span class="viewer-sub">Sample-level exploration with HiGlass</span>
@@ -10,8 +11,19 @@
 
   <div class="viewer-page">
 
-  <!-- Left panel: sample selector -->
-  <div class="sample-panel">
+  <button
+    type="button"
+    class="panel-toggle"
+    [class.panel-toggle--collapsed]="!panelOpen()"
+    (click)="togglePanel()"
+    [attr.aria-expanded]="panelOpen()"
+    [title]="panelOpen() ? 'Hide sample panel' : 'Show sample panel'">
+    {{ panelOpen() ? '‹' : '›' }}
+  </button>
+
+  <!-- Left panel: sample selector. Collapsible — its 270px is the only width the
+       map can reclaim without widening the page shell. -->
+  <div class="sample-panel" [class.sample-panel--collapsed]="!panelOpen()">
     <div class="panel-header">
       <span class="panel-title">Samples</span>
       <span class="panel-count">{{ filteredSamples().length }}</span>
@@ -95,7 +107,14 @@
     @if (viewconf()) {
       <div class="view-scope-bar">
         <span class="view-scope-label">View</span>
-        <button type="button" class="view-scope-btn" (click)="showLandingView()">chr7</button>
+        <select
+          class="view-scope-select"
+          [ngModel]="selectedChrom()"
+          (ngModelChange)="showChrom($event)"
+          aria-label="Chromosome">
+          <option value="" disabled>Whole genome</option>
+          <option *ngFor="let c of CHROMOSOMES" [value]="c">{{ c }}</option>
+        </select>
         <button type="button" class="view-scope-btn" (click)="showWholeGenome()">Whole genome</button>
       </div>
       <app-higlass-embed [viewconf]="viewconf()" />
