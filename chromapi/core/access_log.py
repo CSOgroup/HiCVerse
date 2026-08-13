@@ -42,14 +42,33 @@ def configure_access_log(level: int = logging.INFO) -> None:
 def client_ip(request: Request) -> str:
     """The real client IP rather than the proxy's.
 
-    chromapi sits behind Traefik, so `request.client.host` is always the proxy.
-    The original client is the leftmost `X-Forwarded-For` entry.
+    chromapi sits behind Traefik, so `request.client.host` is always the proxy and is
+    useless for identifying a caller — that is why anything per-client must come from
+    `X-Forwarded-For`.
+
+    Takes the **rightmost** entry, not the leftmost. XFF is a list appended to by each
+    hop, so the leftmost entry is whatever the *client* sent — fully attacker-controlled.
+    Using it meant the access log could be forged, and would have made any rate limit
+    keyed on it bypassable by rotating a header value.
+
+    The rightmost entry is the one written by the hop closest to us, i.e. Traefik, and
+    it is the actual TCP peer Traefik saw. This is correct whether Traefik appends to a
+    client-supplied XFF or replaces it outright, which is why it is preferred over
+    depending on that behaviour:
+
+        client sends:  X-Forwarded-For: 1.2.3.4          (a lie)
+        Traefik appends:                 1.2.3.4, 9.8.7.6
+                                                  ^^^^^^^ the real peer
+
+    This assumes exactly ONE proxy hop in front of chromapi. If a second reverse proxy
+    or a CDN is ever put in front of Traefik, the rightmost entry becomes that proxy and
+    this needs to skip a known number of trailing hops instead.
     """
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
     return request.client.host if request.client else "-"
 
 
