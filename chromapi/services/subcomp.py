@@ -9,10 +9,16 @@ from pathlib import Path
 import polars as pl
 
 from config import SUB_PQ
+from services.common import validate_chrom
 
 
 def _chrom_path(resolution: str, chrom: str) -> Path:
-    return Path(SUB_PQ) / resolution / f"{chrom}.parquet"
+    # Validate here rather than at each of the four entry points: this is the single
+    # choke point every subcomp read goes through, and `chrom` arrives from a bare
+    # `str = Query(...)` on /compartments, which is not constrained by FastAPI's
+    # path-segment rule. Without this, `chrom=../../jobs/<id>/pixels` resolved outside
+    # SUB_PQ and chr_subcomp_mat returned the whole file. `resolution` is a Literal.
+    return Path(SUB_PQ) / resolution / f"{validate_chrom(chrom)}.parquet"
 
 
 def _scan_ranks(path: Path) -> pl.LazyFrame:

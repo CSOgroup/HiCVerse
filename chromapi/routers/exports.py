@@ -4,6 +4,7 @@ Async chromosome-level export endpoints backed by Celery.
 Clients POST a request, poll the status endpoint, then download the result
 once the task reaches 'success'.
 """
+import re
 from pathlib import Path
 from celery.result import AsyncResult
 
@@ -17,6 +18,9 @@ from core.security import require_export_key
 from config import JOBS_DIR, CHR_EXPORT_LIMITS, PIXEL_EXPORT_LIMITS
 
 JOBS_DIR = Path(JOBS_DIR)
+
+# Matches uuid.uuid4().hex[:12] as minted in services/chromosome_export.py.
+EXPORT_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 router = APIRouter(tags=["exports"])
 
@@ -114,6 +118,16 @@ def get_export_status(task_id: str):
     ),
 )
 def download_export(export_id: str):
+    # Validate before the glob. `export_id` is interpolated into a glob *pattern*, where
+    # `*`, `?` and `[` are wildcards rather than data — so `GET /exports/*/download`
+    # expanded to `*_*.parquet` and returned matches[0], i.e. an arbitrary other caller's
+    # export, with no ID to guess.
+    #
+    # The format is `uuid.uuid4().hex[:12]` (services/chromosome_export.py) — a truncated
+    # hex string, NOT a parseable UUID, so uuid.UUID() would reject every real ID here.
+    if not EXPORT_ID_RE.fullmatch(export_id):
+        raise HTTPException(400, "Invalid export_id.")
+
     matches = list(JOBS_DIR.glob(f"*_{export_id}.parquet"))
 
     if not matches:

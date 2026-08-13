@@ -1,4 +1,5 @@
 import random
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -111,6 +112,31 @@ def get_band_ids_for_distance(max_bin_distance: int) -> list[int]:
     if max_bin_distance < 0:
         raise HTTPException(400, "max_bin_distance must be >= 0")
     return list(range(max_bin_distance + 1))
+
+
+# Chromosome names are interpolated into filesystem paths ({SUB_PQ}/{res}/{chrom}.parquet,
+# {PQ_DB}/{res}/{chrom}/group_NNN.parquet), so anything that is not a plain chromosome name
+# is a path-traversal primitive. Most callers happen to resolve `chrom` against the in-memory
+# bin table first and bail out before touching a path, but that is an accident of call order,
+# not a guarantee — /compartments passed the raw query value straight through, which made
+# `chrom=../../jobs/<id>/pixels` read an arbitrary parquet and return its whole contents.
+#
+# A regex rather than a bin-table lookup on purpose: it is stateless (usable from the worker
+# and from services that run before state.load()), it cannot be weakened by a bin table that
+# happens to contain an odd name, and it rejects the two characters that matter — `/` and `.`.
+# The `chr` prefix matches how the files are actually named on disk (available_subcomp_samples
+# globs `chr*.parquet`).
+CHROM_RE = re.compile(r"^chr[0-9A-Za-z]{1,5}$")
+
+
+def validate_chrom(chrom: str) -> str:
+    """Return `chrom` unchanged, or raise 400 if it is not a plain chromosome name.
+
+    Call this before any path is built from a caller-supplied chromosome.
+    """
+    if not isinstance(chrom, str) or not CHROM_RE.fullmatch(chrom):
+        raise HTTPException(400, f"Invalid chromosome name: {chrom!r}")
+    return chrom
 
 
 def grouped_parquet_path(
