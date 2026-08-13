@@ -93,6 +93,11 @@
   <!-- Right panel: HiGlass viewer -->
   <div class="matrix-wrapper">
     @if (viewconf()) {
+      <div class="view-scope-bar">
+        <span class="view-scope-label">View</span>
+        <button type="button" class="view-scope-btn" (click)="showLandingView()">chr7</button>
+        <button type="button" class="view-scope-btn" (click)="showWholeGenome()">Whole genome</button>
+      </div>
       <app-higlass-embed [viewconf]="viewconf()" />
     } @else {
       <div class="empty-state">

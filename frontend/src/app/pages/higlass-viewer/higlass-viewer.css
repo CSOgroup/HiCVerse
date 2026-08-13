@@ -283,6 +283,50 @@
   background: #ffffff;
 }
 
+/* Floated over the map rather than stacked above it: HiGlass sizes itself to its
+   container, and the embed fills .matrix-wrapper at height:100%, so a sibling bar
+   would push the canvas down and the overflow:hidden would clip it. Overlaying
+   leaves the container geometry untouched.
+   Top-LEFT because the heatmap's colorbar sits topRight. */
+.view-scope-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.view-scope-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.view-scope-btn {
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: none;
+  background: var(--hg-accent, #a855f7);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.view-scope-btn:hover { opacity: 0.85; }
+
 .empty-state {
   position: absolute;
   inset: 0;

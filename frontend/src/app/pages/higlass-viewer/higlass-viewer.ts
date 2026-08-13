@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -23,6 +23,35 @@ function shortUid(): string {
   return Math.random().toString(36).slice(2, 14).padEnd(12, '0');
 }
 
+// HiGlass works in cumulative genome coordinates, so a chromosome is addressed by
+// its running offset. Both constants below were verified against the actual
+// chromsizes tileset this viewconf loads (hg38chromsizes, NyITQvZsS_mOFNlz5C2LJg):
+// it orders chr1..chr22,X,Y first, putting chr7 at 1,232,004,303 + 159,345,973.
+const CHR7_DOMAIN: [number, number]   = [1_232_004_303, 1_391_350_276];
+
+// End of chrY, NOT the tileset's full extent. That tileset carries 455 entries
+// totalling 3,209,286,105 — chrM plus ~430 alt/patch contigs after chrY. Zooming
+// to the full extent would squeeze the real chromosomes into 96% of the width and
+// leave a dead tail of contigs that hold no contacts. Stopping at chrY is
+// deliberate; do not "correct" this to the larger number.
+const GENOME_DOMAIN: [number, number] = [0, 3_088_269_832];
+
+// Why chr7 and not the whole genome, which is what this used to open on:
+//
+//   - Genome-wide is ~2.6 Mb/px at typical widths, so HiGlass serves the 2.5M-10M
+//     zoom level and you see chromosome blocks — none of the compartment structure
+//     the atlas is about. One chromosome is ~133 kb/px, which lands on the
+//     100k-250k level where the A/B checkerboard is the dominant signal, and it is
+//     the same scale at which the CALDER subcomp track annotates the map.
+//   - It holds across the cohort: contact depth spans three orders of magnitude
+//     (3.3M to 4.4B cis contacts), and compartments survive even the shallowest
+//     sample. Anything finer — a TAD-scale window — is noise below ~100M.
+//   - 11 of 794 samples carry no trans contacts, and those rendered as an almost
+//     empty grid genome-wide. At chromosome scale every sample looks right.
+//
+// chr7 rather than any other: region-compare and rank-profile already default to
+// it, so the tools now agree with each other.
+
 @Component({
   selector: 'app-higlass-viewer',
   standalone: true,
@@ -42,6 +71,23 @@ export class HiglassViewer implements OnInit {
   // Viewer
   viewconf = signal<object | null>(null);
   activeSampleId = signal<string | null>(null);
+
+  @ViewChild(HiglassEmbedComponent) private embed?: HiglassEmbedComponent;
+
+  // Stable for the lifetime of the page. The viewconf is rebuilt on every sample
+  // switch, but reusing one uid means the zoom controls keep working without
+  // re-reading it, and HiGlass treats it as the same view rather than a new one.
+  private readonly viewUid = shortUid();
+
+  /** Zoom out to the whole genome — the trans / translocation overview. */
+  showWholeGenome(): void {
+    this.embed?.zoomTo(this.viewUid, GENOME_DOMAIN, GENOME_DOMAIN);
+  }
+
+  /** Back to the chr7 landing view. */
+  showLandingView(): void {
+    this.embed?.zoomTo(this.viewUid, CHR7_DOMAIN, CHR7_DOMAIN);
+  }
 
   // Metadata
   allSamples = signal<SampleMeta[]>([]);
@@ -213,7 +259,8 @@ export class HiglassViewer implements OnInit {
       editable: true,
       trackSourceServers: [srv],
       views: [{
-        uid: shortUid(),
+        // Kept so the zoom controls can address this view after mount.
+        uid: this.viewUid,
         tracks: {
           top:     topTracks,
           left:    leftTracks,
@@ -223,8 +270,9 @@ export class HiglassViewer implements OnInit {
           whole:   [],
           gallery: [],
         },
-        initialXDomain: [0, 3088269832],
-        initialYDomain: [0, 3088269832],
+        // Square: it is a symmetric contact map.
+        initialXDomain: CHR7_DOMAIN,
+        initialYDomain: CHR7_DOMAIN,
         layout: { w: 12, h: 12, x: 0, y: 0, moved: false, static: false },
       }],
       zoomLocks:       { locksByViewUid: {}, locksDict: {} },
