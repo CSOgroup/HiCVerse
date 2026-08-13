@@ -263,6 +263,19 @@ services:
     environment:
       - "HIGLASS_SERVER_BASE_DIR=/data"
       - "WORKERS=${HG_WORKERS:-4}"
+      # Traefik routes /hg here and strips the prefix (strip-hg), so Django sees
+      # /api/v1/... and has no idea it is mounted under one. Every absolute URL it
+      # generates therefore omits /hg — including the APPEND_SLASH redirect, which is
+      # the one that breaks the viewer:
+      #
+      #   GET /hg/api/v1/tileset_info?d=X   ->  301 Location: /api/v1/tileset_info/?d=X
+      #                                          ^ no /hg, so the browser follows it to
+      #                                            chromapi's router and gets a 404.
+      #
+      # FORCE_SCRIPT_NAME (set from APP_BASEPATH in settings.py) is exactly the knob for
+      # living behind a prefix-stripping proxy: URL *resolution* still uses the stripped
+      # path, while generated URLs and redirects get the prefix back.
+      - "APP_BASEPATH=${HG_BASEPATH:-/hg}"
       # Required — settings.py refuses to start without it. It used to default to a
       # random per-process value, so each of the WORKERS gunicorn processes signed with
       # a different key. Any value works as long as it is stable; generate once with
