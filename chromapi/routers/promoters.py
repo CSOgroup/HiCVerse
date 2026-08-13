@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.errors import internal_error
 from core.security import require_read_key
 from state import AppState, get_app_state, state
 from services import promoters
@@ -70,7 +71,7 @@ async def query_promoters_high_res(
         return r.to_dicts()
 
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise internal_error(e, "promoter_contacts")
 
 @router.get(
     "/query_promoter_profile",
@@ -156,7 +157,7 @@ async def query_promoter_profile(
         raise
 
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise internal_error(e, "promoter_profile")
 
 @router.get(
     "/query_promoter_heatmap",
@@ -261,7 +262,7 @@ async def query_promoter_heatmap(
         raise
 
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise internal_error(e, "promoter_heatmap")
 
 
 @router.get(

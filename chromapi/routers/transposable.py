@@ -3,6 +3,7 @@ Endpoints for querying intact L1 transposable element contact profiles.
 """
 from fastapi import APIRouter, HTTPException, Query, Depends
 from core.limits import light_semaphore, run_guarded
+from core.errors import internal_error
 
 from config import MAX_PIXEL_QUERY_SIZE
 from state import AppState, get_app_state
@@ -91,7 +92,7 @@ async def query_l1intact_profile(
         raise
 
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise internal_error(e, "transposable_profile")
 
 
 @router.get(

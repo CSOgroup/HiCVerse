@@ -12,6 +12,7 @@ Both queue a Celery job and stream results as Parquet:
 Gated by require_export_key (web UI is same-origin exempt; external callers need a key
 when EXPORT_API_KEYS is set). The group is hard-capped at MAX_PIXEL_EXPORT_SAMPLES.
 """
+import logging
 from pathlib import Path
 import shutil
 import uuid
@@ -29,6 +30,8 @@ from core.security import require_export_key
 from config import JOBS_DIR, MAX_BEDPE_BYTES, MAX_PIXEL_EXPORT_SAMPLES, PIXEL_EXPORT_LIMITS
 from models.common import Resolution
 from models.pixel_export import PixelRegionExportRequest
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -148,8 +151,13 @@ async def export_pixels_loops(
         shutil.rmtree(job_dir, ignore_errors=True)
         raise
     except ValueError as e:
+        # read_and_validate_bedpe raises HTTPException with its own authored messages
+        # (handled above) — a ValueError here comes from the Polars CSV parse, so its
+        # text echoes the uploaded file's contents and the temp path back to the caller.
+        # Still a 400, because the caller's file is genuinely at fault.
         shutil.rmtree(job_dir, ignore_errors=True)
-        raise HTTPException(400, str(e))
+        logger.info("BEDPE parse failed for job %s: %s", job_id, e)
+        raise HTTPException(400, "Could not parse the uploaded file as tab-separated BEDPE.")
 
     pixel_loop_export_task.apply_async(
         args=[job_id, str(input_path), ids, chrom, resolution],
@@ -171,7 +179,9 @@ def get_pixel_export_status(job_id: str):
             "download_url": f"/api/v1/exports/pixels/{job_id}/download",
         }
     elif task.failed():
-        response["error"] = str(task.result)
+        # See the note in routers/exports.py — the worker's exception text names paths.
+        logger.error("pixel export %s failed: %s", job_id, task.result)
+        response["error"] = "Export failed. The error has been logged."
     return response
 
 

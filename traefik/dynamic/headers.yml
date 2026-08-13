@@ -36,7 +36,15 @@ http:
         # Wiring it through angular.json's `scripts` array drops the unpkg dependency
         # entirely, lets script-src go back to 'self', and removes a third-party
         # supply-chain exposure on a public site.
-        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
+        #
+        # base-uri and frame-ancestors are NOT covered by default-src, so without them
+        # an injected <base> tag can re-point every relative URL on the page, and
+        # framing is governed only by the legacy X-Frame-Options above.
+        #
+        # img-src deliberately has no third-party host: the CC BY badge that used to be
+        # fetched from mirrors.creativecommons.org (and was silently blocked by this
+        # policy) is now vendored into assets/.
+        contentSecurityPolicy: "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
         customResponseHeaders:
           Cross-Origin-Opener-Policy: "same-origin"
           Cross-Origin-Resource-Policy: "same-origin"

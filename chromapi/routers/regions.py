@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from core.limits import light_semaphore, heavy_semaphore, run_guarded
 from core.cache import cached_json, make_key
+from core.errors import internal_error
 from core.security import require_read_key
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
@@ -84,7 +85,7 @@ async def region_query(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Internal error: {str(e)}")
+        raise internal_error(e, "regionSlice")
 
 
 @router.get(
@@ -201,7 +202,7 @@ async def compare_groups(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Internal error: {str(e)}")
+        raise internal_error(e, "compare_groups")
 
 
 @router.post(
@@ -238,4 +239,4 @@ async def pixel_neighborhood_query(request: PixelNeighborhoodRequest):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Internal error: {str(e)}")
+        raise internal_error(e, "pixel_neighborhood")

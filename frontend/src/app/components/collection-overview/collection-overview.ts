@@ -7,6 +7,7 @@ import { AfterViewInit,
   SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } from 'd3';
+import { escapeHtml } from '../shared/escape-html';
 
 type MapRow = {
   [key: string]: any;
@@ -258,7 +259,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
         select(this).attr('fill', '#c084fc');
         tooltip
           .style('opacity', 1)
-          .html(`<strong>${d.label}</strong><br/>Count: ${d.value}`);
+          .html(`<strong>${escapeHtml(d.label)}</strong><br/>Count: ${d.value}`);
       })
       .on('mousemove', event => {
         tooltip

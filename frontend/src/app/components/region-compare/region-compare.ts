@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range, scaleLinear, select } from 'd3';
 
 import { drawGeneTrack, drawRankBand } from '../shared/genomic-tracks';
+import { escapeHtml } from '../shared/escape-html';
 
 type Palette = 'rdbu' | 'hicverse';
 const PALETTES: Palette[] = ['rdbu', 'hicverse'];
@@ -508,8 +509,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
         const valStr = cell.log2_median !== null ? cell.log2_median.toFixed(3) : '0 (no data)';
         tooltip.style('display', 'block').html(
-          `<b style="color:#a78bfa">${grpLabel}</b><br>` +
-          `${chrom}:${mbF(cell.start1)}–${mbF(cell.end1)} × ${mbF(cell.start2)}–${mbF(cell.end2)}<br>` +
+          `<b style="color:#a78bfa">${escapeHtml(grpLabel)}</b><br>` +
+          `${escapeHtml(chrom)}:${mbF(cell.start1)}–${mbF(cell.end1)} × ${mbF(cell.start2)}–${mbF(cell.end2)}<br>` +
           `dist: ${cell.dist} bins &nbsp; log₂ KR OE: ${valStr}<br>contacts: ${cell.n_contacts} | samples: ${cell.n_samples}`
         );
         const r = el.getBoundingClientRect();
@@ -622,7 +623,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const fmt = (v: number | null) => v !== null ? v.toFixed(3) : 'n/a';
         tooltip.style('display', 'block').html(
           `<b style="color:#a78bfa">A − B diff</b><br>` +
-          `${chrom}:${mbF(s1)} × ${mbF(s2)}<br>` +
+          `${escapeHtml(chrom)}:${mbF(s1)} × ${mbF(s2)}<br>` +
           `A: ${fmt(cell.aVal)} &nbsp; B: ${fmt(cell.bVal)}<br>` +
           `diff: <b>${fmt(cell.diff)}</b>`
         );

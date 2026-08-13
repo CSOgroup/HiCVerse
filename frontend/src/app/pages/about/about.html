@@ -142,7 +142,10 @@
     </div>
     <article class="license-card">
       <div class="license-icon">
-        <img src="https://mirrors.creativecommons.org/presskit/buttons/88x31/svg/by.svg"
+        <!-- Self-hosted: the CSP is img-src 'self' data:, so the badge fetched from
+             mirrors.creativecommons.org was silently blocked in production. Vendored
+             rather than added to the CSP — one fewer third-party host on a public page. -->
+        <img src="assets/cc-by-88x31.svg"
              alt="Creative Commons BY 4.0" height="36" />
       </div>
       <div class="license-text">
