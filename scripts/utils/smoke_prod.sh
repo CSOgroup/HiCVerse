@@ -35,6 +35,19 @@ done
 
 HOST="${BASE#https://}"; HOST="${HOST#http://}"; HOST="${HOST%%/*}"
 
+# Send an Origin matching the target, so requests take the same-origin exemption in
+# core/security.py the way the web UI does. Without it, any deployment that actually
+# sets EXPORT_API_KEYS answers 401 to every gated endpoint and the interesting checks
+# below cannot run at all — which is exactly what happens on the dev stack.
+CURL_OPTS+=(-H "Origin: ${BASE}")
+
+# Whether to expect the production overlay. docker-compose.prod.yml is what adds TLS,
+# the :80->:443 redirect and secure-headers@file; the base compose (dev, plain HTTP on
+# :8080) has none of them, so asserting them against dev reports four failures that
+# describe the deployment mode rather than a defect.
+PROD_EDGE=1
+[[ "$BASE" == http://* ]] && PROD_EDGE=0
+
 pass=0; fail=0; skip=0
 ok()   { printf '  \033[32mPASS\033[0m  %s\n' "$1"; pass=$((pass+1)); }
 bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; [[ -n "${2:-}" ]] && printf '        %s\n' "$2"; fail=$((fail+1)); }
@@ -139,6 +152,10 @@ esac
 
 # --- stage 3a / TLS: edge behaviour -------------------------------------------
 head_ "Edge — redirect and headers"
+if [[ "$PROD_EDGE" -eq 0 ]]; then
+    note "plain-HTTP target: the prod overlay is not loaded, so TLS, the redirect and"
+    note "secure-headers@file are absent by design. Skipping those assertions."
+fi
 if [[ "$BASE" == https://* ]]; then
     rc=$(curl "${CURL_OPTS[@]}" -o /dev/null -w '%{http_code}' "http://${HOST}/" 2>/dev/null || echo 000)
     case "$rc" in
@@ -150,7 +167,10 @@ fi
 
 H=$(hdrs /)
 for h in strict-transport-security content-security-policy x-content-type-options; do
-    grep -q "^$h:" <<<"$H" && ok "header $h present" || bad "header $h MISSING" "secure-headers@file is not applied"
+    if grep -q "^$h:" <<<"$H"; then ok "header $h present"
+    elif [[ "$PROD_EDGE" -eq 0 ]]; then note "header $h absent (expected without the prod overlay)"
+    else bad "header $h MISSING" "secure-headers@file is not applied"
+    fi
 done
 
 csp=$(grep '^content-security-policy:' <<<"$H")
