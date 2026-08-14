@@ -90,6 +90,24 @@ services:
       - "TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}"
       # Per-query cap for metadata-selected pixel exports (UI reads it via /exports/limits).
       - "MAX_PIXEL_EXPORT_SAMPLES=${MAX_PIXEL_EXPORT_SAMPLES:-200}"
+      # Per-resolution pixel-export caps. config.py calls these env-overridable and the
+      # UI advertises them via /exports/limits, but they were never forwarded — so the
+      # documented override silently did nothing. Empty = the config.py defaults
+      # (794 / 400 / 200).
+      - "PIXEL_EXPORT_LIMIT_100KBP=${PIXEL_EXPORT_LIMIT_100KBP:-}"
+      - "PIXEL_EXPORT_LIMIT_50KBP=${PIXEL_EXPORT_LIMIT_50KBP:-}"
+      - "PIXEL_EXPORT_LIMIT_10KBP=${PIXEL_EXPORT_LIMIT_10KBP:-}"
+      # BEDPE upload ceiling (bytes). Keep at or below the Traefik hv-bodylimit above,
+      # or the edge rejects with 413 before the app's own message is reached.
+      - "MAX_BEDPE_BYTES=${MAX_BEDPE_BYTES:-}"
+      # Response-cache TTL in seconds; empty = 900.
+      - "CACHE_TTL_DEFAULT=${CACHE_TTL_DEFAULT:-}"
+      # Home-page updates feed. Empty = META_DIR/updates.json.
+      - "UPDATES_FILE=${UPDATES_FILE:-}"
+      # mcool file-attribute table. deploy_release2_to_vm.org tells you to set this on the
+      # VM to silence the "FILE_ATT stays None" startup warning — advice that did nothing
+      # until now, because the variable never reached the container.
+      - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -100,6 +118,9 @@ services:
       - "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}"
       - "COMPLETION_MODEL=${COMPLETION_MODEL:-}"
       - "COMPLETION_DAILY_LIMIT=${COMPLETION_DAILY_LIMIT:-}"
+      # Exercise the completion flow without an Anthropic key (and without spending
+      # anything): is_available() returns true and a canned result is returned.
+      - "COMPLETION_DRY_RUN=${COMPLETION_DRY_RUN:-}"
       # Per-IP daily caps, Redis-backed so they survive restarts (core/ratelimit.py).
       - "COMPLETION_PER_IP_DAILY=${COMPLETION_PER_IP_DAILY:-20}"
       - "SUBMISSION_PER_IP_DAILY=${SUBMISSION_PER_IP_DAILY:-10}"
@@ -233,8 +254,11 @@ services:
       # long enough to fill a disk.
       - "JOBS_TTL_HOURS=${JOBS_TTL_HOURS:-24}"
       - "JOBS_MAX_GB=${JOBS_MAX_GB:-50}"
-      # Must match chromapi — the worker reads the same metadata tables.
+      # Must match chromapi — the worker reads the same metadata tables. state.load()
+      # runs in each worker process (worker.py), so a divergence here means the API and
+      # the worker disagree about which atlas they are serving.
       - "META_DIR=${META_DIR:-}"
+      - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
       # S3 access for chromosome/pixel export tasks — must match chromapi, or the
       # worker falls back to the (empty) local /data/parquet_database.

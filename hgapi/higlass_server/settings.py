@@ -103,11 +103,25 @@ if not SECRET_KEY:
         "and CSRF signing across gunicorn workers."
     )
 
+def as_bool(value) -> bool:
+    """Interpret a setting that may arrive as a string, a bool, or absent.
+
+    get_setting() returns the *raw* value: a Python default when nothing is configured,
+    but a plain string when it comes from the environment. So `FLAG=False` in an env file
+    is the five-character string "False", which is truthy — the setting reads as ON when
+    it was written to be OFF. Nothing warns; the flag simply means the opposite.
+
+    Every boolean read through get_setting must go through this. The ones that matter are
+    DEBUG and the two upload gates below, where inverting the value is a security change
+    rather than an inconvenience.
+    """
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 # SECURITY WARNING: don't run with debug turned on in production!
-#
-# get_setting returns the raw *string* from the environment, so `DEBUG=False` in an env
-# file would have evaluated truthy and turned debug on in production. Parse explicitly.
-DEBUG = str(get_setting('DEBUG', 'False')).strip().lower() in ('1', 'true', 'yes', 'on')
+DEBUG = as_bool(get_setting('DEBUG', 'False'))
 
 # Was ['*'], which disables Django's Host validation entirely — the one control that stops
 # Host-header poisoning of absolute URLs and redirects. That matters more here than usual
@@ -342,8 +356,13 @@ USE_TZ = True
 # and mounted, so the public write API (upload / register_url / link_tile / viewconf POST)
 # is not needed and is closed by default. Override via env only if a trusted uploader is
 # ever added.
-UPLOAD_ENABLED = get_setting('UPLOAD_ENABLED', False)
-PUBLIC_UPLOAD_ENABLED = get_setting('PUBLIC_UPLOAD_ENABLED', False)
+# These two gate every DRF write view (tilesets/views.py). Parsed through as_bool because
+# get_setting hands back the raw environment string: UPLOAD_ENABLED=False in an env file
+# used to evaluate truthy and ENABLE uploads — the exact opposite of what was written, and
+# precisely what someone does while trying to be explicit about hardening. Safe until now
+# only because neither variable was set anywhere, so the Python False default applied.
+UPLOAD_ENABLED = as_bool(get_setting('UPLOAD_ENABLED', False))
+PUBLIC_UPLOAD_ENABLED = as_bool(get_setting('PUBLIC_UPLOAD_ENABLED', False))
 
 SNIPPET_MAT_MAX_OUT_DIM = get_setting('SNIPPET_MAT_MAX_OUT_DIM', 512)
 SNIPPET_MAT_MAX_DATA_DIM = get_setting('SNIPPET_MAT_MAX_DATA_DIM', 4096)
