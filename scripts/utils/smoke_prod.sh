@@ -54,8 +54,17 @@ bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; [[ -n "${2:-}" ]] && printf 
 note() { printf '  \033[33mNOTE\033[0m  %s\n' "$1"; skip=$((skip+1)); }
 head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
-# status <path> -> HTTP code ("000" if unreachable)
-status() { curl "${CURL_OPTS[@]}" -o /dev/null -w '%{http_code}' "${BASE}$1" 2>/dev/null || echo 000; }
+# status <path> [timeout] -> HTTP code, or "000" if the request never completed.
+# The `|| echo 000` idiom is wrong here and produced "000000": curl -w already prints
+# 000 on a failed request AND exits non-zero, so the fallback appended a second one.
+status() {
+    local extra=()
+    [[ -n "${2:-}" ]] && extra=(--max-time "$2")
+    local code
+    code=$(curl "${CURL_OPTS[@]}" "${extra[@]}" -o /dev/null -w '%{http_code}' "${BASE}$1" 2>/dev/null) || true
+    [[ -z "$code" ]] && code=000
+    printf '%s' "$code"
+}
 # hdrs <path> -> response headers, lowercased
 hdrs()   { curl "${CURL_OPTS[@]}" -sI "${BASE}$1" 2>/dev/null | tr 'A-Z' 'a-z'; }
 # body <path> -> first 2 kB of the response body
@@ -107,12 +116,36 @@ case "$glob" in
     *)   bad "export glob wildcard -> $glob" "expected 400" ;;
 esac
 
-good_chrom=$(status "/api/v1/compartments/chrom?chrom=chr1&resolution=50kbp")
-[[ "$good_chrom" =~ ^(200|404)$ ]] \
-    && ok "valid chrom still accepted -> $good_chrom" \
-    || bad "valid chrom -> $good_chrom" "the validator may be too strict"
+# Counterpart to the traversal probe: prove the validator did not become so strict that
+# it rejects real input. Given a longer timeout than the rest — this returns a whole
+# chromosome's subcompartment matrix and legitimately takes tens of seconds on a cold
+# cache, which is slowness, not a hardening defect.
+good_chrom=$(status "/api/v1/compartments/chrom?chrom=chr1&resolution=50kbp" 120)
+case "$good_chrom" in
+    200|404) ok "valid chrom still accepted -> $good_chrom" ;;
+    000)     note "valid chrom -> timed out (heavy query, not a validation failure)" ;;
+    400)     bad "valid chrom -> 400" "the chrom validator is rejecting legitimate input" ;;
+    *)       note "valid chrom -> $good_chrom" ;;
+esac
 
 # --- stage 1: admin surface unrouted -----------------------------------------
+# Django's ALLOWED_HOSTS rejects an unlisted Host with a 400 *before any view runs*, so
+# every tile request fails while the frontend and chromapi are perfectly healthy — the
+# site looks fine and only HiGlass is broken. Worth calling out by name, because a
+# generic "/hg returned 400" sent us chasing the tile server, the registry, SRI and the
+# viewconf before we looked at the Host header.
+#
+# The subtlety in production: USE_X_FORWARDED_HOST=True means Django validates the
+# X-Forwarded-Host the *load balancer* sends, which need not equal the address bar.
+head_ "Django ALLOWED_HOSTS"
+hg_probe=$(status /hg/api/v1/tilesets/)
+if [[ "$hg_probe" == "400" ]] && grep -qi 'bad request' <<<"$(body /hg/api/v1/tilesets/)"; then
+    bad "/hg returns 400 Bad Request for Host '${HOST}'" \
+        "DisallowedHost: add this hostname to HG_ALLOWED_HOSTS and recreate higlass-api. Behind a proxy, list the Host it forwards (X-Forwarded-Host), not the one in the browser."
+else
+    ok "Host '${HOST}' is accepted by Django (no DisallowedHost 400)"
+fi
+
 head_ "Stage 1 — admin surface"
 tiles_body=$(body /hg/api/v1/tilesets/)
 if is_spa "$tiles_body"; then
