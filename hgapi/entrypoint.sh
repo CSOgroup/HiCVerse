@@ -1,7 +1,16 @@
 #!/bin/bash
 set -e
 
-mkdir -p /data/log /data/media
+# db.sqlite3 and log/hgs.log live under BASE_DIR, which is a writable local volume
+# (/state). /data is the read-only NAS holding the tile datafiles — never mkdir into
+# it: on a read-only CIFS mount that aborts the entrypoint under `set -e`, and the
+# directories it wanted are already there anyway.
+#
+# Django's logging.FileHandler does not create parent directories, so log/ must exist
+# before manage.py runs — otherwise the first thing that happens is a crash in
+# django.setup() with "Unable to configure handler 'file'".
+STATE_DIR="${HIGLASS_SERVER_BASE_DIR:-/data}"
+mkdir -p "$STATE_DIR/log"
 
 cd /higlass-server
 

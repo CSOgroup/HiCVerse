@@ -60,6 +60,10 @@ hgapi/viewconfs/
 hgapi/output_tilesets.txt
 hgapi/data_nas/
 hgapi/tmp/
+# Writable higlass state: db.sqlite3 (the tile registry) + log/. Local disk by
+# design — the NAS holding the tile datafiles is exported read-only, and SQLite
+# must not live on CIFS. Never commit the registry.
+hgapi/state/
 
 # Host-specific ops glue (NAS host / AD domain / username) — keep local
 # Archived code
