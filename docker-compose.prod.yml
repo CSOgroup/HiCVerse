@@ -33,6 +33,15 @@ services:
       # The base compose does not set this; the dynamic directory is what supplies
       # secure-headers and the TLS store.
       - "--providers.file.directory=/etc/traefik/dynamic"
+      # watch defaults to FALSE, which quietly breaks the deploy path for anything in
+      # that directory. deploy-prod.sh runs `up --build -d`; the frontend gets rebuilt
+      # and recreated, but traefik's image and command are unchanged and compose does
+      # not recreate a container just because a bind-mounted file changed. So an edit
+      # to headers.yml or tls.yml is pulled by git, appears correct on disk, and is
+      # never read — you redeploy, verify the file, and see the old policy still being
+      # served. Watching the directory makes the file the source of truth it is meant
+      # to be, and costs one inotify watch.
+      - "--providers.file.watch=true"
       # Access log — must be restated here. `command` is REPLACED across compose files,
       # not merged, so anything added to the base command is silently dropped in
       # production unless it also appears in this list. See the note above.
