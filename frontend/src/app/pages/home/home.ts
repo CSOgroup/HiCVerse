@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, signal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
-import { NgIf, NgFor } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
@@ -40,7 +40,7 @@ type UniversePoint = UniverseRow & {
 @Component({
     selector: 'app-home',
     standalone: true,
-    imports: [NgIf, NgFor, RouterLink],
+    imports: [NgIf, RouterLink],
     templateUrl: './home.html',
     styleUrl: './home.css'
 })

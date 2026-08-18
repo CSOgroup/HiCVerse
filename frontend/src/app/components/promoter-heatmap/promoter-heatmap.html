@@ -19,7 +19,13 @@
         [value]="userMaxAbs ?? autoMaxAbs"
         (input)="onRangeInput($event)"
       />
-      <button class="range-reset" *ngIf="userMaxAbs !== null" (click)="resetRange()">auto</button>
+      <!-- @if, not *ngIf: this component declares no imports, so NgIf was never
+           available and the desugared <ng-template> was simply never instantiated —
+           the button did not render at all, leaving resetRange() unreachable and no
+           way back to auto-scaling once the slider had been touched. -->
+      @if (userMaxAbs !== null) {
+        <button class="range-reset" (click)="resetRange()">auto</button>
+      }
     </div>
   </div>
   <div #chart class="heatmap-chart"></div>
