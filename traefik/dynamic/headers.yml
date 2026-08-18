@@ -37,6 +37,36 @@ http:
         # entirely, lets script-src go back to 'self', and removes a third-party
         # supply-chain exposure on a public site.
         #
+        # 'unsafe-eval' in script-src: HiGlass genuinely cannot run without it, and its
+        # absence is what produced the blank viewer in production — the map never rendered
+        # and nothing surfaced to the user. Two independent code paths need string-to-code
+        # evaluation, so allowing one library's workaround is not enough:
+        #
+        #   pixi.js@5.3.12 — ShaderSystem.systemCheck() runs a `new Function` probe and
+        #     *throws* "Current environment does not allow unsafe-eval, please use
+        #     @pixi/unsafe-eval module to enable support." before a renderer is ever built.
+        #     It also generates its uniform-sync functions with
+        #     `new Function("ud","uv","renderer","syncData", …)` — core rendering, not a
+        #     dead path.
+        #
+        #   higlass@1.13.6 — bundles ajv, which compiles validators via
+        #     `new Function("self","RULES","formats", …)` on every viewconf load, plus
+        #     ndarray/cwise constructor codegen for tile arrays.
+        #
+        # @pixi/unsafe-eval@5.3.12 was evaluated as a way to keep 'unsafe-eval' out: its UMD
+        # build self-installs against window.PIXI and no-ops ShaderSystem.systemCheck. It was
+        # rejected because it only reaches pixi — hglib.js contains no ShaderSystem reference
+        # (it consumes pixi as an external global), so the shim cannot touch ajv or ndarray
+        # and the viewer would still die on the first viewconf.
+        #
+        # The cost, stated plainly: 'unsafe-inline' is already present above, and that permits
+        # arbitrary injected <script> — a strictly larger XSS primitive than 'unsafe-eval',
+        # which only lets already-executing script turn strings into code. Everything in this
+        # policy doing the real work — the script/style host allowlist, connect-src, base-uri,
+        # frame-ancestors, img-src with no third-party host — is unchanged. This directive
+        # cannot be dropped while HiGlass 1.13.6 is the viewer; self-hosting the libraries
+        # (deferred, above) removes the unpkg dependency but not this.
+        #
         # base-uri and frame-ancestors are NOT covered by default-src, so without them
         # an injected <base> tag can re-point every relative URL on the page, and
         # framing is governed only by the legacy X-Frame-Options above.
@@ -44,7 +74,7 @@ http:
         # img-src deliberately has no third-party host: the CC BY badge that used to be
         # fetched from mirrors.creativecommons.org (and was silently blocked by this
         # policy) is now vendored into assets/.
-        contentSecurityPolicy: "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
+        contentSecurityPolicy: "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data:; connect-src 'self' https://higlass.io; worker-src 'self' blob:"
         customResponseHeaders:
           Cross-Origin-Opener-Policy: "same-origin"
           Cross-Origin-Resource-Policy: "same-origin"
