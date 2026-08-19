@@ -190,8 +190,10 @@ erroring. Verify them per host.
 1. Land originals under an accession-named directory grouped by source
    (`4DN` / `ENCODE` / `NCBI` / `other`).
 2. Assign an AtlasID in the curation table; `ChromAPI_ID` follows from it.
-3. Create the `SCA#####.*` symlink view rather than renaming originals — the
-   `Symlink_*.sh` scripts regenerate these idempotently.
+3. Create the `SCA#####.*` symlink view rather than renaming originals — the view is
+   regenerated idempotently, so rebuilding it is always safe. The `Symlink_*.sh` helpers
+   that used to produce it were retired from the repo; recover them from git history if
+   the old behaviour is needed.
 4. Keep release trees disjoint (§1).
 5. Derived per-sample features go under `<release>/features/<feature>/`, one file
    or directory per AtlasID. Cohort-wide products go under `<release>/processed/`.
