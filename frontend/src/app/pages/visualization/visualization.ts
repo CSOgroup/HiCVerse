@@ -200,7 +200,7 @@ export class VisualizationComponent implements OnInit {
       return typeof v === 'number' && Number.isFinite(v) && v >= floor;
     }
 
-    /** Is the rail relevant at all?
+    /** Is the strip relevant at all?
      *
      * Only the cohort tools resolve a sample group server-side, so the floor has nothing
      * to act on anywhere else. On the tool gallery (activeTool null) and on the
@@ -208,12 +208,6 @@ export class VisualizationComponent implements OnInit {
      * single sample — it would be a control with no effect, so it is not rendered.
      */
     showCisRail = computed(() => this.activeTool() !== null);
-
-    /** Folded by default: it is a qualifier on a query, not the query itself, and an
-     *  always-open panel competes with the filters it is meant to annotate. */
-    cisRailOpen = signal(false);
-
-    toggleCisRail() { this.cisRailOpen.update(v => !v); }
 
     /** Per-group effect of the current floor, limited to the groups the open tool
      *  actually queries.

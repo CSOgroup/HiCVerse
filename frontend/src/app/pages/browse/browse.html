@@ -17,7 +17,7 @@
       <span class="tool-mini" aria-hidden="true" [ngSwitch]="s.key">
 
         <!-- Collection in numbers: bar chart -->
-        <svg *ngSwitchCase="'numbers'" viewBox="0 0 140 80" preserveAspectRatio="none">
+        <svg *ngSwitchCase="'numbers'" viewBox="0 0 140 80">
           <rect x="14" y="40" width="16" height="30" rx="2" fill="#9333ea"></rect>
           <rect x="36" y="26" width="16" height="44" rx="2" fill="#d946ef"></rect>
           <rect x="58" y="14" width="16" height="56" rx="2" fill="#ff8f6b"></rect>
@@ -27,7 +27,7 @@
         </svg>
 
         <!-- Explore & download: table rows with a download arrow -->
-        <svg *ngSwitchCase="'explore'" viewBox="0 0 140 80" preserveAspectRatio="none">
+        <svg *ngSwitchCase="'explore'" viewBox="0 0 140 80">
           <rect x="10" y="10" width="120" height="10" rx="2" fill="rgba(168,85,247,0.45)"></rect>
           <rect x="10" y="26" width="120" height="8" rx="2" fill="rgba(255,255,255,0.13)"></rect>
           <rect x="10" y="40" width="120" height="8" rx="2" fill="rgba(255,255,255,0.13)"></rect>
@@ -37,7 +37,7 @@
         </svg>
 
         <!-- Request addition: a form with a plus -->
-        <svg *ngSwitchCase="'request'" viewBox="0 0 140 80" preserveAspectRatio="none">
+        <svg *ngSwitchCase="'request'" viewBox="0 0 140 80">
           <rect x="18" y="12" width="76" height="56" rx="4" fill="rgba(255,255,255,0.06)"
             stroke="rgba(255,255,255,0.18)" stroke-width="1"></rect>
           <rect x="26" y="22" width="46" height="6" rx="2" fill="rgba(255,255,255,0.28)"></rect>

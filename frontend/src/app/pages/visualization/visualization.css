@@ -17,121 +17,79 @@
 .viz-page {
   max-width: none;
   margin: 0 auto;
-
-  /* Two columns: everything that was already here, plus the cis rail pinned right.
-     Existing children are placed in column 1 explicitly rather than relying on auto
-     flow, so adding the rail cannot reorder anything already on the page. */
-  /* auto, not a fixed track: the rail is *ngIf'd out on the gallery and the sample-level
-     tools, and a fixed second column would leave a dead 264px gutter whenever it is
-     absent. `auto` collapses to nothing when there is no rail to place. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 1.25rem;
-  align-items: start;
 }
 
-.viz-page > * {
-  grid-column: 1;
+/* ── cis depth strip ────────────────────────────────────────────────────────────
+   A band between a tool's filters and its output, full width. It reads as part of the
+   query being assembled rather than a floating panel, which is what it is: the filters
+   name a group, this qualifies it, the result below is computed from what survives. */
+
+.cis-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.25rem;
+
+  margin: 1rem 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #818cf8;
+  border-radius: 10px;
+  background: rgba(17, 18, 24, 0.55);
+}
+
+.cis-strip__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
   min-width: 0;
 }
 
-/* ── cis depth rail ─────────────────────────────────────────────────────────── */
-
-.cis-rail {
-  grid-column: 2;
-  grid-row: 1 / -1;          /* full height of the page grid, top to bottom */
-  align-self: stretch;
-}
-
-.cis-rail__inner {
-  /* Sticky rather than fixed: it stays with the page column, so it cannot overlap the
-     sticky topbar or escape the page shell's padding at narrow widths. 88px clears the
-     topbar (app.css sets it position:sticky, top:0). */
-  position: sticky;
-  top: 88px;
-  width: 264px;
-  max-width: 100%;
-
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  background: rgba(17, 18, 24, 0.72);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
-}
-
-/* Fold header — the whole strip is the control, so the hit target matches what it
-   looks like rather than being just the chevron. */
-.cis-rail__head {
+.cis-strip__head {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.7rem 0.85rem;
-
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #f5f7ff;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
+  align-items: baseline;
+  gap: 0.6rem;
 }
 
-.cis-rail__head:hover { background: rgba(255, 255, 255, 0.04); }
-
-.cis-rail__chev {
-  display: inline-block;
-  font-size: 0.7rem;
-  color: #64748b;
-  transition: transform 0.16s ease;
-}
-
-.cis-rail__chev.is-open { transform: rotate(90deg); }
-
-.cis-rail__title {
-  margin: 0;
-  font-size: 0.85rem;
+.cis-strip__title {
+  font-size: 0.9rem;
   font-weight: 700;
   color: #f5f7ff;
 }
 
-/* Reports the filter's state while folded, so shutting the panel does not hide whether
-   a threshold is active. */
-.cis-rail__summary {
-  margin-left: auto;
-  font-size: 0.7rem;
+.cis-strip__summary {
+  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   color: #64748b;
 }
 
-.cis-rail__summary.is-on { color: #818cf8; font-weight: 600; }
+.cis-strip__summary.is-on { color: #818cf8; font-weight: 600; }
 
-.cis-rail__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 0 0.85rem 0.95rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 0.85rem;
-}
-
-.cis-rail__why {
+.cis-strip__why {
   margin: 0;
-  font-size: 0.72rem;
+  max-width: 68ch;
+  font-size: 0.74rem;
   line-height: 1.5;
   color: #94a3b8;
 }
 
-.cis-rail__field {
+.cis-strip__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cis-strip__field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
   font-size: 0.72rem;
   color: #cbd5e1;
 }
 
-.cis-rail__field input {
-  width: 100%;
+.cis-strip__field input {
+  width: 12rem;
   padding: 0.4rem 0.5rem;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -141,7 +99,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cis-rail__presets {
+.cis-strip__presets {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
@@ -167,18 +125,20 @@
   color: #e0e7ff;
 }
 
-.cis-rail__counts {
+.cis-strip__counts {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 0.55rem;
+  justify-content: center;
+  min-width: 0;
+  padding-left: 1.25rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .cis-count {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 0.2rem 0.4rem;
+  gap: 0.15rem 0.4rem;
   font-size: 0.72rem;
 }
 
@@ -191,8 +151,8 @@
   text-align: right;
 }
 
-/* Amber once the floor is actually removing samples, red when it removes all of them —
-   the second is a query that cannot run, not just a smaller group. */
+/* Amber once the floor is removing samples, red when it removes all of them — the
+   second is a query that cannot run, not merely a smaller group. */
 .cis-count__value.is-cut   { color: #fbbf24; }
 .cis-count__value.is-empty { color: #f87171; }
 
@@ -221,1012 +181,20 @@
 
 .cis-count__note--warn { color: #f87171; }
 
-.cis-rail__foot {
+.cis-strip__foot {
   margin: 0;
   font-size: 0.66rem;
   line-height: 1.4;
   color: #64748b;
 }
 
-/* Below this the rail stops being a rail: it drops under the content, full width, so
-   the main column is not squeezed on a laptop screen. */
-@media (max-width: 1200px) {
-  .viz-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .cis-rail {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .cis-rail__inner {
-    position: static;
-    width: 100%;
-  }
-}
-
-.viz-header {
-  margin-bottom: 1.5rem;
-}
-
-.eyebrow {
-  margin: 0 0 0.25rem;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #f97316;
-}
-
-.viz-header h2 {
-  margin: 0;
-  font-size: clamp(1.8rem, 3vw, 2.5rem);
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  color: #ffffff;
-}
-
-/* ── Tool gallery ── */
-
-.tool-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1.25rem;
-}
-
-/* Two exploration levels side by side, split by a purple dashed rule. */
-.tool-split {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 1.5rem;
-  align-items: start;
-}
-
-.tool-col {
-  min-width: 0;
-}
-
-.col-title {
-  margin: 0 0 1rem;
-  font-size: 0.8rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #c4b5fd;
-}
-
-.tool-sep {
-  align-self: stretch;
-  width: 0;
-  border-left: 2px dashed rgba(147, 51, 234, 0.6);
-  margin: 0 0.25rem;
-}
-
-@media (max-width: 760px) {
-  .tool-split {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  .tool-sep {
-    width: auto;
-    height: 0;
-    border-left: 0;
-    border-top: 2px dashed rgba(147, 51, 234, 0.6);
-    margin: 0.5rem 0;
-  }
-}
-
-/* Cards are <button> for in-page tools and <a> for the genome browsers — both
-   must render identically. */
-.tool-card {
-  appearance: none;
-  text-align: left;
-  cursor: pointer;
-  text-decoration: none;
-  color: inherit;
-  font: inherit;
-
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-
-  padding: 1.5rem;
-  border-radius: 24px;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(24,25,34,0.96),
-      rgba(14,15,21,0.98)
-    );
-
-  border: 1px solid rgba(255,255,255,0.07);
-
-  box-shadow:
-    0 14px 40px rgba(0,0,0,0.42),
-    0 0 30px rgba(168,85,247,0.06),
-    inset 0 1px 0 rgba(255,255,255,0.03);
-
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.22s ease,
-    border-color 0.2s ease;
-}
-
-.tool-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(217, 70, 239, 0.45);
-
-  box-shadow:
-    0 20px 50px rgba(0,0,0,0.5),
-    0 0 40px rgba(168, 85, 247, 0.22),
-    inset 0 1px 0 rgba(255,255,255,0.05);
-}
-
-.tool-mini {
-  display: block;
-  width: 100%;
-  height: 84px;
-  border-radius: 12px;
-  overflow: hidden;
-  padding: 6px;
-  box-sizing: border-box;
-
-  background: linear-gradient(180deg, rgba(8, 9, 13, 0.65), rgba(20, 21, 30, 0.65));
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.tool-mini svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.tool-title {
-  font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-}
-
-.tool-desc {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #b7bdd3;
-  line-height: 1.4;
-}
-
-.tool-back {
-  appearance: none;
-  cursor: pointer;
-  margin-bottom: 1rem;
-
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 999px;
-  padding: 0.5rem 1rem;
-
-  background: transparent;
-  color: #cbd5e1;
-  font-size: 0.9rem;
-  font-weight: 800;
-
-  transition: all 0.15s ease;
-}
-
-.tool-back:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #ffffff;
-}
-
-.controls-card,
-.result-card {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(24,25,34,0.96),
-      rgba(14,15,21,0.98)
-    );
-
-  border: 1px solid rgba(255,255,255,0.07);
-  border-radius: 24px;
-
-  box-shadow:
-    0 14px 40px rgba(0,0,0,0.42),
-    0 0 30px rgba(168,85,247,0.06),
-    inset 0 1px 0 rgba(255,255,255,0.03);
-}
-
-.controls-card {
-  padding: 1rem;
-}
-
-.controls-layout {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1.5rem;
-  align-items: end;
-}
-
-.filter-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.filter-row {
-  display: grid;
-  gap: 1rem;
-}
-
-.top-row {
-  grid-template-columns: repeat(3, minmax(180px, 1fr));
-}
-
-.bottom-row {
-  grid-template-columns: repeat(3, minmax(180px, 1fr));
-}
-
-/* Gene symbols are short (BRCA1, TP53), so the input does not need to be wide.
-   The trailing empty column is deliberate — reserved space for future query
-   controls, and it keeps the two inputs left-aligned instead of stretched. */
-.query-row {
-  display: grid;
-  grid-template-columns: minmax(140px, 0.7fr) minmax(180px, 0.9fr) 2fr;
-  gap: 1rem;
-  align-items: end;
-}
-
-.action-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.85rem;
-  min-width: 220px;
-}
-
-.sample-count {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-
-.sample-count strong {
-  color: #ffffff;
-  font-size: 1.1rem;
-}
-
-.autocomplete-wrapper {
-  position: relative;
-}
-
-.autocomplete-box {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  right: 0;
-
-  max-height: 240px;
-  overflow-y: auto;
-
-  border-radius: 14px;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(24,25,34,0.98),
-      rgba(12,13,18,0.99)
-    );
-
-  border: 1px solid rgba(255,255,255,0.08);
-
-  z-index: 1000;
-
-  box-shadow:
-    0 14px 40px rgba(0,0,0,0.45),
-    0 0 24px rgba(168,85,247,0.10);
-}
-
-.autocomplete-box button {
-  display: block;
-  width: 100%;
-
-  border: 0;
-  background: transparent;
-
-  padding: 0.7rem 0.9rem;
-
-  text-align: left;
-
-  color: #f5f7ff;
-  font-size: 0.92rem;
-  font-weight: 600;
-
-  cursor: pointer;
-
-  transition:
-    background 0.18s ease,
-    color 0.18s ease;
-}
-
-.autocomplete-box button:hover {
-  background: rgba(147, 51, 234, 0.16);
-  color: #ffffff;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-label span {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: #f97316;
-  letter-spacing: 0.02em;
-}
-
-input,
-select {
-  width: 100%;
-  padding: 0.82rem 0.95rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.08);
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(18,19,28,0.96),
-      rgba(10,11,16,0.98)
-    );
-
-  color: #f5f7ff;
-  font-size: 0.95rem;
-  outline: none;
-
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.03),
-    0 6px 18px rgba(0,0,0,0.28);
-
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease,
-    transform 0.18s ease;
-
-  box-sizing: border-box;
-}
-
-input::placeholder {
-  color: #94a3b8;
-}
-
-input:focus,
-select:focus {
-  border-color: rgba(217, 70, 239, 0.58);
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(22,23,34,0.98),
-      rgba(12,13,20,1)
-    );
-
-  box-shadow:
-    0 0 0 4px rgba(217, 70, 239, 0.10),
-    0 0 24px rgba(168, 85, 247, 0.16),
-    inset 0 1px 0 rgba(255,255,255,0.05);
-
-  transform: translateY(-1px);
-}
-
-select option {
-  background: #111318;
-  color: #f5f7ff;
-}
-
-.query-button {
-  appearance: none;
-  position: relative;
-  overflow: hidden;
-
-  border: none;
-  border-radius: 14px;
-  /* Shared button scale. Four files style buttons through four different selectors
-     (bare `button` in chromapi, `.btn` in browse, and their own rules in visualization
-     and sample-request), so the value has to be repeated rather than inherited — and
-     when only two of them were trimmed, the other two kept the old wide padding and the
-     buttons still looked stretched. Keep these four in step. */
-  padding: 0.5rem 0.7rem;
-
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-
-  cursor: pointer;
-
-  background: linear-gradient(
-    135deg,
-    #6d28d9 0%,
-    #9333ea 35%,
-    #d946ef 68%,
-    #ff8f6b 100%
-  );
-
-  color: #ffffff;
-
-  box-shadow:
-    0 0 14px rgba(168, 85, 247, 0.38),
-    0 0 30px rgba(236, 72, 153, 0.18),
-    inset 0 1px 0 rgba(255,255,255,0.18);
-
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.22s ease,
-    opacity 0.2s ease,
-    filter 0.22s ease;
-}
-
-.query-button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: brightness(1.06);
-
-  box-shadow:
-    0 0 22px rgba(168, 85, 247, 0.55),
-    0 0 46px rgba(236, 72, 153, 0.30),
-    0 0 70px rgba(255, 143, 107, 0.18);
-}
-
-.query-button:active {
-  transform: translateY(0) scale(0.99);
-}
-
-.query-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.error-message {
-  padding: 1rem 1.1rem;
-  border-radius: 16px;
-  margin-top: 1rem;
-  font-weight: 700;
-  background: #fff1f2;
-  color: #be123c;
-  border: 1px solid #fecdd3;
-}
-
-.result-card {
-  margin-top: 1.25rem;
-  padding: 1rem;
-}
-
-.result-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  margin-bottom: 1rem;
-  color: #b7bdd3;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.result-summary strong {
-  color: #ffffff;
-  font-size: 1.1rem;
-}
-
-.result-summary span {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-
-  background: linear-gradient(
-    135deg,
-    rgba(147, 51, 234, 0.12),
-    rgba(217, 70, 239, 0.10)
-  );
-
-  color: #f5f7ff;
-  border: 1px solid rgba(147, 51, 234, 0.18);
-  font-weight: 800;
-  font-size: 0.82rem;
-}
-
-.compare-result-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0.75rem 0 0.25rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: 8px;
-  background: rgba(167, 139, 250, 0.06);
-  border: 1px solid rgba(167, 139, 250, 0.15);
-}
-
-.compare-result-meta {
-  flex: 1;
-  color: #b7bdd3;
-  font-size: 0.85rem;
-}
-
-.compare-result-meta strong {
-  color: #f5f7ff;
-}
-
-.sort-chip.active {
-  background: rgba(167, 139, 250, 0.25);
-  border-color: rgba(167, 139, 250, 0.5);
-  color: #e9d5ff;
-}
-
-@media (max-width: 900px) {
-
-  .controls-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .top-row,
-  .bottom-row,
-  .query-row {
-    grid-template-columns: 1fr;
-  }
-
-  .action-panel {
-    align-items: stretch;
-  }
-}
-
-.profile-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0.75rem 0 1.25rem;
-}
-
-.profile-chip {
-  appearance: none;
-  border: 1px solid rgba(217, 70, 239, 0.32);
-  border-radius: 999px;
-
-  padding: 0.55rem 0.85rem;
-
-  background:
-    linear-gradient(
-      135deg,
-      rgba(147, 51, 234, 0.22),
-      rgba(217, 70, 239, 0.16),
-      rgba(255, 143, 107, 0.10)
-    );
-
-  color: #f5f7ff;
-
-  font-size: 0.85rem;
-  font-weight: 800;
-
-  cursor: pointer;
-
-  box-shadow:
-    0 0 18px rgba(168, 85, 247, 0.16),
-    0 8px 20px rgba(0,0,0,0.28),
-    inset 0 1px 0 rgba(255,255,255,0.08);
-
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.22s ease,
-    border-color 0.2s ease,
-    filter 0.2s ease;
-}
-
-.profile-chip:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 143, 107, 0.52);
-  filter: brightness(1.08);
-
-  box-shadow:
-    0 0 24px rgba(217, 70, 239, 0.28),
-    0 12px 26px rgba(0,0,0,0.34);
-}
-
-.profile-chip:active {
-  transform: translateY(0) scale(0.99);
-}
-
-.heatmap-sort-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-
-.qc-filter {
-  margin-bottom: 1.5rem;
-}
-
-.qc-filter-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.qc-current {
-  font-size: 0.85rem;
-  font-weight: 800;
-  color: #e9d5ff;
-  min-width: 5.5rem;
-}
-
-.qc-count {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-
-/* Slider with preset cutoff markers */
-.qc-slider-wrap {
-  position: relative;
-  max-width: 640px;
-  padding: 0 4px;
-}
-
-.qc-slider {
-  width: 100%;
-  accent-color: #a855f7;
-  margin: 0;
-}
-
-.qc-ticks {
-  position: relative;
-  height: 2.4rem;
-  margin-top: 0.15rem;
-}
-
-.qc-tick {
-  position: absolute;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-  color: #94a3b8;
-  transition: color 0.15s ease;
-}
-
-.qc-tick:hover {
-  color: #e9d5ff;
-}
-
-.qc-tick.active {
-  color: #d946ef;
-}
-
-.qc-tick-arrow {
-  font-size: 0.7rem;
-  line-height: 1;
-}
-
-.qc-tick-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.sort-label {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: #94a3b8;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.sort-chip {
-  appearance: none;
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 999px;
-  padding: 0.3rem 0.75rem;
-  background: transparent;
-  color: #94a3b8;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.sort-chip:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #e2e8f0;
-}
-
-.sort-chip.active {
-  background: linear-gradient(135deg, rgba(147,51,234,0.3), rgba(217,70,239,0.2));
-  border-color: rgba(168, 85, 247, 0.6);
-  color: #ffffff;
-  box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
-}
-
-.autocomplete-box {
-  border: 1px solid rgba(255,255,255,0.08);
-  background: black;
-  max-height: 220px;
-  overflow-y: auto;
-  position: absolute;
-  z-index: 20;
-}
-
-.autocomplete-box button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 0.4rem 0.6rem;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.autocomplete-box button:hover {
-  background: #333;
-}
-
-.filter-dim {
-  opacity: 0.4;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-.filter-dim span { color: #64748b !important; }
-
-/* ── Region group comparison ── */
-
-.compare-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.compare-header-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-/* Plot-type picker in the promoter card header. The global `select { width: 100% }`
-   would stretch it across the card, so it is sized to its content here. */
-.plot-type-picker {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.plot-type-picker label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Violet fill (the hicVerse palette's cold end) so the plot switch reads as a mode
-   control, not just another filter — the filter selects below are near-black. */
-.plot-type-picker select {
-  width: auto;
-  min-width: 19rem;
-  padding: 0.6rem 1rem;
-
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: #f3e8ff;
-
-  border-color: rgba(167, 139, 250, 0.55);
-  background: linear-gradient(
-    180deg,
-    rgba(91, 33, 182, 0.62),
-    rgba(59, 20, 120, 0.88)
-  );
-
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 8px 22px rgba(76, 29, 149, 0.35);
-}
-
-.plot-type-picker select:hover {
-  border-color: rgba(167, 139, 250, 0.85);
-}
-
-.plot-type-picker select option {
-  background: #1b1030;
-  color: #f3e8ff;
-}
-
-/* Overrides the global orange `label span`; scoped so only this label changes. */
-.plot-type-picker > label > span {
-  font-size: 1rem;
-  font-weight: 800;
-  color: #a78bfa;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.sample-count-warning {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #f97316;
-}
-
-/* Groups stack rather than sitting side by side: six filters per group only fit on one
-   line if each group owns the full width. The "vs" then reads as a divider between two
-   rows instead of a label between two columns. */
-.compare-groups-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.group-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* The six metadata selects, compact and side by side. auto-fit rather than a fixed
-   six-column grid so they reflow into two rows on narrow screens instead of overflowing. */
-.group-filter-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0.5rem 0.75rem;
-  align-items: end;
-}
-
-.group-filter-row label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;               /* lets selects shrink instead of forcing overflow */
-}
-
-.group-filter-row label span {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #94a3b8;
-  white-space: nowrap;
-}
-
-.group-filter-row select {
-  width: 100%;
-  height: 34px;
-  padding: 0 0.5rem;
-  font-size: 0.82rem;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(18,19,28,0.96);
-  color: #f5f7ff;
-  outline: none;
-  box-sizing: border-box;
-}
-
-.group-count {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #94a3b8;
-}
-
-.group-label-chip {
-  font-size: 0.85rem;
-  font-weight: 800;
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  width: fit-content;
-}
-
-.group-a-chip {
-  background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.18));
-  border: 1px solid rgba(139,92,246,0.35);
-  color: #c4b5fd;
-}
-
-.group-b-chip {
-  background: linear-gradient(135deg, rgba(236,72,153,0.22), rgba(244,114,182,0.15));
-  border: 1px solid rgba(236,72,153,0.32);
-  color: #f9a8d4;
-}
-
-/* Dashed rule with the vs sitting on it, dividing the two group rows. */
-.group-vs-rule {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin: 0.35rem 0;
-}
-
-.group-vs-line {
-  flex: 1;
-  border-top: 1px dashed rgba(167,139,250,0.35);
-}
-
-.group-vs {
-  font-size: 1.75rem;
-  font-weight: 900;
-  line-height: 1;
-  color: #a78bfa;
-  letter-spacing: 0.02em;
-}
-
-/* Step headings reuse the eyebrow treatment so they read as siblings of the card title,
-   in the muted violet rather than the title's accent. */
-.step-heading {
-  margin: 0 0 0.6rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a78bfa;
-}
-
-/* Five fields now: preset, chromosome, start, end, resolution — then the action column. */
-.compare-region-row {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr) auto;
-  gap: 1rem;
-  align-items: end;
-  margin-top: 0.25rem;
-}
-
-.rp-query-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr auto;
-  gap: 1rem;
-  align-items: end;
-  margin-top: 0.75rem;
-}
-
-.rp-query-row label em {
-  font-style: normal;
-  font-size: 0.72rem;
-  color: #64748b;
-  margin-left: 0.25rem;
-}
-
-.compare-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  padding-bottom: 0.05rem;
-}
-
-.compare-region-warning {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #f97316;
-  padding: 0.25rem 0.6rem;
-  border-radius: 8px;
-  background: rgba(249, 115, 22, 0.1);
-  border: 1px solid rgba(249, 115, 22, 0.25);
-  white-space: nowrap;
-}
-
-@media (max-width: 900px) {
-  /* .compare-groups-layout is a flex column now and needs no override — it stacks by
-     construction, and .group-filter-row's auto-fit reflows the selects on its own. */
-  .compare-region-row {
-    grid-template-columns: 1fr 1fr;
+@media (max-width: 1000px) {
+  .cis-strip { grid-template-columns: minmax(0, 1fr); }
+  .cis-strip__counts {
+    padding-left: 0;
+    padding-top: 0.75rem;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 }
 
