@@ -17,6 +17,181 @@
 .viz-page {
   max-width: none;
   margin: 0 auto;
+
+  /* Two columns: everything that was already here, plus the cis rail pinned right.
+     Existing children are placed in column 1 explicitly rather than relying on auto
+     flow, so adding the rail cannot reorder anything already on the page. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cis-rail-w, 264px);
+  column-gap: 1.25rem;
+  align-items: start;
+}
+
+.viz-page > * {
+  grid-column: 1;
+  min-width: 0;
+}
+
+/* ── cis depth rail ─────────────────────────────────────────────────────────── */
+
+.cis-rail {
+  grid-column: 2;
+  grid-row: 1 / -1;          /* full height of the page grid, top to bottom */
+  align-self: stretch;
+}
+
+.cis-rail__inner {
+  /* Sticky rather than fixed: it stays with the page column, so it cannot overlap the
+     sticky topbar or escape the page shell's padding at narrow widths. 88px clears the
+     topbar (app.css sets it position:sticky, top:0). */
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(17, 18, 24, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.cis-rail__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f5f7ff;
+}
+
+.cis-rail__hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+.cis-rail__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.cis-rail__field input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f5f7ff;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cis-rail__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.cis-preset {
+  padding: 0.22rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cis-preset:hover { background: rgba(255, 255, 255, 0.1); }
+
+.cis-preset.is-active {
+  background: rgba(129, 140, 248, 0.22);
+  border-color: #818cf8;
+  color: #e0e7ff;
+}
+
+.cis-rail__counts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cis-count {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.4rem;
+  font-size: 0.72rem;
+}
+
+.cis-count__label { color: #94a3b8; }
+
+.cis-count__value {
+  color: #f5f7ff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Amber once the floor is actually removing samples, red when it removes all of them —
+   the second is a query that cannot run, not just a smaller group. */
+.cis-count__value.is-cut   { color: #fbbf24; }
+.cis-count__value.is-empty { color: #f87171; }
+
+.cis-count__of { color: #64748b; font-weight: 500; }
+
+.cis-count__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cis-count__fill {
+  display: block;
+  height: 100%;
+  background: #818cf8;
+  transition: width 0.18s ease;
+}
+
+.cis-count__note {
+  grid-column: 1 / -1;
+  font-size: 0.66rem;
+  color: #64748b;
+}
+
+.cis-count__note--warn { color: #f87171; }
+
+.cis-rail__foot {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+/* Below this the rail stops being a rail: it drops under the content, full width, so
+   the main column is not squeezed on a laptop screen. */
+@media (max-width: 1200px) {
+  .viz-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cis-rail {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .cis-rail__inner {
+    position: static;
+  }
 }
 
 .viz-header {

@@ -198,7 +198,11 @@ function drawGeneHover(
 ): void {
   const { width, plusMid, minusMid, barH } = dims;
   const MIN_HIT = 7;
-  const rowH    = barH + 10;
+  // Clamped to the lane separation. In region-compare the whole track is 30px, putting
+  // the two lane centres 15px apart, so an unclamped 16px hit row would overlap its
+  // neighbour and one strand would intercept hovers meant for the other.
+  const laneGap = Math.abs(minusMid - plusMid);
+  const rowH    = Math.max(8, Math.min(barH + 10, laneGap - 1));
 
   // Appended last so it sits above the glyphs and receives the pointer first.
   const hoverG = geneG.append('g').attr('class', 'gene-hover');

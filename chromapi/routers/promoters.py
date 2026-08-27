@@ -91,6 +91,9 @@ async def query_promoter_profile(
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasOrgan: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
+    ),
     state: AppState = Depends(get_app_state),
 ):
     key = make_key("query_promoter_profile", {
@@ -98,6 +101,9 @@ async def query_promoter_profile(
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
                     DiseaseType, CancerType, AtlasOrgan],
+        # Keyed as well as queried: otherwise a thresholded and an unthresholded
+        # request hash alike and serve each other's cached result.
+        "min_cis_contacts": min_cis_contacts,
     })
 
     try:
@@ -109,6 +115,7 @@ async def query_promoter_profile(
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
+                min_cis_contacts=min_cis_contacts,
                 max_samples=None,
             )
 
@@ -178,6 +185,9 @@ async def query_promoter_heatmap(
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasOrgan: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
+    ),
     state: AppState = Depends(get_app_state),
 ):
     key = make_key("query_promoter_heatmap", {
@@ -185,6 +195,9 @@ async def query_promoter_heatmap(
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
                     DiseaseType, CancerType, AtlasOrgan],
+        # Keyed as well as queried: otherwise a thresholded and an unthresholded
+        # request hash alike and serve each other's cached result.
+        "min_cis_contacts": min_cis_contacts,
     })
 
     try:
@@ -196,6 +209,7 @@ async def query_promoter_heatmap(
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
+                min_cis_contacts=min_cis_contacts,
                 max_samples=None,
             )
 

@@ -797,4 +797,58 @@
   </section>
   </div><!-- /activeTool rank -->
 
+
+  <!-- Cis-depth rail. Fixed to the right edge for the full page height so the effect on
+       group size stays visible while filters are being changed further down the page. -->
+  <aside class="cis-rail" aria-label="Cis contact depth filter">
+    <div class="cis-rail__inner">
+      <h3 class="cis-rail__title">Cis depth filter</h3>
+      <p class="cis-rail__hint">
+        Drop samples with too few cis contacts. Applied before the {{ PIXEL_QUERY_LIMIT }}-sample
+        group cap, so it decides which samples survive rather than trimming a random subset.
+      </p>
+
+      <label class="cis-rail__field">
+        <span>Minimum cis contacts</span>
+        <input type="number" min="0" step="1000000"
+               [ngModel]="minCisContacts()"
+               (ngModelChange)="minCisContacts.set(+$event || 0)" />
+      </label>
+
+      <div class="cis-rail__presets">
+        <button type="button" class="cis-preset"
+                [class.is-active]="minCisContacts() === 0"
+                (click)="minCisContacts.set(0)">off</button>
+        <button type="button" class="cis-preset"
+                *ngFor="let p of CIS_PRESETS"
+                [class.is-active]="minCisContacts() === p"
+                (click)="minCisContacts.set(p)">{{ fmtCis(p) }}</button>
+      </div>
+
+      <div class="cis-rail__counts">
+        <div class="cis-count" *ngFor="let g of cisImpact()">
+          <span class="cis-count__label">{{ g.label }}</span>
+          <span class="cis-count__value"
+                [class.is-cut]="g.kept < g.total"
+                [class.is-empty]="g.kept === 0">
+            {{ g.kept }}<span class="cis-count__of"> / {{ g.total }}</span>
+          </span>
+          <span class="cis-count__bar" aria-hidden="true">
+            <span class="cis-count__fill"
+                  [style.width.%]="g.total ? (g.kept / g.total) * 100 : 0"></span>
+          </span>
+          <span class="cis-count__note" *ngIf="g.kept > PIXEL_QUERY_LIMIT">
+            capped at {{ PIXEL_QUERY_LIMIT }}
+          </span>
+          <span class="cis-count__note cis-count__note--warn" *ngIf="g.kept === 0 && g.total > 0">
+            nothing left to query
+          </span>
+        </div>
+      </div>
+
+      <p class="cis-rail__foot" *ngIf="minCisContacts() > 0">
+        Samples with no recorded depth are excluded, not kept.
+      </p>
+    </div>
+  </aside>
 </section>

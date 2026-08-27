@@ -33,6 +33,14 @@ async def query_l1intact_profile(
     AtlasCellType: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0,
+        description=(
+            "Minimum total cis contacts a sample must have to enter the group. A "
+            "sequencing-depth floor, applied before any group size cap. Omit or 0 "
+            "to disable."
+        ),
+    ),
     state: AppState = Depends(get_app_state),
 ):
     sample_list = filter_group_samples(
@@ -41,6 +49,7 @@ async def query_l1intact_profile(
         DiseaseType=DiseaseType,
         CancerType=CancerType,
         AtlasSampleType=AtlasSampleType,
+        min_cis_contacts=min_cis_contacts,
         max_samples=None,
     )
 

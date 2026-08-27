@@ -161,17 +161,24 @@ async def rank_profile(
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasSampleType: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
+    ),
 ):
     try:
         key = make_key("rank_profile", {
             "chrom": chrom, "resolution": resolution, "start": start, "end": end,
             "filters": [AtlasCellLineage, AtlasCellType, AtlasOrgan,
                         DiseaseType, CancerType, AtlasSampleType],
+            # Part of the key, not just the query: without it a thresholded request
+            # and an unthresholded one hash alike and serve each other's cached result.
+            "min_cis_contacts": min_cis_contacts,
         })
 
         async def _compute():
             samples = filter_group_samples(
                 AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
+                min_cis_contacts=min_cis_contacts,
             )
             if not samples:
                 raise HTTPException(404, "No samples matched the filters")
@@ -233,15 +240,20 @@ async def compare_rank(
     DiseaseType_B: str | None = Query(None),
     CancerType_B: str | None = Query(None),
     AtlasSampleType_B: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
+    ),
 ):
     try:
         samples_a = filter_group_samples(
             AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
             DiseaseType_A, CancerType_A, AtlasSampleType_A,
+            min_cis_contacts=min_cis_contacts,
         )
         samples_b = filter_group_samples(
             AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
             DiseaseType_B, CancerType_B, AtlasSampleType_B,
+            min_cis_contacts=min_cis_contacts,
         )
 
         if not samples_a:

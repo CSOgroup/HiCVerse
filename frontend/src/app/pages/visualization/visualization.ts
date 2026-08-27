@@ -177,6 +177,49 @@ export class VisualizationComponent implements OnInit {
 
     metadata = signal<MetadataRow[]>([]);
 
+    /** Global cis-depth floor, in total cis contacts. 0 = off.
+     *
+     * Applied in two places that must agree: the counts below, so the effect on group
+     * size is visible before running anything, and as `min_cis_contacts` on every group
+     * query, so the aggregate the backend computes is over the same set. Filtering only
+     * client-side would be cosmetic for the aggregate views — the median and mean are
+     * computed server-side and the browser never sees per-sample values.
+     */
+    minCisContacts = signal(0);
+
+    /** Does this sample clear the floor?
+     *
+     * A missing depth is treated as failing rather than passing. The backend reads the
+     * same column with nulls already filled to 0, so both sides exclude it and the
+     * count shown here matches the group actually queried.
+     */
+    passesCis(row: MetadataRow): boolean {
+      const floor = this.minCisContacts();
+      if (floor <= 0) return true;
+      const v = row.total_cis_contacts;
+      return typeof v === 'number' && Number.isFinite(v) && v >= floor;
+    }
+
+    /** Per-group effect of the current floor, for the rail.
+     *
+     * Every tool that resolves a group server-side gets a row, whether or not that tool
+     * is open — changing the floor while looking at one view still shows what it does to
+     * the others, which is the point of the rail being page-wide.
+     */
+    cisImpact = computed(() => [
+      { label: 'Promoter / heatmap', kept: this.selectedSampleCount(), total: this.selectedSampleCountAll() },
+      { label: 'Region compare A',   kept: this.groupACount(),         total: this.groupACountAll() },
+      { label: 'Region compare B',   kept: this.groupBCount(),         total: this.groupBCountAll() },
+      { label: 'Rank profile',       kept: this.rpSampleCount(),       total: this.rpSampleCountAll() },
+    ]);
+
+    /** Adds the floor to an outgoing query, omitting it entirely when off. */
+    private withCis<T extends Record<string, any>>(params: T): T {
+      const floor = this.minCisContacts();
+      if (floor > 0) (params as any).min_cis_contacts = String(floor);
+      return params;
+    }
+
     // AtlasID → numeric metric value (finite only).
     cisLookup = computed<Map<string, number>>(() => this.numericLookup('total_cis_contacts'));
     ratioLookup = computed<Map<string, number>>(() => this.numericLookup('short_long_ratio'));
@@ -249,17 +292,22 @@ export class VisualizationComponent implements OnInit {
       const pass = new Set(this.filteredHeatmapData().map((r: any) => r.AtlasID)).size;
       return { pass, total };
     });
-    selectedSampleCount = computed(() => {
-	return this.metadata().filter(row => {
-	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
-	    if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
-	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
-	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
-	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
-	    if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
-	    return true;
-	}).length;
-    });
+    private matchesMain(row: MetadataRow): boolean {
+	if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
+	if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
+	if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
+	if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
+	if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
+	if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
+	return true;
+    }
+
+    /** Group size before the cis floor — the "of N" the rail compares against. */
+    selectedSampleCountAll = computed(() =>
+	this.metadata().filter(row => this.matchesMain(row)).length);
+
+    selectedSampleCount = computed(() =>
+	this.metadata().filter(row => this.matchesMain(row) && this.passesCis(row)).length);
 
   // Backend cap on samples per group (MAX_GROUP_SAMPLES in chromapi/services/common.py).
   // Querying past it is a guaranteed error, so the action buttons are disabled instead.
@@ -336,7 +384,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/transposable/query_l1intact_profile', { params })
+	this.http.get('/api/v1/transposable/query_l1intact_profile', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    const nSamples = this.getProfileSampleCount(result);
@@ -447,7 +495,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/promoters/query_promoter_profile', { params })
+	this.http.get('/api/v1/promoters/query_promoter_profile', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    const nSamples = this.getProfileSampleCount(result);
@@ -551,7 +599,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params })
+	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    this.heatmapData.set(result);
@@ -768,7 +816,7 @@ export class VisualizationComponent implements OnInit {
       !this.groupBDisease() && !this.groupBCancer() && !this.groupBOrgan()
     );
 
-    groupACount = computed(() => this.metadata().filter(row => {
+    private matchesGroupA(row: MetadataRow): boolean {
       if (this.groupASampleType() && row.AtlasSampleType !== this.groupASampleType()) return false;
       if (this.groupALineage() && row.AtlasCellLineage !== this.groupALineage()) return false;
       if (this.groupACellType() && row.AtlasCellType !== this.groupACellType()) return false;
@@ -776,9 +824,15 @@ export class VisualizationComponent implements OnInit {
       if (this.groupACancer() && row.CancerType !== this.groupACancer()) return false;
       if (this.groupAOrgan() && row.AtlasOrgan !== this.groupAOrgan()) return false;
       return true;
-    }).length);
+    }
 
-    groupBCount = computed(() => this.metadata().filter(row => {
+    groupACountAll = computed(() =>
+      this.metadata().filter(row => this.matchesGroupA(row)).length);
+
+    groupACount = computed(() =>
+      this.metadata().filter(row => this.matchesGroupA(row) && this.passesCis(row)).length);
+
+    private matchesGroupB(row: MetadataRow): boolean {
       if (this.groupBSampleType() && row.AtlasSampleType !== this.groupBSampleType()) return false;
       if (this.groupBLineage() && row.AtlasCellLineage !== this.groupBLineage()) return false;
       if (this.groupBCellType() && row.AtlasCellType !== this.groupBCellType()) return false;
@@ -786,7 +840,13 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCancer() && row.CancerType !== this.groupBCancer()) return false;
       if (this.groupBOrgan() && row.AtlasOrgan !== this.groupBOrgan()) return false;
       return true;
-    }).length);
+    }
+
+    groupBCountAll = computed(() =>
+      this.metadata().filter(row => this.matchesGroupB(row)).length);
+
+    groupBCount = computed(() =>
+      this.metadata().filter(row => this.matchesGroupB(row) && this.passesCis(row)).length);
 
     loadCompare() {
       this.compareLoading.set(true);
@@ -811,7 +871,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCancer()) params.CancerType_B = this.groupBCancer();
       if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
 
-      this.http.get('/api/v1/regions/compare_groups', { params }).subscribe({
+      this.http.get('/api/v1/regions/compare_groups', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
           this.compareResult.set(result);
           this.compareOpen.set(true);
@@ -878,9 +938,9 @@ export class VisualizationComponent implements OnInit {
         return p;
       };
 
-      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('A') })
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('A')) })
         .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) });
-      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('B') })
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('B')) })
         .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) });
     }
 
@@ -929,7 +989,7 @@ export class VisualizationComponent implements OnInit {
     rpCancer = signal('');
     rpOrgan = signal('');
 
-    rpSampleCount = computed(() => this.metadata().filter(row => {
+    private matchesRp(row: MetadataRow): boolean {
       if (this.rpSampleType() && row.AtlasSampleType !== this.rpSampleType()) return false;
       if (this.rpLineage() && row.AtlasCellLineage !== this.rpLineage()) return false;
       if (this.rpCellType() && row.AtlasCellType !== this.rpCellType()) return false;
@@ -937,7 +997,13 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCancer() && row.CancerType !== this.rpCancer()) return false;
       if (this.rpOrgan() && row.AtlasOrgan !== this.rpOrgan()) return false;
       return true;
-    }).length);
+    }
+
+    rpSampleCountAll = computed(() =>
+      this.metadata().filter(row => this.matchesRp(row)).length);
+
+    rpSampleCount = computed(() =>
+      this.metadata().filter(row => this.matchesRp(row) && this.passesCis(row)).length);
 
     mainOpts = computed(() => {
       const s = this.atlasSampleType(), ln = this.atlasCellLineage(),
@@ -1016,7 +1082,7 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCancer()) params.CancerType = this.rpCancer();
       if (this.rpOrgan()) params.AtlasOrgan = this.rpOrgan();
 
-      this.http.get('/api/v1/compartments/rank_profile', { params }).subscribe({
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
           this.rpProfiles.update(items => [...items, result]);
           this.rpOpen.set(true);

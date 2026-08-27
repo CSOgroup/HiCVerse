@@ -119,6 +119,9 @@ async def compare_groups(
     DiseaseType_B: str | None = Query(None),
     CancerType_B: str | None = Query(None),
     AtlasSampleType_B: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap, so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
+    ),
 ):
     try:
         key = make_key("compare_groups", {
@@ -134,10 +137,12 @@ async def compare_groups(
             samples_a = filter_group_samples(
                 AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
                 DiseaseType_A, CancerType_A, AtlasSampleType_A,
+                min_cis_contacts=min_cis_contacts,
             )
             samples_b = filter_group_samples(
                 AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
                 DiseaseType_B, CancerType_B, AtlasSampleType_B,
+                min_cis_contacts=min_cis_contacts,
             )
 
             if not samples_a:
