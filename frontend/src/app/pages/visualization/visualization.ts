@@ -823,6 +823,18 @@ export class VisualizationComponent implements OnInit {
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
       {
+        label: 'DCDC2 — neural vs lymphoid (healthy)',
+        note: 'DCDC2 is a neuronal-migration gene at 6p22, so the neural lineage is the '
+            + 'side expected to differ. Neural/healthy is the smallest preset group at 23 '
+            + 'samples, against 86 lymphoid — read the difference with that asymmetry in mind.',
+        // DCDC2 is chr6:24,171,754-24,383,292 in the shipped annotation — 211 kb, the
+        // largest of the preset genes, so the window is 1.4 Mb rather than 1.2 to keep a
+        // comparable flank on either side. Still inside the 2 Mb cap at 10 kbp.
+        chrom: 'chr6', start: 23_600_000, end: 25_000_000, resolution: '10kbp',
+        a: { lineage: 'Neural',   disease: 'Healthy', label: 'Neural / healthy' },
+        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+      },
+      {
         label: 'TP53 — epithelial cancer vs healthy',
         note: 'Same lineage on both sides, so the contrast is disease state rather than cell type.',
         chrom: 'chr17', start: 7_100_000, end: 8_300_000, resolution: '10kbp',
