@@ -246,7 +246,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       g.append('text')
         .attr('x', -8).attr('y', yTop + C.GENE_H / 2 + 3)
         .attr('text-anchor', 'end')
-        .attr('fill', '#60a5fa').attr('font-size', 11).attr('font-weight', '700')
+        .attr('fill', '#60a5fa').attr('font-size', 13).attr('font-weight', '700')
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text('RefSeq');
       yTop -= C.TRACK_GAP;
@@ -275,14 +275,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         rankG.append('text')
           .attr('x', -6).attr('y', yScale(v) + 3)
           .attr('text-anchor', 'end')
-          .attr('fill', '#64748b').attr('font-size', 11)
+          .attr('fill', '#64748b').attr('font-size', 13)
           .attr('font-family', 'Inter, system-ui, sans-serif')
           .text(v.toFixed(0));
       });
       rankG.append('text')
         .attr('transform', `rotate(-90) translate(${-C.RANK_H / 2}, -28)`)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#94a3b8').attr('font-size', 11)
+        .attr('fill', '#94a3b8').attr('font-size', 13)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text('Rank');
 
@@ -295,7 +295,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
             .attr('x', matrixPx - 4)
             .attr('y', yScale(v) + dy)
             .attr('text-anchor', 'end')
-            .attr('fill', '#94a3b8').attr('font-size', 10).attr('opacity', 0.75)
+            .attr('fill', '#94a3b8').attr('font-size', 12).attr('opacity', 0.75)
             .attr('font-family', 'Inter, system-ui, sans-serif')
             .text(text);
         });
@@ -309,7 +309,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
           .attr('x', 0)
           .attr('y', above ? -5 : C.RANK_H + 11)
           .attr('text-anchor', 'start')
-          .attr('fill', prof.color).attr('font-size', 11).attr('font-weight', '700')
+          .attr('fill', prof.color).attr('font-size', 13).attr('font-weight', '700')
           .attr('font-family', 'Inter, system-ui, sans-serif')
           .text(`${above ? '▲' : '▼'} ${prof.label.length > 34 ? prof.label.slice(0, 33) + '…' : prof.label}`);
       });
@@ -347,7 +347,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     });
 
     const lt = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 11).attr('fill', '#94a3b8').attr('font-family', 'Inter, system-ui, sans-serif');
+      s.attr('font-size', 13).attr('fill', '#94a3b8').attr('font-family', 'Inter, system-ui, sans-serif');
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
       .attr('rx', 4).attr('fill', `url(#${gradId})`);
@@ -368,10 +368,10 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const axisG = g.append('g').attr('transform', `translate(0,${matrixPx})`).call(
       axisBottom(xScale).ticks(6).tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`)
     );
-    axisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 12);
+    axisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 14);
     axisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.18)');
     axisG.append('text').attr('x', matrixPx / 2).attr('y', 36)
-      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', 12).text(chrom);
+      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', 14).text(chrom);
   }
 
   /** Group name and sample count, as a title above everything and again beside the
@@ -397,7 +397,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const title = g.append('text')
       .attr('x', matrixPx / 2).attr('y', titleY)
       .attr('text-anchor', 'middle')
-      .attr('font-size', 15).attr('font-weight', 800)
+      .attr('font-size', 17).attr('font-weight', 800)
       .attr('font-family', 'Inter, system-ui, sans-serif');
     title.append('tspan').attr('fill', '#a78bfa').text(textA);
     title.append('tspan').attr('fill', '#64748b').text('  vs  ');
@@ -418,7 +418,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const title = g.append('text')
       .attr('x', matrixPx / 2).attr('y', -(this.tracksHeight() + 26))
       .attr('text-anchor', 'middle')
-      .attr('font-size', 15).attr('font-weight', 800)
+      .attr('font-size', 17).attr('font-weight', 800)
       .attr('font-family', 'Inter, system-ui, sans-serif');
     title.append('tspan').attr('fill', '#a78bfa').text(withN(labelA, nA));
     title.append('tspan').attr('fill', '#64748b').text('  −  ');
@@ -431,7 +431,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     matrixPx: number, textA: string, textB: string,
   ) {
     const side = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 12).attr('font-weight', 700)
+      s.attr('font-size', 14).attr('font-weight', 700)
        .attr('font-family', 'Inter, system-ui, sans-serif');
 
     // A occupies the upper-right triangle → rotated down the right edge, mirroring B on
@@ -617,7 +617,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // That space is otherwise dead, and it keeps the two modes visually parallel.
     g.append('text')
       .attr('x', matrixPx * 0.30).attr('y', matrixPx * 0.72)
-      .attr('text-anchor', 'middle').attr('font-size', 14).attr('font-weight', 700)
+      .attr('text-anchor', 'middle').attr('font-size', 16).attr('font-weight', 700)
       .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa')
       .text(`A (${labelA}) − B (${labelB})`);
 
