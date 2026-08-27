@@ -1368,7 +1368,12 @@ code {
   /* Capped track, not 1fr: with few cards a fractional track stretched each
      tile across the whole row, which is what made the icons look oversized.
      justify-content keeps the row left-aligned rather than centring gaps. */
-  grid-template-columns: repeat(auto-fit, minmax(210px, 250px));
+  /* Wider than the other galleries on purpose: Query & Export has only two cards, and
+     the artwork in them (an ideogram, a pixel grid) carries more detail than the icons
+     elsewhere, so it is worth the extra size. The track is still capped rather than
+     1fr — the cap is what keeps the shape right, and aspect-ratio on .tool-mini means
+     growing the card scales the icon instead of stretching it. */
+  grid-template-columns: repeat(auto-fit, minmax(300px, 380px));
   justify-content: start;
   gap: 1.25rem;
   margin-bottom: 1.5rem;
