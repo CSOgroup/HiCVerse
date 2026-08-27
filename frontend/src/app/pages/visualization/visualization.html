@@ -798,57 +798,73 @@
   </div><!-- /activeTool rank -->
 
 
-  <!-- Cis-depth rail. Fixed to the right edge for the full page height so the effect on
-       group size stays visible while filters are being changed further down the page. -->
-  <aside class="cis-rail" aria-label="Cis contact depth filter">
+  <!-- Cis-depth rail. Rendered only for the cohort tools, which are the only ones that
+       resolve a sample group server-side; folded by default so it qualifies the filters
+       rather than competing with them. -->
+  <aside class="cis-rail" *ngIf="showCisRail()" aria-label="Cis contact depth filter">
     <div class="cis-rail__inner">
-      <h3 class="cis-rail__title">Cis depth filter</h3>
-      <p class="cis-rail__hint">
-        Drop samples with too few cis contacts. Applied before the {{ PIXEL_QUERY_LIMIT }}-sample
-        group cap, so it decides which samples survive rather than trimming a random subset.
-      </p>
 
-      <label class="cis-rail__field">
-        <span>Minimum cis contacts</span>
-        <input type="number" min="0" step="1000000"
-               [ngModel]="minCisContacts()"
-               (ngModelChange)="minCisContacts.set(+$event || 0)" />
-      </label>
+      <button type="button" class="cis-rail__head"
+              (click)="toggleCisRail()"
+              [attr.aria-expanded]="cisRailOpen()"
+              aria-controls="cis-rail-body">
+        <span class="cis-rail__chev" [class.is-open]="cisRailOpen()" aria-hidden="true">▸</span>
+        <span class="cis-rail__title">Cis depth</span>
+        <span class="cis-rail__summary" [class.is-on]="minCisContacts() > 0">{{ cisSummary() }}</span>
+      </button>
 
-      <div class="cis-rail__presets">
-        <button type="button" class="cis-preset"
-                [class.is-active]="minCisContacts() === 0"
-                (click)="minCisContacts.set(0)">off</button>
-        <button type="button" class="cis-preset"
-                *ngFor="let p of CIS_PRESETS"
-                [class.is-active]="minCisContacts() === p"
-                (click)="minCisContacts.set(p)">{{ fmtCis(p) }}</button>
-      </div>
+      <div class="cis-rail__body" id="cis-rail-body" *ngIf="cisRailOpen()">
 
-      <div class="cis-rail__counts">
-        <div class="cis-count" *ngFor="let g of cisImpact()">
-          <span class="cis-count__label">{{ g.label }}</span>
-          <span class="cis-count__value"
-                [class.is-cut]="g.kept < g.total"
-                [class.is-empty]="g.kept === 0">
-            {{ g.kept }}<span class="cis-count__of"> / {{ g.total }}</span>
-          </span>
-          <span class="cis-count__bar" aria-hidden="true">
-            <span class="cis-count__fill"
-                  [style.width.%]="g.total ? (g.kept / g.total) * 100 : 0"></span>
-          </span>
-          <span class="cis-count__note" *ngIf="g.kept > PIXEL_QUERY_LIMIT">
-            capped at {{ PIXEL_QUERY_LIMIT }}
-          </span>
-          <span class="cis-count__note cis-count__note--warn" *ngIf="g.kept === 0 && g.total > 0">
-            nothing left to query
-          </span>
+        <p class="cis-rail__why">
+          Hi-C libraries differ enormously in sequencing depth, and a shallow sample
+          contributes the same weight to a group median as a deep one — so a handful of
+          thinly sequenced datasets can move a cohort result on their noise alone.
+          This drops samples below a chosen cis-contact count before the group is formed,
+          which is also before the {{ PIXEL_QUERY_LIMIT }}-sample cap picks at random.
+        </p>
+
+        <label class="cis-rail__field">
+          <span>Minimum cis contacts</span>
+          <input type="number" min="0" step="1000000"
+                 [ngModel]="minCisContacts()"
+                 (ngModelChange)="minCisContacts.set(+$event || 0)" />
+        </label>
+
+        <div class="cis-rail__presets">
+          <button type="button" class="cis-preset"
+                  [class.is-active]="minCisContacts() === 0"
+                  (click)="minCisContacts.set(0)">off</button>
+          <button type="button" class="cis-preset"
+                  *ngFor="let p of CIS_PRESETS"
+                  [class.is-active]="minCisContacts() === p"
+                  (click)="minCisContacts.set(p)">{{ fmtCis(p) }}</button>
         </div>
-      </div>
 
-      <p class="cis-rail__foot" *ngIf="minCisContacts() > 0">
-        Samples with no recorded depth are excluded, not kept.
-      </p>
+        <div class="cis-rail__counts">
+          <div class="cis-count" *ngFor="let g of cisImpact()">
+            <span class="cis-count__label">{{ g.label }}</span>
+            <span class="cis-count__value"
+                  [class.is-cut]="g.kept < g.total"
+                  [class.is-empty]="g.kept === 0">
+              {{ g.kept }}<span class="cis-count__of"> / {{ g.total }}</span>
+            </span>
+            <span class="cis-count__bar" aria-hidden="true">
+              <span class="cis-count__fill"
+                    [style.width.%]="g.total ? (g.kept / g.total) * 100 : 0"></span>
+            </span>
+            <span class="cis-count__note" *ngIf="g.kept > PIXEL_QUERY_LIMIT">
+              capped at {{ PIXEL_QUERY_LIMIT }}
+            </span>
+            <span class="cis-count__note cis-count__note--warn" *ngIf="g.kept === 0 && g.total > 0">
+              nothing left to query
+            </span>
+          </div>
+        </div>
+
+        <p class="cis-rail__foot" *ngIf="minCisContacts() > 0">
+          Samples with no recorded depth are excluded, not kept.
+        </p>
+      </div>
     </div>
   </aside>
 </section>

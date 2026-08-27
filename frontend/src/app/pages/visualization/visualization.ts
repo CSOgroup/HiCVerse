@@ -200,18 +200,54 @@ export class VisualizationComponent implements OnInit {
       return typeof v === 'number' && Number.isFinite(v) && v >= floor;
     }
 
-    /** Per-group effect of the current floor, for the rail.
+    /** Is the rail relevant at all?
      *
-     * Every tool that resolves a group server-side gets a row, whether or not that tool
-     * is open — changing the floor while looking at one view still shows what it does to
-     * the others, which is the point of the rail being page-wide.
+     * Only the cohort tools resolve a sample group server-side, so the floor has nothing
+     * to act on anywhere else. On the tool gallery (activeTool null) and on the
+     * sample-level tools — the HiGlass viewer and genome browser, which are routes over a
+     * single sample — it would be a control with no effect, so it is not rendered.
      */
-    cisImpact = computed(() => [
-      { label: 'Promoter / heatmap', kept: this.selectedSampleCount(), total: this.selectedSampleCountAll() },
-      { label: 'Region compare A',   kept: this.groupACount(),         total: this.groupACountAll() },
-      { label: 'Region compare B',   kept: this.groupBCount(),         total: this.groupBCountAll() },
-      { label: 'Rank profile',       kept: this.rpSampleCount(),       total: this.rpSampleCountAll() },
-    ]);
+    showCisRail = computed(() => this.activeTool() !== null);
+
+    /** Folded by default: it is a qualifier on a query, not the query itself, and an
+     *  always-open panel competes with the filters it is meant to annotate. */
+    cisRailOpen = signal(false);
+
+    toggleCisRail() { this.cisRailOpen.update(v => !v); }
+
+    /** Per-group effect of the current floor, limited to the groups the open tool
+     *  actually queries.
+     *
+     * Showing every group everywhere meant reading past two irrelevant rows to find the
+     * one that mattered — Region compare A and B are meaningless while the rank profile
+     * is open, and vice versa. Each tool now shows only what it will actually send.
+     */
+    cisImpact = computed(() => {
+      const tool = this.activeTool();
+      if (tool === 'promoter') {
+        return [{ label: 'Selected samples', kept: this.selectedSampleCount(), total: this.selectedSampleCountAll() }];
+      }
+      if (tool === 'region') {
+        return [
+          { label: 'Group A', kept: this.groupACount(), total: this.groupACountAll() },
+          { label: 'Group B', kept: this.groupBCount(), total: this.groupBCountAll() },
+        ];
+      }
+      if (tool === 'rank') {
+        return [{ label: 'Rank profile group', kept: this.rpSampleCount(), total: this.rpSampleCountAll() }];
+      }
+      return [];
+    });
+
+    /** One-line state for the folded header, so the panel still reports itself shut. */
+    cisSummary = computed(() => {
+      const floor = this.minCisContacts();
+      if (floor <= 0) return 'off';
+      const rows = this.cisImpact();
+      const kept = rows.reduce((a, r) => a + r.kept, 0);
+      const total = rows.reduce((a, r) => a + r.total, 0);
+      return `≥ ${this.fmtCis(floor)} · ${kept}/${total}`;
+    });
 
     /** Adds the floor to an outgoing query, omitting it entirely when off. */
     private withCis<T extends Record<string, any>>(params: T): T {
