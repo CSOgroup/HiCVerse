@@ -200,6 +200,15 @@ export class VisualizationComponent implements OnInit {
       return typeof v === 'number' && Number.isFinite(v) && v >= floor;
     }
 
+    /** Hidden until asked for.
+     *
+     * Most queries do not need a depth floor, so the control opens on request rather
+     * than occupying the space between every filter panel and its result. The toggle
+     * keeps showing the current state, so a threshold left on from an earlier query
+     * cannot go unnoticed while the panel is shut.
+     */
+    cisOpen = signal(false);
+
     /** Is the strip relevant at all?
      *
      * Only the cohort tools resolve a sample group server-side, so the floor has nothing

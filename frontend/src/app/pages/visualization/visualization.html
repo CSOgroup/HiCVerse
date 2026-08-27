@@ -821,11 +821,21 @@
      result below is computed from it. Defined once and placed by outlet so the three
      tools cannot drift apart. -->
 <ng-template #cisStrip>
-  <div class="cis-strip" *ngIf="showCisRail()">
+  <ng-container *ngIf="showCisRail()">
+
+    <button *ngIf="!cisOpen()" type="button" class="cis-toggle" (click)="cisOpen.set(true)">
+      <span class="cis-toggle__mark" aria-hidden="true">⌗</span>
+      <span>Cis depth filter</span>
+      <span class="cis-toggle__state" [class.is-on]="minCisContacts() > 0">{{ cisSummary() }}</span>
+    </button>
+
+  <div class="cis-strip" *ngIf="cisOpen()">
     <div class="cis-strip__main">
       <div class="cis-strip__head">
         <span class="cis-strip__title">Cis depth</span>
         <span class="cis-strip__summary" [class.is-on]="minCisContacts() > 0">{{ cisSummary() }}</span>
+        <button type="button" class="cis-strip__close" (click)="cisOpen.set(false)"
+                aria-label="Hide cis depth filter">Hide</button>
       </div>
       <p class="cis-strip__why">
         Hi-C libraries differ enormously in sequencing depth, and a shallow sample
@@ -877,5 +887,7 @@
       </p>
     </div>
   </div>
+
+  </ng-container>
 </ng-template>
 </section>
