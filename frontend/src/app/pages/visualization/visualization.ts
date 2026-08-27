@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
+  from '../../components/shared/coord-units';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -659,6 +661,23 @@ export class VisualizationComponent implements OnInit {
     compareChrom = signal('chr7');
     compareStart = signal(1000000);
     compareEnd = signal(6000000);
+
+    // Entry unit for the region-compare coordinates. The signals above stay in bp;
+    // only the number in the box changes.
+    readonly COORD_UNITS = COORD_UNITS;
+    compareUnit = signal<CoordUnit>(DEFAULT_COORD_UNIT);
+
+    compareStartDisplay = computed(() => fromBp(this.compareStart(), this.compareUnit()));
+    compareEndDisplay   = computed(() => fromBp(this.compareEnd(),   this.compareUnit()));
+
+    setCompareStart(v: string | number | null): void {
+      const bp = toBp(v === null || v === '' ? null : +v, this.compareUnit());
+      if (bp !== null) this.compareStart.set(bp);
+    }
+    setCompareEnd(v: string | number | null): void {
+      const bp = toBp(v === null || v === '' ? null : +v, this.compareUnit());
+      if (bp !== null) this.compareEnd.set(bp);
+    }
     compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
 
     /** Well-known loci, as *viewing windows* rather than gene extents.
@@ -886,6 +905,22 @@ export class VisualizationComponent implements OnInit {
     rpResolution = signal<'10kbp' | '50kbp'>('50kbp');
     rpStart = signal<number | null>(null);
     rpEnd = signal<number | null>(null);
+
+    // Entry unit for the rank-profile coordinates; these are optional (null = whole
+    // chromosome), so null has to survive the round trip rather than becoming 0.
+    rpUnit = signal<CoordUnit>(DEFAULT_COORD_UNIT);
+
+    rpStartDisplay = computed(() => fromBp(this.rpStart(), this.rpUnit()));
+    rpEndDisplay   = computed(() => fromBp(this.rpEnd(),   this.rpUnit()));
+
+    setRpStart(v: string | number | null): void {
+      this.rpStart.set(v === null || v === '' ? null : toBp(+v, this.rpUnit()));
+    }
+    setRpEnd(v: string | number | null): void {
+      this.rpEnd.set(v === null || v === '' ? null : toBp(+v, this.rpUnit()));
+    }
+
+    coordStep(unit: CoordUnit): number { return stepFor(unit); }
 
     rpSampleType = signal('');
     rpLineage = signal('');

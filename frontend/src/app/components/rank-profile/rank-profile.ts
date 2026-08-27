@@ -7,7 +7,8 @@ import { Component,
 import { CommonModule } from '@angular/common';
 import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
 
-import { drawRankBand } from '../shared/genomic-tracks';
+import { drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
+  from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
 
 interface RankBin {
@@ -94,6 +95,27 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('stroke-dasharray', '4 3')
       .attr('stroke-width', 1);
 
+    // What the 0-1 scale actually means. The number on its own is opaque unless you
+    // already know the convention, so the two ends and the midline are named in the
+    // plot rather than left to the axis title. Drawn at low opacity and anchored to
+    // the right edge, where the lines are least likely to sit on top of them.
+    const semantic = [
+      { y: yScale(1),   text: RANK_HIGH_LABEL, dy: 10 },
+      { y: yScale(0.5), text: RANK_MID_LABEL,  dy: -4 },
+      { y: yScale(0),   text: RANK_LOW_LABEL,  dy: -5 },
+    ];
+    for (const sem of semantic) {
+      g.append('text')
+        .attr('x', innerW - 4)
+        .attr('y', sem.y + sem.dy)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#94a3b8')
+        .attr('font-size', 10)
+        .attr('opacity', 0.75)
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text(sem.text);
+    }
+
     const tooltip = select(el)
       .append('div')
       .attr('class', 'rp-tooltip')
@@ -148,7 +170,8 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
             .html(
               `<b style="color:${color}">${escapeHtml(profile.label)}</b> (${profile.n_matched}/${profile.n_samples})<br>` +
               `${escapeHtml(chrom)}:${mbFmt(nearest.start)}–${mbFmt(nearest.end)}<br>` +
-              `rank: ${nearest.mean_rank.toFixed(4)} ± ${(nearest.std_rank ?? 0).toFixed(4)}`
+              `rank: ${nearest.mean_rank.toFixed(4)} ± ${(nearest.std_rank ?? 0).toFixed(4)}<br>` +
+              `<span style="opacity:.8">${escapeHtml(rankLabel(nearest.mean_rank))}</span>`
             );
           const rect = el.getBoundingClientRect();
           tooltip

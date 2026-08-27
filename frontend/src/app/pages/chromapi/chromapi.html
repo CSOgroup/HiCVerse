@@ -132,12 +132,20 @@
 
             <!-- region-mode fields -->
             <div class="field" *ngIf="pixelMode === 'region'">
-              <label for="pix-start">Start (bp)</label>
-              <input id="pix-start" type="number" min="0" [(ngModel)]="regionStart" />
+              <label for="pix-units">Coordinate units</label>
+              <select id="pix-units" [(ngModel)]="coordUnit">
+                <option *ngFor="let u of COORD_UNITS" [value]="u">{{ u }}</option>
+              </select>
             </div>
             <div class="field" *ngIf="pixelMode === 'region'">
-              <label for="pix-end">End (bp)</label>
-              <input id="pix-end" type="number" min="0" [(ngModel)]="regionEnd" />
+              <label for="pix-start">Start ({{ coordUnit }})</label>
+              <input id="pix-start" type="number" min="0" [step]="coordStep"
+                     [(ngModel)]="regionStartDisplay" />
+            </div>
+            <div class="field" *ngIf="pixelMode === 'region'">
+              <label for="pix-end">End ({{ coordUnit }})</label>
+              <input id="pix-end" type="number" min="0" [step]="coordStep"
+                     [(ngModel)]="regionEndDisplay" />
             </div>
             <div class="field" *ngIf="pixelMode === 'region'">
               <label for="pix-res">Resolution</label>

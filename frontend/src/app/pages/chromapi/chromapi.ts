@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ChangeDetectorRef, signal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
+  from '../../components/shared/coord-units';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
@@ -121,6 +123,19 @@ export class ChromapiComponent {
   pixelMode: 'region' | 'loops' = 'region';
   regionStart: number | null = null;
   regionEnd: number | null = null;
+
+  // Coordinate entry unit. regionStart/regionEnd stay in bp — this only changes what
+  // the user types and sees, so the export request is unaffected.
+  readonly COORD_UNITS = COORD_UNITS;
+  coordUnit: CoordUnit = DEFAULT_COORD_UNIT;
+
+  get coordStep(): number { return stepFor(this.coordUnit); }
+
+  get regionStartDisplay(): number | null { return fromBp(this.regionStart, this.coordUnit); }
+  set regionStartDisplay(v: number | null) { this.regionStart = toBp(v, this.coordUnit); }
+
+  get regionEndDisplay(): number | null { return fromBp(this.regionEnd, this.coordUnit); }
+  set regionEndDisplay(v: number | null) { this.regionEnd = toBp(v, this.coordUnit); }
 
   // chromosome export state
   isSubmitting = false;

@@ -580,12 +580,20 @@
         </select>
       </label>
       <label>
-        <span>Start (bp)</span>
-        <input type="number" [ngModel]="compareStart()" (ngModelChange)="compareStart.set(+$event)" />
+        <span>Units</span>
+        <select [ngModel]="compareUnit()" (ngModelChange)="compareUnit.set($any($event))">
+          <option *ngFor="let u of COORD_UNITS" [value]="u">{{ u }}</option>
+        </select>
       </label>
       <label>
-        <span>End (bp)</span>
-        <input type="number" [ngModel]="compareEnd()" (ngModelChange)="compareEnd.set(+$event)" />
+        <span>Start ({{ compareUnit() }})</span>
+        <input type="number" [step]="coordStep(compareUnit())"
+               [ngModel]="compareStartDisplay()" (ngModelChange)="setCompareStart($event)" />
+      </label>
+      <label>
+        <span>End ({{ compareUnit() }})</span>
+        <input type="number" [step]="coordStep(compareUnit())"
+               [ngModel]="compareEndDisplay()" (ngModelChange)="setCompareEnd($event)" />
       </label>
       <label>
         <span>Hi-C resolution</span>
@@ -714,21 +722,29 @@
         </select>
       </label>
       <label>
-        <span>Start (bp) <em>optional</em></span>
+        <span>Units</span>
+        <select [ngModel]="rpUnit()" (ngModelChange)="rpUnit.set($any($event))">
+          <option *ngFor="let u of COORD_UNITS" [value]="u">{{ u }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Start ({{ rpUnit() }}) <em>optional</em></span>
         <input
           type="number"
           placeholder="whole chr"
-          [ngModel]="rpStart()"
-          (ngModelChange)="rpStart.set($event ? +$event : null)"
+          [step]="coordStep(rpUnit())"
+          [ngModel]="rpStartDisplay()"
+          (ngModelChange)="setRpStart($event)"
         />
       </label>
       <label>
-        <span>End (bp) <em>optional</em></span>
+        <span>End ({{ rpUnit() }}) <em>optional</em></span>
         <input
           type="number"
           placeholder="whole chr"
-          [ngModel]="rpEnd()"
-          (ngModelChange)="rpEnd.set($event ? +$event : null)"
+          [step]="coordStep(rpUnit())"
+          [ngModel]="rpEndDisplay()"
+          (ngModelChange)="setRpEnd($event)"
         />
       </label>
       <label>
