@@ -19,10 +19,13 @@ Usage: $(basename "$0") -i <input_dir> -o <output_tsv> -f <hic|mcool> [-r <res>]
   -h  This help
 
 Output columns (tab-separated):
-  sample_id | filepath | resolutions | normalizations | chromosomes | chromsizes
+  AtlasID | AvailableResolutions | Normalizations | Chromosomes | ChromSizes | NormQueryResolution
 
-  chromosomes — comma-separated chrom labels (e.g. chr1,chr2,...)
-  chromsizes  — comma-separated label:size pairs (e.g. chr1:248956422,chr2:242193529,...)
+  Chromosomes — comma-separated chrom labels (e.g. chr1,chr2,...)
+  ChromSizes  — comma-separated label:size pairs (e.g. chr1:248956422,chr2:242193529,...)
+  NormQueryResolution — the resolution actually used to query chroms/normalizations.
+                  For .hic, normalizations are resolution-dependent, so this makes the
+                  table self-describing instead of encoding it in a header label.
 EOF
     exit 1
 }
@@ -67,10 +70,9 @@ process_file() {
     local file_type=$2
     local chrom_res=$3
 
-    local sample_id filepath query_res resolutions norms chroms chromsizes
+    local sample_id query_res resolutions norms chroms chromsizes
 
     sample_id=$(basename "$f" ".${file_type}")
-    filepath=$(realpath "$f")
 
     # Resolutions
     resolutions=$(hictk dump -t resolutions "$f" \
@@ -103,7 +105,7 @@ process_file() {
     [[ -z "$norms" ]] && norms="NONE"
 
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$sample_id" "$filepath" "$resolutions" "$norms" "$chroms" "$chromsizes"
+        "$sample_id" "$resolutions" "$norms" "$chroms" "$chromsizes" "$query_res"
 }
 export -f process_file
 
@@ -113,7 +115,7 @@ mapfile -t files < <(find "$INPUT_DIR" -maxdepth 1 -name "*.${FILE_TYPE}" | sort
 echo "Found ${#files[@]} .${FILE_TYPE} files in ${INPUT_DIR}"
 echo "Using ${CHROM_RES}bp for chroms/norms | ${JOBS} parallel jobs"
 
-printf 'sample_id\tfilepath\tresolutions\tnormalizations\tchromosomes\tchromsizes\n' > "$OUTPUT_TSV"
+printf 'AtlasID\tAvailableResolutions\tNormalizations\tChromosomes\tChromSizes\tNormQueryResolution\n' > "$OUTPUT_TSV"
 parallel -j "$JOBS" --bar \
     process_file {} "$FILE_TYPE" "$CHROM_RES" \
     ::: "${files[@]}" \
