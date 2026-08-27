@@ -154,11 +154,19 @@ MAX_BEDPE_BYTES = int(os.environ.get("MAX_BEDPE_BYTES") or str(16 * 1024 * 1024)
 JOBS_TTL_HOURS = int(os.environ.get("JOBS_TTL_HOURS") or "24")
 JOBS_MAX_GB = float(os.environ.get("JOBS_MAX_GB") or "50")
 
-# Per-sample heatmap limits. Cost is samples x bins on both sides: the JSON payload
+# Per-sample heatmap limit. Cost is samples x bins on both sides: the JSON payload
 # (19.9 MB measured at 426 samples / 201 bins) and the client-side SVG render, which
-# draws one rect per cell plus annotation bars. Cap both axes — a sample-only cap
-# doesn't bound it, since max_bin_distance=500 yields 1001 bins.
-MAX_HEATMAP_SAMPLES = 300
+# draws one rect per cell plus annotation bars.
+#
+# The separate sample-count cap of 300 was removed: the cell budget already bounds the
+# same cost and bounds it better. A flat sample cap is blind to bin count, so it was
+# simultaneously too strict and too loose — at the heatmap's default max_bin_distance=50
+# (101 bins) it refused groups the browser renders comfortably, and it would have allowed
+# 300 samples x 1001 bins at max_bin_distance=500, which is five times this budget.
+#
+# What that means in practice: at the default 101 bins the ceiling is now ~594 samples
+# rather than 300, and at wider bin distances it tightens automatically, which is the
+# correct direction. The error already tells the caller which max_bin_distance would fit.
 MAX_HEATMAP_CELLS = 60_000  # samples x (2 * max_bin_distance + 1)
 
 # Per-resolution region size limits (200 bins each → manageable scan + SVG load)

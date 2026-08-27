@@ -230,7 +230,7 @@ button {
      into long pills next to their own text. Trimmed so button width tracks the
      label instead of a fixed minimum. Kept larger than the vertical value so the
      shape still reads as a button. */
-  padding: 0.62rem 0.85rem;
+  padding: 0.5rem 0.7rem;
 
   border: none;
   border-radius: 10px;

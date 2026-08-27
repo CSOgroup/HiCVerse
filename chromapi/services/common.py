@@ -28,7 +28,7 @@ def filter_group_samples(
     `max_samples` caps the result via a random down-sample (the region/compartment
     "group" endpoints pass the default MAX_GROUP_SAMPLES). Callers that rely on their
     own downstream caps (promoter / transposable, bounded by MAX_PIXEL_QUERY_SIZE /
-    MAX_HEATMAP_SAMPLES) pass ``max_samples=None`` to get the full matched set.
+    MAX_HEATMAP_CELLS) pass ``max_samples=None`` to get the full matched set.
 
     `min_cis_contacts` drops samples whose total cis contact count falls below the
     threshold — a sequencing-depth floor, so a shallow sample does not carry the same

@@ -783,9 +783,88 @@ export class VisualizationComponent implements OnInit {
       { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_600_000, end: 176_700_000, resolution: '10kbp' },
       { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
       { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_600_000, end:   2_600_000, resolution: '10kbp' },
+      // TP53 is chr17:7,668,420-7,687,490 in the shipped annotation — 19 kb, two bins at
+      // 10 kbp. Widened to 1.2 Mb so the surrounding 17p13.1 neighbourhood is visible
+      // rather than the gene body alone.
+      { label: 'TP53 / 17p13 (chr17)', chrom: 'chr17', start: 7_100_000, end: 8_300_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
+
+    /** Whole comparisons: a locus *and* both groups, as one click.
+     *
+     * A locus preset still leaves the two group panels empty, and picking a defensible
+     * pair of groups is the part that needs knowing the cohort — which lineage labels
+     * exist, which of them have enough healthy samples to be worth contrasting. These
+     * encode that so the tool has a working example to open with instead of a blank form.
+     *
+     * Group values are the literal metadata strings and are capitalised accordingly
+     * ('Lymphoid', not 'lymphoid'); a mismatch matches nothing and fails silently, so
+     * they were taken from the live values rather than written from memory. Sizes at the
+     * time of writing: Lymphoid+Healthy 86, Epithelial+Healthy 91 — both comfortably
+     * inside the 600-sample group cap.
+     */
+    readonly COMPARISON_PRESETS: {
+      label: string;
+      note: string;
+      chrom: string; start: number; end: number; resolution: '10kbp' | '50kbp' | '100kbp';
+      a: { lineage?: string; disease?: string; label: string };
+      b: { lineage?: string; disease?: string; label: string };
+    }[] = [
+      {
+        label: 'CDH5 — lymphoid vs epithelial (healthy)',
+        note: 'CDH5 is an endothelial/vascular cadherin, so the two lineages are expected to differ here.',
+        // CDH5 is chr16:66,366,690-66,404,784 in the shipped annotation (38 kb).
+        chrom: 'chr16', start: 65_800_000, end: 67_000_000, resolution: '10kbp',
+        a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
+      },
+      {
+        label: 'TP53 — epithelial cancer vs healthy',
+        note: 'Same lineage on both sides, so the contrast is disease state rather than cell type.',
+        chrom: 'chr17', start: 7_100_000, end: 8_300_000, resolution: '10kbp',
+        a: { lineage: 'Epithelial', disease: 'Cancer',  label: 'Epithelial / cancer' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
+      },
+    ];
+
+    selectedComparison = signal('');
+
+    /** Apply a whole comparison: locus and both groups.
+     *
+     * Clears every group field it does not set, rather than layering onto whatever was
+     * there — a leftover cell type or organ from a previous query would silently narrow
+     * the preset into something that is no longer the comparison named on the label.
+     */
+    applyComparisonPreset(label: string): void {
+      this.selectedComparison.set(label);
+      const c = this.COMPARISON_PRESETS.find(x => x.label === label);
+      if (!c) return;
+
+      this.compareChrom.set(c.chrom);
+      this.compareStart.set(c.start);
+      this.compareEnd.set(c.end);
+      this.compareResolution.set(c.resolution);
+      this.selectedPreset.set('');
+
+      this.groupALineage.set(c.a.lineage ?? '');
+      this.groupADisease.set(c.a.disease ?? '');
+      this.groupACellType.set('');
+      this.groupAOrgan.set('');
+      this.groupACancer.set('');
+      this.groupASampleType.set('');
+
+      this.groupBLineage.set(c.b.lineage ?? '');
+      this.groupBDisease.set(c.b.disease ?? '');
+      this.groupBCellType.set('');
+      this.groupBOrgan.set('');
+      this.groupBCancer.set('');
+      this.groupBSampleType.set('');
+    }
+
+    /** The note for the applied comparison, shown under the picker. */
+    activeComparisonNote = computed(() =>
+      this.COMPARISON_PRESETS.find(x => x.label === this.selectedComparison())?.note ?? '');
 
     /** Apply a preset to the region fields. A shortcut that writes the normal signals —
      * the manual inputs stay authoritative and editable afterwards. */

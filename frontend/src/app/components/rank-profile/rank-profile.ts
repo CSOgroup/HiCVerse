@@ -95,27 +95,6 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('stroke-dasharray', '4 3')
       .attr('stroke-width', 1);
 
-    // What the 0-1 scale actually means. The number on its own is opaque unless you
-    // already know the convention, so the two ends and the midline are named in the
-    // plot rather than left to the axis title. Drawn at low opacity and anchored to
-    // the right edge, where the lines are least likely to sit on top of them.
-    const semantic = [
-      { y: yScale(1),   text: RANK_HIGH_LABEL, dy: 10 },
-      { y: yScale(0.5), text: RANK_MID_LABEL,  dy: -4 },
-      { y: yScale(0),   text: RANK_LOW_LABEL,  dy: -5 },
-    ];
-    for (const sem of semantic) {
-      g.append('text')
-        .attr('x', innerW - 4)
-        .attr('y', sem.y + sem.dy)
-        .attr('text-anchor', 'end')
-        .attr('fill', '#94a3b8')
-        .attr('font-size', 10)
-        .attr('opacity', 0.75)
-        .attr('font-family', 'Inter, system-ui, sans-serif')
-        .text(sem.text);
-    }
-
     const tooltip = select(el)
       .append('div')
       .attr('class', 'rp-tooltip')
@@ -209,6 +188,37 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle')
       .attr('fill', '#94a3b8').attr('font-size', 10)
       .text('Compartment rank');
+
+    // What the 0-1 scale actually means. The number alone is opaque unless you already
+    // know the convention, so the two ends and the midline are named in the plot.
+    //
+    // Drawn here, at the end, and not next to the 0.5 reference line where it belongs
+    // logically: SVG paints in document order, so anything appended before the profiles
+    // is painted *under* their shaded bands and simply disappears behind them. Each
+    // label also gets a small backing rect, because at the right edge it can still land
+    // on a line, and low-opacity grey text on a coloured trace is unreadable.
+    const semantic: [number, string, number][] = [
+      [yScale(1),   RANK_HIGH_LABEL, 10],
+      [yScale(0.5), RANK_MID_LABEL,  -4],
+      [yScale(0),   RANK_LOW_LABEL,  -5],
+    ];
+    for (const [sy, text, dy] of semantic) {
+      const ly = sy + dy;
+      const w  = text.length * 5.4 + 8;
+      g.append('rect')
+        .attr('x', innerW - 4 - w).attr('y', ly - 10)
+        .attr('width', w).attr('height', 14)
+        .attr('rx', 3)
+        .attr('fill', 'rgba(17, 18, 24, 0.78)');
+      g.append('text')
+        .attr('x', innerW - 8)
+        .attr('y', ly)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#cbd5e1')
+        .attr('font-size', 10)
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text(text);
+    }
 
     // Legend
     const legX = innerW + 12;

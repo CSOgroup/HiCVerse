@@ -633,7 +633,12 @@ select option {
 
   border: none;
   border-radius: 14px;
-  padding: 0.82rem 1.15rem;
+  /* Shared button scale. Four files style buttons through four different selectors
+     (bare `button` in chromapi, `.btn` in browse, and their own rules in visualization
+     and sample-request), so the value has to be repeated rather than inherited — and
+     when only two of them were trimmed, the other two kept the old wide padding and the
+     buttons still looked stretched. Keep these four in step. */
+  padding: 0.5rem 0.7rem;
 
   font-size: 0.95rem;
   font-weight: 800;
@@ -1223,4 +1228,15 @@ select option {
   .compare-region-row {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Note under the comparison picker — says what the applied preset is actually
+   contrasting, which the label alone does not convey. */
+.compare-preset-note {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #94a3b8;
+  border-left: 2px solid #818cf8;
+  padding-left: 0.6rem;
 }

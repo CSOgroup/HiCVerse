@@ -3,7 +3,7 @@ Endpoints for querying promoter contact profiles and gene name autocomplete.
 """
 from fastapi import APIRouter, HTTPException, Query, Depends
 
-from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
+from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
 from core.errors import internal_error
@@ -215,13 +215,6 @@ async def query_promoter_heatmap(
 
             if not sample_list:
                 raise HTTPException(404, "No samples found for selected metadata filters")
-
-            if len(sample_list) > MAX_HEATMAP_SAMPLES:
-                raise HTTPException(
-                    400,
-                    f"Too many matching samples: {len(sample_list)}. Max {MAX_HEATMAP_SAMPLES}. "
-                    "Please add more specific filters.",
-                )
 
             # Total cells drive both the payload size and the browser's SVG render cost,
             # so bound the product as well as the sample count.

@@ -564,8 +564,19 @@
 
     <p class="step-heading">Step 2 — Select region</p>
 
+    <p class="compare-preset-note" *ngIf="activeComparisonNote()">
+      {{ activeComparisonNote() }}
+    </p>
+
     <!-- Region + action row -->
     <div class="compare-region-row">
+      <label>
+        <span>Preset comparison</span>
+        <select [ngModel]="selectedComparison()" (ngModelChange)="applyComparisonPreset($event)">
+          <option value="">— none —</option>
+          <option *ngFor="let c of COMPARISON_PRESETS" [value]="c.label">{{ c.label }}</option>
+        </select>
+      </label>
       <label>
         <span>Preset locus</span>
         <select [ngModel]="selectedPreset()" (ngModelChange)="applyRegionPreset($event)">
