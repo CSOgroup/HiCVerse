@@ -3,7 +3,7 @@ Endpoints for querying promoter contact profiles and gene name autocomplete.
 """
 from fastapi import APIRouter, HTTPException, Query, Depends
 
-from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_SAMPLES, MAX_HEATMAP_CELLS
+from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
 from core.errors import internal_error
@@ -91,6 +91,9 @@ async def query_promoter_profile(
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasOrgan: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
+    ),
     state: AppState = Depends(get_app_state),
 ):
     key = make_key("query_promoter_profile", {
@@ -98,6 +101,9 @@ async def query_promoter_profile(
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
                     DiseaseType, CancerType, AtlasOrgan],
+        # Keyed as well as queried: otherwise a thresholded and an unthresholded
+        # request hash alike and serve each other's cached result.
+        "min_cis_contacts": min_cis_contacts,
     })
 
     try:
@@ -109,6 +115,7 @@ async def query_promoter_profile(
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
+                min_cis_contacts=min_cis_contacts,
                 max_samples=None,
             )
 
@@ -178,6 +185,9 @@ async def query_promoter_heatmap(
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasOrgan: str | None = Query(None),
+    min_cis_contacts: float | None = Query(
+        None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
+    ),
     state: AppState = Depends(get_app_state),
 ):
     key = make_key("query_promoter_heatmap", {
@@ -185,6 +195,9 @@ async def query_promoter_heatmap(
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
                     DiseaseType, CancerType, AtlasOrgan],
+        # Keyed as well as queried: otherwise a thresholded and an unthresholded
+        # request hash alike and serve each other's cached result.
+        "min_cis_contacts": min_cis_contacts,
     })
 
     try:
@@ -196,18 +209,12 @@ async def query_promoter_heatmap(
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
+                min_cis_contacts=min_cis_contacts,
                 max_samples=None,
             )
 
             if not sample_list:
                 raise HTTPException(404, "No samples found for selected metadata filters")
-
-            if len(sample_list) > MAX_HEATMAP_SAMPLES:
-                raise HTTPException(
-                    400,
-                    f"Too many matching samples: {len(sample_list)}. Max {MAX_HEATMAP_SAMPLES}. "
-                    "Please add more specific filters.",
-                )
 
             # Total cells drive both the payload size and the browser's SVG render cost,
             # so bound the product as well as the sample count.

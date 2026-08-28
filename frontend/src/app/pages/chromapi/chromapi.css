@@ -66,10 +66,19 @@
 }
 
 .tool-panel summary {
-  display: flex;
-  justify-content: space-between;
+  /* Grid, not a flex row. The title, the description and the ::after toggle were three
+     items in one row under space-between, so the description was squeezed between the
+     other two and clipped by .tool-panel's overflow:hidden — losing the end of the
+     sentence that explains what the panel does. Title and description now stack, the
+     toggle sits alongside spanning both rows, and the description wraps instead of
+     being cut. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title toggle"
+    "desc  toggle";
   align-items: center;
-  gap: 1rem;
+  gap: 0.25rem 1rem;
 
   padding: 1.2rem 1.4rem;
 
@@ -86,15 +95,24 @@
 }
 
 .tool-panel summary span {
+  grid-area: title;
   font-size: 1.15rem;
+  min-width: 0;
 }
 
 .tool-panel summary small {
+  grid-area: desc;
   color: #9aa3bc;
   font-weight: 700;
+  /* Explicit: the summary sets font-weight 900 and these panels sit near button rules
+     that set nowrap, so say plainly that this line is allowed to wrap. */
+  white-space: normal;
+  line-height: 1.4;
+  min-width: 0;
 }
 
 .tool-panel summary::after {
+  grid-area: toggle;
   content: "+";
 
   width: 28px;
@@ -226,16 +244,20 @@ button {
 
   width: auto;
 
-  padding: 0.82rem 1.15rem;
+  /* Horizontal padding was 1.15rem, which turned short labels ("Reset", "Clear")
+     into long pills next to their own text. Trimmed so button width tracks the
+     label instead of a fixed minimum. Kept larger than the vertical value so the
+     shape still reads as a button. */
+  padding: 0.5rem 0.7rem;
 
   border: none;
-  border-radius: 14px;
+  border-radius: 10px;
 
   cursor: pointer;
 
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 
   transition:
@@ -1361,7 +1383,16 @@ code {
 /* ── Tool gallery (Query & Export) ── */
 .tool-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  /* Capped track, not 1fr: with few cards a fractional track stretched each
+     tile across the whole row, which is what made the icons look oversized.
+     justify-content keeps the row left-aligned rather than centring gaps. */
+  /* Wider than the other galleries on purpose: Query & Export has only two cards, and
+     the artwork in them (an ideogram, a pixel grid) carries more detail than the icons
+     elsewhere, so it is worth the extra size. The track is still capped rather than
+     1fr — the cap is what keeps the shape right, and aspect-ratio on .tool-mini means
+     growing the card scales the icon instead of stretching it. */
+  grid-template-columns: repeat(auto-fit, minmax(300px, 380px));
+  justify-content: start;
   gap: 1.25rem;
   margin-bottom: 1.5rem;
 }
@@ -1369,6 +1400,16 @@ code {
 .tool-card {
   appearance: none;
   text-align: left;
+
+  /* The bare `button` rule above sets white-space: nowrap, which is right for a control
+     with a one-word label and wrong for a card carrying a sentence — the description ran
+     straight out of the tile instead of wrapping. .tool-card is a <button>, so it picks
+     that up unless it says otherwise.
+     Browse does not have this problem because it styles buttons through a .btn class
+     rather than the element, which is the better shape; until the two are unified this
+     override is what keeps cards readable. */
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -1403,8 +1444,13 @@ code {
 
 .tool-mini {
   display: block;
+  /* aspect-ratio, not a fixed height. The icons are authored on a 140x80 viewBox; a
+     fixed 84px box in a track that can stretch to any width gave them a container of
+     the wrong shape, and preserveAspectRatio="none" then forced the artwork to match
+     it — which is why the ideograms and charts looked skewed. Shape now follows the
+     artwork, and the SVG keeps its default aspect ratio. */
   width: 100%;
-  height: 84px;
+  aspect-ratio: 140 / 80;
   border-radius: 12px;
   overflow: hidden;
   padding: 6px;

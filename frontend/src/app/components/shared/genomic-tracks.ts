@@ -9,7 +9,7 @@
  * argument orders, two `validate_resolution`s — all agreeing today, none guaranteed to keep
  * agreeing. See notes/critical.org.
  */
-import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line } from 'd3';
+import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line, pointer } from 'd3';
 
 export const GENE_PLUS_COLOR  = '#60a5fa';
 export const GENE_MINUS_COLOR = '#f472b6';
@@ -169,11 +169,106 @@ export function drawGeneTrack(
       geneG.append('text')
         .attr('x', lxWanted).attr('y', ly)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#94a3b8').attr('font-size', 8)
+        .attr('fill', '#94a3b8').attr('font-size', 9)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text(shown);
     }
   });
+
+  drawGeneHover(geneG, visible, xScale, { width, plusMid, minusMid, barH });
+}
+
+/**
+ * Hover-to-name layer for the gene track.
+ *
+ * A static label is only painted when the gene renders wider than 20px and clears the
+ * previous label in its lane, so short genes and dense stretches are silently unnamed —
+ * which is precisely when you want to know what you are looking at. This gives every
+ * gene a name on hover regardless of how narrow it is.
+ *
+ * The hit target is widened to MIN_HIT px around narrow genes. Without that, a 7.5 kb
+ * gene at whole-chromosome zoom is a sub-pixel sliver that cannot realistically be
+ * pointed at, and the feature would help exactly the cases it was added for least.
+ */
+function drawGeneHover(
+  geneG:  Selection<SVGGElement, unknown, null, undefined>,
+  visible: any[],
+  xScale: ScaleLinear<number, number>,
+  dims:   { width: number; plusMid: number; minusMid: number; barH: number },
+): void {
+  const { width, plusMid, minusMid, barH } = dims;
+  const MIN_HIT = 7;
+  // Clamped to the lane separation. In region-compare the whole track is 30px, putting
+  // the two lane centres 15px apart, so an unclamped 16px hit row would overlap its
+  // neighbour and one strand would intercept hovers meant for the other.
+  const laneGap = Math.abs(minusMid - plusMid);
+  const rowH    = Math.max(8, Math.min(barH + 10, laneGap - 1));
+
+  // Appended last so it sits above the glyphs and receives the pointer first.
+  const hoverG = geneG.append('g').attr('class', 'gene-hover');
+  const labelG = hoverG.append('g')
+    .attr('class', 'gene-hover__label')
+    .style('display', 'none')
+    .style('pointer-events', 'none');
+
+  const labelBg = labelG.append('rect')
+    .attr('rx', 3)
+    .attr('fill', 'rgba(10, 12, 18, 0.92)')
+    .attr('stroke', 'rgba(255,255,255,0.18)');
+
+  const labelTx = labelG.append('text')
+    .attr('font-size', 11)
+    .attr('font-weight', 600)
+    .attr('font-family', 'Inter, system-ui, sans-serif')
+    .attr('dominant-baseline', 'middle');
+
+  const show = (px: number, py: number, name: string, color: string) => {
+    labelTx.attr('fill', color).text(name);
+    // Width is estimated from character count for the same reason the static labels
+    // are: getBBox on every pointermove forces a synchronous layout.
+    const w = Math.max(24, name.length * 6.4 + 12);
+    const h = 18;
+    // Clamp inside the plot so a gene near either edge does not push the label out.
+    const bx = Math.max(0, Math.min(px - w / 2, width - w));
+    const by = py - h - 6;
+    labelBg.attr('x', bx).attr('y', by).attr('width', w).attr('height', h);
+    labelTx.attr('x', bx + w / 2).attr('y', by + h / 2).attr('text-anchor', 'middle');
+    labelG.style('display', null);
+  };
+
+  visible.forEach((gene: any) => {
+    const txS = gene.txStart ?? gene.chromStart ?? 0;
+    const txE = gene.txEnd   ?? gene.chromEnd   ?? 0;
+    const name = gene.name2 ?? gene.geneName ?? gene.name ?? '';
+    if (!name) return;
+
+    const isPlus = (gene.strand ?? '+') === '+';
+    const color  = isPlus ? GENE_PLUS_COLOR : GENE_MINUS_COLOR;
+    const ymid   = isPlus ? plusMid : minusMid;
+
+    const x1 = Math.max(0, Math.min(xScale(txS), width));
+    const x2 = Math.max(0, Math.min(xScale(txE), width));
+    if (x2 - x1 <= 0 && x2 <= 0) return;
+
+    const hitW = Math.max(MIN_HIT, x2 - x1);
+    const hitX = Math.max(0, Math.min((x1 + x2) / 2 - hitW / 2, width - hitW));
+
+    hoverG.append('rect')
+      .attr('x', hitX)
+      .attr('y', ymid - rowH / 2)
+      .attr('width', hitW)
+      .attr('height', rowH)
+      .attr('fill', 'transparent')
+      .style('cursor', 'pointer')
+      .on('mouseenter mousemove', function (event: any) {
+        const [mx] = pointer(event, geneG.node() as any);
+        show(mx, ymid - barH / 2, name, color);
+      })
+      .on('mouseleave', () => labelG.style('display', 'none'));
+  });
+
+  // Keep the label above the hit rects, which are appended as the loop runs.
+  labelG.raise();
 }
 
 /**
@@ -227,6 +322,26 @@ function drawGenesDense(
     .attr('font-family', 'Inter, system-ui, sans-serif')
     .text(`${genes.length.toLocaleString()} genes — zoom in for detail`);
 }
+
+/**
+ * Plain-language meaning of a Calder compartment rank.
+ *
+ * The rank is continuous on [0, 1] and the number alone says nothing to a reader who
+ * does not already know the convention. 1 is the A end (open, active chromatin) and 0
+ * the B end (closed, inactive), with the A/B split at 0.5 — so values sitting on that
+ * boundary are genuinely ambiguous rather than weakly one or the other, and are named
+ * as such instead of being rounded into a side.
+ */
+export function rankLabel(rank: number): string {
+  if (rank > 0.55) return 'euchromatin (active)';
+  if (rank < 0.45) return 'heterochromatin (inactive)';
+  return 'intermediate';
+}
+
+/** Short form, for axis ends and other places without room for the parenthetical. */
+export const RANK_HIGH_LABEL = 'euchromatin (active)';
+export const RANK_MID_LABEL  = 'intermediate';
+export const RANK_LOW_LABEL  = 'heterochromatin (inactive)';
 
 export interface RankBinLike {
   start: number;

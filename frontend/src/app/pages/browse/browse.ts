@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   NgFor,
   NgIf,
@@ -77,6 +78,7 @@ type ColumnDef = {
 })
 export class Browse implements OnInit {
     private metadataService = inject(MetadataService);
+    private http = inject(HttpClient);
   allData = signal<BrowseRow[]>([]);
   filteredData = signal<BrowseRow[]>([]);
 
@@ -368,6 +370,62 @@ export class Browse implements OnInit {
   }
   mcoolDownloadLink(row: BrowseRow): string {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;
+  }
+
+  /** Server-side cap (MAX_MANIFEST_FILES in chromapi/config.py). Mirrored so the button
+   *  can refuse before the request rather than after a 400. */
+  readonly MAX_MANIFEST_FILES = 300;
+
+  manifestLoading = signal(false);
+
+  /** Download a presigned URL list for the rows currently filtered.
+   *
+   * Not a server-side archive on purpose. .mcool is HDF5 and already compressed, so an
+   * archive would cost full CPU for a few percent, and every byte would have to pass
+   * through the API host — which the single-file download deliberately avoids by
+   * redirecting straight to object storage. A URL list keeps that property and fetches
+   * in parallel, resumably, with a failed file retrying on its own rather than
+   * invalidating the whole download.
+   */
+  downloadManifest(): void {
+    const ids = this.filteredData().map(r => r.AtlasID).filter(Boolean);
+
+    if (!ids.length) {
+      this.error.set('No samples in the current filter to build a manifest from.');
+      return;
+    }
+    if (ids.length > this.MAX_MANIFEST_FILES) {
+      this.error.set(
+        `${ids.length} samples selected; the manifest is capped at ${this.MAX_MANIFEST_FILES}. ` +
+        'Narrow the filters, or take it in batches.');
+      return;
+    }
+
+    this.manifestLoading.set(true);
+    this.error.set('');
+
+    let params = new HttpParams();
+    for (const id of ids) params = params.append('samples', id);
+
+    // responseType text: the manifest is a plain URL list, not JSON.
+    this.http.get('/api/v1/files/manifest', { params, responseType: 'text' }).subscribe({
+      next: (text: string) => {
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        // Same-origin, so `download` is honoured here — unlike the per-row .mcool link,
+        // which is a cross-origin redirect and has the attribute ignored.
+        link.download = 'hicverse_files.txt';
+        link.click();
+        window.URL.revokeObjectURL(url);
+        this.manifestLoading.set(false);
+      },
+      error: (err) => {
+        this.error.set(err?.error?.detail ?? 'Failed to build the download manifest.');
+        this.manifestLoading.set(false);
+      },
+    });
   }
 
   downloadMetadataTable(): void {

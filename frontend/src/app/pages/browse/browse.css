@@ -236,7 +236,8 @@
 }
 
 .download-btn {
-  min-width: 175px;
+  /* min-width: 175px removed — it padded a short label out to a fixed pill width
+     regardless of its text. Width now follows the label like every other button. */
 }
 
 .btn {
@@ -246,13 +247,16 @@
   overflow: hidden;
 
   border: none;
-  border-radius: 14px;
+  border-radius: 10px;
 
-  padding: 0.82rem 1.15rem;
+  /* Matches the button scale in chromapi.css. The two pages style buttons through
+     different selectors (bare `button` there, `.btn` here), so these values have to
+     be kept in step by hand until they share one system. */
+  padding: 0.5rem 0.7rem;
 
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 
   cursor: pointer;
 
@@ -744,7 +748,11 @@ select option {
 
 .tool-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  /* Capped track, not 1fr: with few cards a fractional track stretched each
+     tile across the whole row, which is what made the icons look oversized.
+     justify-content keeps the row left-aligned rather than centring gaps. */
+  grid-template-columns: repeat(auto-fit, minmax(210px, 250px));
+  justify-content: start;
   gap: 1.25rem;
 }
 
@@ -797,8 +805,13 @@ select option {
 
 .tool-mini {
   display: block;
+  /* aspect-ratio, not a fixed height. The icons are authored on a 140x80 viewBox; a
+     fixed 84px box in a track that can stretch to any width gave them a container of
+     the wrong shape, and preserveAspectRatio="none" then forced the artwork to match
+     it — which is why the ideograms and charts looked skewed. Shape now follows the
+     artwork, and the SVG keeps its default aspect ratio. */
   width: 100%;
-  height: 84px;
+  aspect-ratio: 140 / 80;
   border-radius: 12px;
   overflow: hidden;
   padding: 6px;
@@ -848,4 +861,21 @@ select option {
 .tool-back:hover {
   border-color: rgba(168, 85, 247, 0.5);
   color: #ffffff;
+}
+
+/* Retrieval hint for the manifest. A files.txt is useless without the command that
+   consumes it, so the one-liner ships beside the button rather than in docs elsewhere. */
+.manifest-hint {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.manifest-hint code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #c7d2fe;
+  font-size: 0.7rem;
 }

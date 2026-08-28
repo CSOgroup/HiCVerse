@@ -19,6 +19,159 @@
   margin: 0 auto;
 }
 
+/* ── cis depth strip ────────────────────────────────────────────────────────────
+   A band between a tool's filters and its output, full width. It reads as part of the
+   query being assembled rather than a floating panel, which is what it is: the filters
+   name a group, this qualifies it, the result below is computed from what survives. */
+
+.cis-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.25rem;
+
+  margin: 1rem 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #818cf8;
+  border-radius: 10px;
+  background: rgba(17, 18, 24, 0.55);
+}
+
+.cis-strip__main { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+
+.cis-strip__head { display: flex; align-items: baseline; gap: 0.6rem; }
+
+.cis-strip__title { font-size: 0.9rem; font-weight: 700; color: #f5f7ff; }
+
+.cis-strip__summary {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+}
+
+.cis-strip__summary.is-on { color: #818cf8; font-weight: 600; }
+
+.cis-strip__why {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.cis-strip__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cis-strip__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.cis-strip__field input {
+  width: 12rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f5f7ff;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cis-strip__presets { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+.cis-preset {
+  padding: 0.22rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cis-preset:hover { background: rgba(255, 255, 255, 0.1); }
+
+.cis-preset.is-active {
+  background: rgba(129, 140, 248, 0.22);
+  border-color: #818cf8;
+  color: #e0e7ff;
+}
+
+.cis-strip__counts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  justify-content: center;
+  min-width: 0;
+  padding-left: 1.25rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cis-count {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.4rem;
+  font-size: 0.72rem;
+}
+
+.cis-count__label { color: #94a3b8; }
+
+.cis-count__value {
+  color: #f5f7ff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Amber once the floor is removing samples, red when it removes all of them — the
+   second is a query that cannot run, not merely a smaller group. */
+.cis-count__value.is-cut   { color: #fbbf24; }
+.cis-count__value.is-empty { color: #f87171; }
+
+.cis-count__of { color: #64748b; font-weight: 500; }
+
+.cis-count__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cis-count__fill {
+  display: block;
+  height: 100%;
+  background: #818cf8;
+  transition: width 0.18s ease;
+}
+
+.cis-count__note { grid-column: 1 / -1; font-size: 0.66rem; color: #64748b; }
+
+.cis-count__note--warn { color: #f87171; }
+
+.cis-strip__foot { margin: 0; font-size: 0.66rem; line-height: 1.4; color: #64748b; }
+
+@media (max-width: 1000px) {
+  .cis-strip { grid-template-columns: minmax(0, 1fr); }
+  .cis-strip__counts {
+    padding-left: 0;
+    padding-top: 0.75rem;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
 .viz-header {
   margin-bottom: 1.5rem;
 }
@@ -44,7 +197,11 @@
 
 .tool-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  /* Capped track, not 1fr: with few cards a fractional track stretched each tile
+     across the whole row, which is what made the icons look oversized.
+     justify-content keeps the row left-aligned rather than centring gaps. */
+  grid-template-columns: repeat(auto-fit, minmax(210px, 250px));
+  justify-content: start;
   gap: 1.25rem;
 }
 
@@ -139,8 +296,13 @@
 
 .tool-mini {
   display: block;
+  /* aspect-ratio, not a fixed height. The icons are authored on a 140x80 viewBox; a
+     fixed 84px box in a track that could stretch to any width gave them a container of
+     the wrong shape, and preserveAspectRatio="none" then forced the artwork to match
+     it — which is why the ideograms and charts looked skewed. Shape now follows the
+     artwork, and the SVG keeps its default aspect ratio. */
   width: 100%;
-  height: 84px;
+  aspect-ratio: 140 / 80;
   border-radius: 12px;
   overflow: hidden;
   padding: 6px;
@@ -406,7 +568,12 @@ select option {
 
   border: none;
   border-radius: 14px;
-  padding: 0.82rem 1.15rem;
+  /* Shared button scale. Four files style buttons through four different selectors
+     (bare `button` in chromapi, `.btn` in browse, and their own rules in visualization
+     and sample-request), so the value has to be repeated rather than inherited — and
+     when only two of them were trimmed, the other two kept the old wide padding and the
+     buttons still looked stretched. Keep these four in step. */
+  padding: 0.5rem 0.7rem;
 
   font-size: 0.95rem;
   font-weight: 800;
@@ -997,3 +1164,126 @@ select option {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Note under the comparison picker — says what the applied preset is actually
+   contrasting, which the label alone does not convey. */
+.compare-preset-note {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #94a3b8;
+  border-left: 2px solid #818cf8;
+  padding-left: 0.6rem;
+}
+
+/* Collapsed state of the cis-depth strip: a single unobtrusive control that opens it.
+   The current threshold is shown on the toggle itself, so a filter left on from an
+   earlier query stays visible while the panel is closed — hiding the panel should not
+   hide the fact that a group is being trimmed. */
+.cis-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  margin: 0.75rem 0 1rem;
+  padding: 0.4rem 0.7rem;
+
+  border: 1px dashed rgba(129, 140, 248, 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cis-toggle:hover {
+  background: rgba(129, 140, 248, 0.1);
+  border-color: #818cf8;
+}
+
+.cis-toggle__mark { color: #818cf8; font-size: 0.9rem; line-height: 1; }
+
+.cis-toggle__state {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+}
+
+.cis-toggle__state.is-on { color: #818cf8; font-weight: 700; }
+
+.cis-strip__close {
+  margin-left: auto;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cis-strip__close:hover { background: rgba(255, 255, 255, 0.08); color: #f5f7ff; }
+
+/* Demo action. Deliberately quieter than the primary query button — it is a shortcut for
+   seeing what the view does, not the main way to use it. */
+.demo-button {
+  padding: 0.5rem 0.7rem;
+  border: 1px dashed rgba(129, 140, 248, 0.5);
+  border-radius: 8px;
+  background: transparent;
+  color: #c7d2fe;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.demo-button:hover:not(:disabled) {
+  background: rgba(129, 140, 248, 0.12);
+  border-color: #818cf8;
+}
+
+.demo-button:disabled { opacity: 0.5; cursor: default; }
+
+/* Cross between the two promoter views. Styled apart from the query buttons because it
+   does not run a new question — it re-asks the same one of the other view. */
+.switch-view-button {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  border-radius: 8px;
+  background: rgba(129, 140, 248, 0.1);
+  color: #c7d2fe;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.switch-view-button:hover:not(:disabled) {
+  background: rgba(129, 140, 248, 0.22);
+  border-color: #818cf8;
+}
+
+.switch-view-button:disabled { opacity: 0.5; cursor: default; }
+
+/* Demo row: a label and one button per preset locus. */
+.demo-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.demo-row__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.demo-row__hint { font-size: 0.72rem; color: #818cf8; }

@@ -22,7 +22,7 @@
         <span class="tool-mini" aria-hidden="true" [ngSwitch]="tool.key">
 
           <!-- Chromosome export: an ideogram with bands and a centromere -->
-          <svg *ngSwitchCase="'export'" viewBox="0 0 140 80" preserveAspectRatio="none">
+          <svg *ngSwitchCase="'export'" viewBox="0 0 140 80">
             <rect x="10" y="30" width="48" height="20" rx="10" fill="#1f2937"
               stroke="rgba(255,255,255,0.25)" stroke-width="1"></rect>
             <rect x="16" y="33" width="9"  height="14" rx="3" fill="#1e3a8a"></rect>
@@ -43,7 +43,7 @@
           </svg>
 
           <!-- Pixel & loop annotation: contact matrix with flagged pixels (lighter cyan) -->
-          <svg *ngSwitchCase="'loops'" viewBox="0 0 140 80" preserveAspectRatio="none">
+          <svg *ngSwitchCase="'loops'" viewBox="0 0 140 80">
             <rect x="34" y="8" width="72" height="64" fill="#0b1220"></rect>
             <!-- diagonal contacts: bright cyan, full opacity -->
             <rect x="34" y="8"  width="18" height="16" fill="#38bdf8"></rect>
@@ -132,12 +132,20 @@
 
             <!-- region-mode fields -->
             <div class="field" *ngIf="pixelMode === 'region'">
-              <label for="pix-start">Start (bp)</label>
-              <input id="pix-start" type="number" min="0" [(ngModel)]="regionStart" />
+              <label for="pix-units">Coordinate units</label>
+              <select id="pix-units" [(ngModel)]="coordUnit">
+                <option *ngFor="let u of COORD_UNITS" [value]="u">{{ u }}</option>
+              </select>
             </div>
             <div class="field" *ngIf="pixelMode === 'region'">
-              <label for="pix-end">End (bp)</label>
-              <input id="pix-end" type="number" min="0" [(ngModel)]="regionEnd" />
+              <label for="pix-start">Start ({{ coordUnit }})</label>
+              <input id="pix-start" type="number" min="0" [step]="coordStep"
+                     [(ngModel)]="regionStartDisplay" />
+            </div>
+            <div class="field" *ngIf="pixelMode === 'region'">
+              <label for="pix-end">End ({{ coordUnit }})</label>
+              <input id="pix-end" type="number" min="0" [step]="coordStep"
+                     [(ngModel)]="regionEndDisplay" />
             </div>
             <div class="field" *ngIf="pixelMode === 'region'">
               <label for="pix-res">Resolution</label>

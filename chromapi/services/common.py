@@ -18,6 +18,7 @@ def filter_group_samples(
     DiseaseType: str | None = None,
     CancerType: str | None = None,
     AtlasSampleType: str | None = None,
+    min_cis_contacts: float | None = None,
     max_samples: int | None = MAX_GROUP_SAMPLES,
 ) -> list[str]:
     """Return AtlasIDs matching the given metadata filters.
@@ -27,7 +28,19 @@ def filter_group_samples(
     `max_samples` caps the result via a random down-sample (the region/compartment
     "group" endpoints pass the default MAX_GROUP_SAMPLES). Callers that rely on their
     own downstream caps (promoter / transposable, bounded by MAX_PIXEL_QUERY_SIZE /
-    MAX_HEATMAP_SAMPLES) pass ``max_samples=None`` to get the full matched set.
+    MAX_HEATMAP_CELLS) pass ``max_samples=None`` to get the full matched set.
+
+    `min_cis_contacts` drops samples whose total cis contact count falls below the
+    threshold — a sequencing-depth floor, so a shallow sample does not carry the same
+    weight in a group aggregate as a deep one. It is applied *before* the down-sample
+    on purpose: filtering afterwards would be filtering a random subset that had
+    already been chosen, so the threshold could not influence which samples survive,
+    which is the entire point of setting one.
+
+    Note that `state.load()` fills nulls in float columns with 0, so a sample with no
+    recorded depth reads as 0 and is excluded by any positive threshold. That is the
+    intended reading — unknown depth is not evidence of sufficient depth — but it does
+    mean a threshold of 0 and no threshold at all are not the same query.
     """
     if state.M_main is None:
         raise HTTPException(500, "Metadata is not loaded")
@@ -46,6 +59,15 @@ def filter_group_samples(
         df = df.filter(pl.col("CancerType") == CancerType)
     if AtlasOrgan and "AtlasOrgan" in df.columns:
         df = df.filter(pl.col("AtlasOrgan") == AtlasOrgan)
+
+    if min_cis_contacts is not None and min_cis_contacts > 0:
+        if "total_cis_contacts" not in df.columns:
+            raise HTTPException(
+                500,
+                "Metadata does not contain total_cis_contacts, so a cis-depth "
+                "threshold cannot be applied",
+            )
+        df = df.filter(pl.col("total_cis_contacts") >= min_cis_contacts)
 
     if "AtlasID" not in df.columns:
         raise HTTPException(500, "Metadata does not contain AtlasID")

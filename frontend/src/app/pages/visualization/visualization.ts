@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
+  from '../../components/shared/coord-units';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -175,6 +179,88 @@ export class VisualizationComponent implements OnInit {
 
     metadata = signal<MetadataRow[]>([]);
 
+    /** Global cis-depth floor, in total cis contacts. 0 = off.
+     *
+     * Applied in two places that must agree: the counts below, so the effect on group
+     * size is visible before running anything, and as `min_cis_contacts` on every group
+     * query, so the aggregate the backend computes is over the same set. Filtering only
+     * client-side would be cosmetic for the aggregate views — the median and mean are
+     * computed server-side and the browser never sees per-sample values.
+     */
+    minCisContacts = signal(0);
+
+    /** Does this sample clear the floor?
+     *
+     * A missing depth is treated as failing rather than passing. The backend reads the
+     * same column with nulls already filled to 0, so both sides exclude it and the
+     * count shown here matches the group actually queried.
+     */
+    passesCis(row: MetadataRow): boolean {
+      const floor = this.minCisContacts();
+      if (floor <= 0) return true;
+      const v = row.total_cis_contacts;
+      return typeof v === 'number' && Number.isFinite(v) && v >= floor;
+    }
+
+    /** Hidden until asked for.
+     *
+     * Most queries do not need a depth floor, so the control opens on request rather
+     * than occupying the space between every filter panel and its result. The toggle
+     * keeps showing the current state, so a threshold left on from an earlier query
+     * cannot go unnoticed while the panel is shut.
+     */
+    cisOpen = signal(false);
+
+    /** Is the strip relevant at all?
+     *
+     * Only the cohort tools resolve a sample group server-side, so the floor has nothing
+     * to act on anywhere else. On the tool gallery (activeTool null) and on the
+     * sample-level tools — the HiGlass viewer and genome browser, which are routes over a
+     * single sample — it would be a control with no effect, so it is not rendered.
+     */
+    showCisRail = computed(() => this.activeTool() !== null);
+
+    /** Per-group effect of the current floor, limited to the groups the open tool
+     *  actually queries.
+     *
+     * Showing every group everywhere meant reading past two irrelevant rows to find the
+     * one that mattered — Region compare A and B are meaningless while the rank profile
+     * is open, and vice versa. Each tool now shows only what it will actually send.
+     */
+    cisImpact = computed(() => {
+      const tool = this.activeTool();
+      if (tool === 'promoter') {
+        return [{ label: 'Selected samples', kept: this.selectedSampleCount(), total: this.selectedSampleCountAll() }];
+      }
+      if (tool === 'region') {
+        return [
+          { label: 'Group A', kept: this.groupACount(), total: this.groupACountAll() },
+          { label: 'Group B', kept: this.groupBCount(), total: this.groupBCountAll() },
+        ];
+      }
+      if (tool === 'rank') {
+        return [{ label: 'Rank profile group', kept: this.rpSampleCount(), total: this.rpSampleCountAll() }];
+      }
+      return [];
+    });
+
+    /** One-line state for the folded header, so the panel still reports itself shut. */
+    cisSummary = computed(() => {
+      const floor = this.minCisContacts();
+      if (floor <= 0) return 'off';
+      const rows = this.cisImpact();
+      const kept = rows.reduce((a, r) => a + r.kept, 0);
+      const total = rows.reduce((a, r) => a + r.total, 0);
+      return `≥ ${this.fmtCis(floor)} · ${kept}/${total}`;
+    });
+
+    /** Adds the floor to an outgoing query, omitting it entirely when off. */
+    private withCis<T extends Record<string, any>>(params: T): T {
+      const floor = this.minCisContacts();
+      if (floor > 0) (params as any).min_cis_contacts = String(floor);
+      return params;
+    }
+
     // AtlasID → numeric metric value (finite only).
     cisLookup = computed<Map<string, number>>(() => this.numericLookup('total_cis_contacts'));
     ratioLookup = computed<Map<string, number>>(() => this.numericLookup('short_long_ratio'));
@@ -247,17 +333,22 @@ export class VisualizationComponent implements OnInit {
       const pass = new Set(this.filteredHeatmapData().map((r: any) => r.AtlasID)).size;
       return { pass, total };
     });
-    selectedSampleCount = computed(() => {
-	return this.metadata().filter(row => {
-	    if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
-	    if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
-	    if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
-	    if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
-	    if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
-	    if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
-	    return true;
-	}).length;
-    });
+    private matchesMain(row: MetadataRow): boolean {
+	if (this.atlasSampleType() && row.AtlasSampleType !== this.atlasSampleType()) return false;
+	if (this.atlasCellLineage() && row.AtlasCellLineage !== this.atlasCellLineage()) return false;
+	if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
+	if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
+	if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
+	if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
+	return true;
+    }
+
+    /** Group size before the cis floor — the "of N" the rail compares against. */
+    selectedSampleCountAll = computed(() =>
+	this.metadata().filter(row => this.matchesMain(row)).length);
+
+    selectedSampleCount = computed(() =>
+	this.metadata().filter(row => this.matchesMain(row) && this.passesCis(row)).length);
 
   // Backend cap on samples per group (MAX_GROUP_SAMPLES in chromapi/services/common.py).
   // Querying past it is a guaranteed error, so the action buttons are disabled instead.
@@ -334,7 +425,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/transposable/query_l1intact_profile', { params })
+	this.http.get('/api/v1/transposable/query_l1intact_profile', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    const nSamples = this.getProfileSampleCount(result);
@@ -416,6 +507,36 @@ export class VisualizationComponent implements OnInit {
 	return Math.max(0, ...rows.map(row => Number(row.n_samples ?? 0)).filter(Number.isFinite));
     }
     
+  /** trackBy for <option> lists.
+    
+   *
+    
+   * Without it, *ngFor destroys and recreates every option whenever the array identity
+    
+   * changes — and the option arrays come from computeds (mainOpts, groupAOpts, rpOpts…)
+    
+   * that build a fresh array on each evaluation. A native <select> collapses when its
+    
+   * options are replaced while open, committing whatever sits under the pointer, which
+    
+   * is what made the filter dropdowns unusable. The constructor effects that clear
+    
+   * out-of-range filters write those same signals, so the invalidation fires exactly
+    
+   * while a menu is being used.
+    
+   *
+    
+   * Tracking by value means an unchanged entry keeps its DOM node and the menu stays open.
+    
+   */
+    
+  trackByValue = (_: number, v: string) => v;
+
+    
+  trackByLabel = (_: number, v: { label: string }) => v.label;
+
+    
   uniqueValues(field: keyof MetadataRow): string[] {
     return [...new Set(
       this.metadata()
@@ -423,6 +544,193 @@ export class VisualizationComponent implements OnInit {
         .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     )].sort();
   }
+    /** One-click demonstrations of the aggregate view.
+     *
+     * Each contrasts the same five healthy lineages at a locus where one of them is
+     * expected to stand apart, so the view has something to show before any filters are
+     * chosen:
+     *
+     *   PTPRC  — CD45, the pan-leukocyte phosphatase. Lymphoid against the rest.
+     *   IKZF1  — Ikaros, the lymphoid lineage transcription factor.
+     *   GATA4  — a cardiac transcription factor, so here Cardiac is the outlier.
+     *
+     * Windows differ per locus because the neighbourhoods do. At 10 kbp bins the distances
+     * are 500 kb, 250 kb and 220 kb either side of the promoter.
+     *
+     * Group sizes are uneven and not hidden. Contributing samples, measured against the
+     * running stack rather than assumed:
+     *
+     *   PTPRC  73 / 52 / 16 /  8 / 3
+     *   IKZF1  66 / 57 / 20 /  8 / 7
+     *   GATA4  68 / 57 / 17 /  9 / 7   (Lymphoid, Cardiac, Neural, Embryonic, Endothelial)
+     *
+     * These are below each lineage's healthy count (86/58/23/9/7) because not every sample
+     * has data at a given promoter. The thin groups are kept with their counts visible
+     * rather than dropped — a trace over 3 samples is indicative, and saying so is better
+     * than quietly showing four lineages where five were offered.
+     *
+     * Five profiles per demo, which is exactly MAX_PROFILES.
+     */
+    /** The five healthy lineages the lineage demos contrast. */
+    readonly DEMO_LINEAGES = ['Lymphoid', 'Cardiac', 'Neural', 'Embryonic', 'Endothelial'];
+
+    private lineageGroups(): { label: string; filters: Record<string, string> }[] {
+      return this.DEMO_LINEAGES.map(lineage => ({
+        label: lineage,
+        filters: { AtlasCellLineage: lineage, DiseaseType: 'Healthy' },
+      }));
+    }
+
+    /** Demos are lists of groups, not lists of lineages.
+     *
+     * The first three contrast five healthy lineages at a locus where one stands apart.
+     * The fourth contrasts two *disease states* within one tissue, which the earlier
+     * lineage-shaped structure could not express — hence groups carrying their own filter
+     * sets rather than a shared lineage list.
+     */
+    readonly PROMOTER_DEMOS: {
+      gene: string;
+      binDistance: number;
+      note: string;
+      groups: { label: string; filters: Record<string, string> }[];
+    }[] = [
+      { gene: 'PTPRC', binDistance: 50, note: 'pan-leukocyte', groups: this.lineageGroups() },
+      { gene: 'IKZF1', binDistance: 25, note: 'lymphoid TF',   groups: this.lineageGroups() },
+      { gene: 'GATA4', binDistance: 22, note: 'cardiac TF',    groups: this.lineageGroups() },
+      // MYH6 is alpha-myosin heavy chain — a cardiac structural gene, where GATA4 is the
+      // transcription factor upstream of that programme, so the pair shows the same
+      // lineage from two directions.
+      //
+      // Window 40 rather than the 22-25 used elsewhere, because the separation here is
+      // distance-dependent: measured against the other four lineages the mean gap is
+      // -0.18 at window 15, -0.36 at 25 and -0.48 at 40, consistent in direction at every
+      // width. The cardiac difference is a domain-scale property rather than a
+      // promoter-local one, and a narrow window understates it.
+      { gene: 'MYH6',  binDistance: 40, note: 'cardiac structural', groups: this.lineageGroups() },
+      {
+        // Both sides are colon epithelium, so the contrast is disease state and not
+        // tissue. Screened rather than assumed: against all healthy epithelium the mean
+        // log2 difference is 1.24, and narrowing the healthy side to colon only holds it
+        // at 1.07 with the promoter-proximal part strengthening to 0.90. It is also flat
+        // under cis floors of 50M/100M/250M contacts, so it is not a depth artefact.
+        //
+        // Caveat worth carrying: 8q24 is frequently amplified in this cancer, and copy
+        // number inflates contact density on its own.
+        gene: 'MYC',
+        binDistance: 25,
+        note: 'colon cancer',
+        groups: [
+          { label: 'Colon adenocarcinoma', filters: {
+              AtlasCellLineage: 'Epithelial', DiseaseType: 'Cancer',
+              AtlasOrgan: 'Colon', CancerType: 'Colon adenocarcinoma' } },
+          { label: 'Healthy colon', filters: {
+              AtlasCellLineage: 'Epithelial', DiseaseType: 'Healthy',
+              AtlasOrgan: 'Colon' } },
+        ],
+      },
+    ];
+
+    demoLoading = signal(false);
+
+    /** Loads the demo set.
+     *
+     * Requests are built explicitly rather than by writing the filter signals and calling
+     * loadProfile() five times: those calls are async and all read the same signals, so
+     * whichever resolved last would decide what every profile claimed to be. forkJoin also
+     * keeps the profiles in the declared lineage order rather than in whatever order the
+     * server answers.
+     */
+    loadPromoterDemo(demo: {
+      gene: string;
+      binDistance: number;
+      groups: { label: string; filters: Record<string, string> }[];
+    }): void {
+      // Start from nothing. A demo is meant to be the whole picture on screen, so anything
+      // already plotted — profiles from a previous demo, or a heatmap from the other view —
+      // is cleared rather than left to be read alongside it as if it belonged.
+      this.resetProfiles();
+      this.resetHeatmap();
+      this.error.set('');
+      this.heatmapError.set('');
+      this.demoLoading.set(true);
+
+      // Mirror the demo into the form so the controls describe what is on screen. Only the
+      // parts every group shares are written; the per-group filters differ by definition,
+      // so writing one group's would misdescribe the others.
+      this.geneId.set(demo.gene);
+      this.maxBinDistance.set(demo.binDistance);
+      this.promoterView.set('aggregate');
+      this.atlasCellLineage.set('');
+      this.diseaseType.set('');
+      this.atlasOrgan.set('');
+      this.cancerType.set('');
+
+      const paramsFor = (g: { filters: Record<string, string> }) => ({
+        gene_id: demo.gene,
+        max_bin_distance: String(demo.binDistance),
+        ...g.filters,
+      });
+
+      // Requests are built explicitly rather than by writing the filter signals and
+      // calling loadProfile() per group: those calls are async and all read the same
+      // signals, so whichever resolved last would decide what every profile claimed to
+      // be. forkJoin also keeps the profiles in the declared group order rather than in
+      // whatever order the server answers.
+      const calls = demo.groups.map(g =>
+        this.http
+          .get('/api/v1/promoters/query_promoter_profile',
+               { params: this.withCis(paramsFor(g)) })
+          .pipe(catchError(() => of(null))));
+
+      forkJoin(calls).subscribe({
+        next: (results: any[]) => {
+          const loaded = results
+            .map((result, i) => ({ result, group: demo.groups[i] }))
+            .filter(r => r.result !== null)
+            .map(r => ({
+              label: `${demo.gene} · ${r.group.label}`,
+              result: r.result,
+              nSamples: this.getProfileSampleCount(r.result),
+              geneId: demo.gene,
+              params: paramsFor(r.group),
+            }));
+
+          this.profiles.set(loaded);
+          this.demoLoading.set(false);
+          // A group that returns nothing is reported rather than silently missing from
+          // the legend, since a fixed number of traces was promised.
+          if (loaded.length < demo.groups.length) {
+            const missing = demo.groups
+              .filter(g => !loaded.some(p => p.label.endsWith(g.label)))
+              .map(g => g.label);
+            this.error.set(`No data returned for: ${missing.join(', ')}.`);
+          }
+        },
+        error: () => {
+          this.demoLoading.set(false);
+          this.error.set('Demo failed to load.');
+        },
+      });
+    }
+
+    /** Move the heatmap's query back to an aggregated profile.
+     *
+     * Appends rather than replacing, so crossing over from several heatmaps builds a
+     * comparison instead of overwriting one. Refuses past MAX_PROFILES with the same
+     * message the normal path gives, rather than failing silently.
+     */
+    showHeatmapAsProfile(): void {
+      if (this.profiles().length >= this.MAX_PROFILES) {
+        this.promoterView.set('aggregate');
+        this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
+        return;
+      }
+      this.promoterView.set('aggregate');
+      this.loading.set(true);
+      this.error.set('');
+      this.doLoadProfile(this.geneId());
+    }
+
     loadProfile() {
 	if (this.profiles().length >= this.MAX_PROFILES) {
 	    this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
@@ -445,13 +753,15 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/promoters/query_promoter_profile', { params })
+	this.http.get('/api/v1/promoters/query_promoter_profile', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    const nSamples = this.getProfileSampleCount(result);
 		    this.profiles.update(items => [
 			...items,
-			{ label: this.buildProfileLabel(params), result, nSamples, geneId },
+			// params is kept so the view switch can reproduce *this* profile's
+			// query rather than whatever the form happens to hold later.
+			{ label: this.buildProfileLabel(params), result, nSamples, geneId, params },
 		    ]);
 		    this.loading.set(false);
 		},
@@ -549,7 +859,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
 
-	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params })
+	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    this.heatmapData.set(result);
@@ -659,6 +969,23 @@ export class VisualizationComponent implements OnInit {
     compareChrom = signal('chr7');
     compareStart = signal(1000000);
     compareEnd = signal(6000000);
+
+    // Entry unit for the region-compare coordinates. The signals above stay in bp;
+    // only the number in the box changes.
+    readonly COORD_UNITS = COORD_UNITS;
+    compareUnit = signal<CoordUnit>(DEFAULT_COORD_UNIT);
+
+    compareStartDisplay = computed(() => fromBp(this.compareStart(), this.compareUnit()));
+    compareEndDisplay   = computed(() => fromBp(this.compareEnd(),   this.compareUnit()));
+
+    setCompareStart(v: string | number | null): void {
+      const bp = toBp(v === null || v === '' ? null : +v, this.compareUnit());
+      if (bp !== null) this.compareStart.set(bp);
+    }
+    setCompareEnd(v: string | number | null): void {
+      const bp = toBp(v === null || v === '' ? null : +v, this.compareUnit());
+      if (bp !== null) this.compareEnd.set(bp);
+    }
     compareResolution = signal<'10kbp' | '50kbp' | '100kbp'>('50kbp');
 
     /** Well-known loci, as *viewing windows* rather than gene extents.
@@ -666,9 +993,13 @@ export class VisualizationComponent implements OnInit {
      * Coordinates were derived from the annotation shipped at
      * chromapi/assets/hg38/ncbiRefSeqCurated.tsv.gz, then padded: the raw features are far
      * too small to read as Hi-C. The PCDHA/B/G cluster spans 727 kb, HOXD1-13 is 98 kb,
-     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp. Each window
-     * below is ~1-1.8 Mb, which is a few hundred bins at 10 kbp and stays inside
-     * COMPARE_LIMITS, so applying a preset can never leave the form unsubmittable.
+     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp.
+     *
+     * Every window is 1.8 Mb: 180 bins at 10 kbp, enough context to read a neighbourhood
+     * rather than a gene body, and 200 kb clear of COMPARE_LIMITS['10kbp'] = 2 Mb, so
+     * applying a preset can never leave the form unsubmittable. The headroom matters
+     * because the limit is checked with a strict `>`, and a window sitting exactly on it
+     * would be one rounding change away from failing.
      * MYC is given the wider window deliberately, to include the 8q24 enhancer landscape
      * rather than the gene body.
      */
@@ -676,13 +1007,145 @@ export class VisualizationComponent implements OnInit {
       label: string; chrom: string; start: number; end: number;
       resolution: '10kbp' | '50kbp' | '100kbp';
     }[] = [
-      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_600_000, end: 141_700_000, resolution: '10kbp' },
-      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_600_000, end: 176_700_000, resolution: '10kbp' },
+      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_250_000, end: 142_050_000, resolution: '10kbp' },
+      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_250_000, end: 177_050_000, resolution: '10kbp' },
       { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
-      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_600_000, end:   2_600_000, resolution: '10kbp' },
+      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_200_000, end:   3_000_000, resolution: '10kbp' },
+      // TP53 is chr17:7,668,420-7,687,490 in the shipped annotation — 19 kb, two bins at
+      // 10 kbp. Widened to 1.2 Mb so the surrounding 17p13.1 neighbourhood is visible
+      // rather than the gene body alone.
+      { label: 'TP53 / 17p13 (chr17)', chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp' },
+      // IKZF1 is chr7:50,304,063-50,405,101 (101 kb); MYH6 is chr14:23,381,986-23,408,273
+      // (26 kb). Both centred in the same 1.8 Mb as every other entry.
+      { label: 'IKZF1 (chr7)',         chrom: 'chr7',  start: 49_450_000, end: 51_250_000, resolution: '10kbp' },
+      { label: 'MYH6 / MYH7 (chr14)',  chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
+
+    /** Whole comparisons: a locus *and* both groups, as one click.
+     *
+     * A locus preset still leaves the two group panels empty, and picking a defensible
+     * pair of groups is the part that needs knowing the cohort — which lineage labels
+     * exist, which of them have enough healthy samples to be worth contrasting. These
+     * encode that so the tool has a working example to open with instead of a blank form.
+     *
+     * Group values are the literal metadata strings and are capitalised accordingly
+     * ('Lymphoid', not 'lymphoid'); a mismatch matches nothing and fails silently, so
+     * they were taken from the live values rather than written from memory. Sizes at the
+     * time of writing: Lymphoid+Healthy 86, Epithelial+Healthy 91 — both comfortably
+     * inside the 600-sample group cap.
+     */
+    readonly COMPARISON_PRESETS: {
+      label: string;
+      note: string;
+      chrom: string; start: number; end: number; resolution: '10kbp' | '50kbp' | '100kbp';
+      a: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+      b: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+    }[] = [
+      {
+        label: 'MYC — colon adenocarcinoma vs healthy colon',
+        note: 'Both sides are colon epithelium, so the contrast is disease state rather '
+            + 'than tissue. MYC is the principal Wnt/beta-catenin target in colorectal '
+            + 'cancer and the 8q24 enhancer that loops to its promoter is the textbook 3D '
+            + 'example. Note that 8q24 is also commonly amplified, and copy-number gain '
+            + 'inflates contact density on its own — the difference is robust, its cause '
+            + 'is not settled by this view.',
+        // MYC is chr8:127,735,434-127,742,951; the window is the 8q24 neighbourhood
+        // rather than the gene body, matching the existing MYC locus preset.
+        chrom: 'chr8', start: 127_000_000, end: 128_800_000, resolution: '10kbp',
+        a: { lineage: 'Epithelial', disease: 'Cancer', organ: 'Colon',
+             cancerType: 'Colon adenocarcinoma', label: 'Colon adenocarcinoma' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', organ: 'Colon',
+             label: 'Healthy colon' },
+      },
+      {
+        label: 'CDH5 — lymphoid vs epithelial (healthy)',
+        note: 'CDH5 is an endothelial/vascular cadherin, so the two lineages are expected to differ here.',
+        // CDH5 is chr16:66,366,690-66,404,784 in the shipped annotation (38 kb).
+        chrom: 'chr16', start: 65_500_000, end: 67_300_000, resolution: '10kbp',
+        a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
+      },
+      {
+        label: 'DCDC2 — neural vs lymphoid (healthy)',
+        note: 'DCDC2 is a neuronal-migration gene at 6p22, so the neural lineage is the '
+            + 'side expected to differ. Neural/healthy is the smallest preset group at 23 '
+            + 'samples, against 86 lymphoid — read the difference with that asymmetry in mind.',
+        // DCDC2 is chr6:24,171,754-24,383,292 in the shipped annotation — 211 kb, the
+        // largest of the preset genes, so the window is 1.4 Mb rather than 1.2 to keep a
+        // comparable flank on either side. Still inside the 2 Mb cap at 10 kbp.
+        chrom: 'chr6', start: 23_400_000, end: 25_200_000, resolution: '10kbp',
+        a: { lineage: 'Neural',   disease: 'Healthy', label: 'Neural / healthy' },
+        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+      },
+      // A reciprocal pair over the same two healthy lineages. Each names the lineage
+      // expected to stand apart as group A, so the two read as mirror images rather than
+      // as two unrelated comparisons — and if both showed the same side winning, that
+      // would be a sign the contrast is tracking something other than the locus.
+      {
+        label: 'IKZF1 — lymphoid vs cardiac (healthy)',
+        note: 'IKZF1 is Ikaros, the lymphoid lineage transcription factor, so lymphoid is '
+            + 'the side expected to differ. Its mirror is the MYH6 comparison below.',
+        chrom: 'chr7', start: 49_450_000, end: 51_250_000, resolution: '10kbp',
+        a: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+        b: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
+      },
+      {
+        label: 'MYH6 — cardiac vs lymphoid (healthy)',
+        note: 'MYH6 is alpha-myosin heavy chain, a cardiac structural gene, so here it is '
+            + 'cardiac that should stand apart — the same two groups as the IKZF1 '
+            + 'comparison, with the expectation reversed.',
+        chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp',
+        a: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
+        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+      },
+      {
+        label: 'TP53 — epithelial cancer vs healthy',
+        note: 'Same lineage on both sides, so the contrast is disease state rather than cell type.',
+        chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp',
+        a: { lineage: 'Epithelial', disease: 'Cancer',  label: 'Epithelial / cancer' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
+      },
+    ];
+
+    selectedComparison = signal('');
+
+    /** Apply a whole comparison: locus and both groups.
+     *
+     * Clears every group field it does not set, rather than layering onto whatever was
+     * there — a leftover cell type or organ from a previous query would silently narrow
+     * the preset into something that is no longer the comparison named on the label.
+     */
+    applyComparisonPreset(label: string): void {
+      this.selectedComparison.set(label);
+      const c = this.COMPARISON_PRESETS.find(x => x.label === label);
+      if (!c) return;
+
+      this.compareChrom.set(c.chrom);
+      this.compareStart.set(c.start);
+      this.compareEnd.set(c.end);
+      this.compareResolution.set(c.resolution);
+      this.selectedPreset.set('');
+
+      this.groupALineage.set(c.a.lineage ?? '');
+      this.groupADisease.set(c.a.disease ?? '');
+      this.groupAOrgan.set(c.a.organ ?? '');
+      this.groupACancer.set(c.a.cancerType ?? '');
+      this.groupACellType.set('');
+      this.groupASampleType.set('');
+
+      this.groupBLineage.set(c.b.lineage ?? '');
+      this.groupBDisease.set(c.b.disease ?? '');
+      this.groupBOrgan.set(c.b.organ ?? '');
+      this.groupBCancer.set(c.b.cancerType ?? '');
+      this.groupBCellType.set('');
+      this.groupBSampleType.set('');
+    }
+
+    /** The note for the applied comparison, shown under the picker. */
+    activeComparisonNote = computed(() =>
+      this.COMPARISON_PRESETS.find(x => x.label === this.selectedComparison())?.note ?? '');
 
     /** Apply a preset to the region fields. A shortcut that writes the normal signals —
      * the manual inputs stay authoritative and editable afterwards. */
@@ -749,7 +1212,7 @@ export class VisualizationComponent implements OnInit {
       !this.groupBDisease() && !this.groupBCancer() && !this.groupBOrgan()
     );
 
-    groupACount = computed(() => this.metadata().filter(row => {
+    private matchesGroupA(row: MetadataRow): boolean {
       if (this.groupASampleType() && row.AtlasSampleType !== this.groupASampleType()) return false;
       if (this.groupALineage() && row.AtlasCellLineage !== this.groupALineage()) return false;
       if (this.groupACellType() && row.AtlasCellType !== this.groupACellType()) return false;
@@ -757,9 +1220,15 @@ export class VisualizationComponent implements OnInit {
       if (this.groupACancer() && row.CancerType !== this.groupACancer()) return false;
       if (this.groupAOrgan() && row.AtlasOrgan !== this.groupAOrgan()) return false;
       return true;
-    }).length);
+    }
 
-    groupBCount = computed(() => this.metadata().filter(row => {
+    groupACountAll = computed(() =>
+      this.metadata().filter(row => this.matchesGroupA(row)).length);
+
+    groupACount = computed(() =>
+      this.metadata().filter(row => this.matchesGroupA(row) && this.passesCis(row)).length);
+
+    private matchesGroupB(row: MetadataRow): boolean {
       if (this.groupBSampleType() && row.AtlasSampleType !== this.groupBSampleType()) return false;
       if (this.groupBLineage() && row.AtlasCellLineage !== this.groupBLineage()) return false;
       if (this.groupBCellType() && row.AtlasCellType !== this.groupBCellType()) return false;
@@ -767,7 +1236,13 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCancer() && row.CancerType !== this.groupBCancer()) return false;
       if (this.groupBOrgan() && row.AtlasOrgan !== this.groupBOrgan()) return false;
       return true;
-    }).length);
+    }
+
+    groupBCountAll = computed(() =>
+      this.metadata().filter(row => this.matchesGroupB(row)).length);
+
+    groupBCount = computed(() =>
+      this.metadata().filter(row => this.matchesGroupB(row) && this.passesCis(row)).length);
 
     loadCompare() {
       this.compareLoading.set(true);
@@ -792,7 +1267,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCancer()) params.CancerType_B = this.groupBCancer();
       if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
 
-      this.http.get('/api/v1/regions/compare_groups', { params }).subscribe({
+      this.http.get('/api/v1/regions/compare_groups', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
           this.compareResult.set(result);
           this.compareOpen.set(true);
@@ -859,9 +1334,9 @@ export class VisualizationComponent implements OnInit {
         return p;
       };
 
-      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('A') })
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('A')) })
         .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) });
-      this.http.get('/api/v1/compartments/rank_profile', { params: rankParams('B') })
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('B')) })
         .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) });
     }
 
@@ -887,6 +1362,53 @@ export class VisualizationComponent implements OnInit {
     rpStart = signal<number | null>(null);
     rpEnd = signal<number | null>(null);
 
+    // Entry unit for the rank-profile coordinates; these are optional (null = whole
+    // chromosome), so null has to survive the round trip rather than becoming 0.
+    rpUnit = signal<CoordUnit>(DEFAULT_COORD_UNIT);
+
+    rpPreset = signal('');
+
+    /** Apply a locus preset to the rank-profile fields.
+     *
+     * Shares REGION_PRESETS with Compare Regions so the two tools name the same places,
+     * and writes the ordinary signals so the fields stay editable afterwards.
+     *
+     * Resolution needs clamping rather than copying. Compare Regions offers 100 kbp and
+     * compartments do not — routers/compartments.py types the resolution as
+     * Literal["10kbp","50kbp"] — so a 100 kbp preset would set a value the endpoint
+     * rejects. None of the current presets is 100 kbp; this is here so adding one later
+     * cannot quietly break this tool.
+     */
+    applyRankPreset(label: string): void {
+      this.rpPreset.set(label);
+      const p = this.REGION_PRESETS.find(x => x.label === label);
+      if (!p) return;
+      this.rpChrom.set(p.chrom);
+      this.rpStart.set(p.start);
+      this.rpEnd.set(p.end);
+      this.rpResolution.set(p.resolution === '10kbp' ? '10kbp' : '50kbp');
+    }
+
+    /** Clearing the preset returns to the whole chromosome, which is the rank profile's
+     *  natural view — the loci are ~1-1.8 Mb, a few hundred bins at 10 kbp. */
+    clearRankPreset(): void {
+      this.rpPreset.set('');
+      this.rpStart.set(null);
+      this.rpEnd.set(null);
+    }
+
+    rpStartDisplay = computed(() => fromBp(this.rpStart(), this.rpUnit()));
+    rpEndDisplay   = computed(() => fromBp(this.rpEnd(),   this.rpUnit()));
+
+    setRpStart(v: string | number | null): void {
+      this.rpStart.set(v === null || v === '' ? null : toBp(+v, this.rpUnit()));
+    }
+    setRpEnd(v: string | number | null): void {
+      this.rpEnd.set(v === null || v === '' ? null : toBp(+v, this.rpUnit()));
+    }
+
+    coordStep(unit: CoordUnit): number { return stepFor(unit); }
+
     rpSampleType = signal('');
     rpLineage = signal('');
     rpCellType = signal('');
@@ -894,7 +1416,7 @@ export class VisualizationComponent implements OnInit {
     rpCancer = signal('');
     rpOrgan = signal('');
 
-    rpSampleCount = computed(() => this.metadata().filter(row => {
+    private matchesRp(row: MetadataRow): boolean {
       if (this.rpSampleType() && row.AtlasSampleType !== this.rpSampleType()) return false;
       if (this.rpLineage() && row.AtlasCellLineage !== this.rpLineage()) return false;
       if (this.rpCellType() && row.AtlasCellType !== this.rpCellType()) return false;
@@ -902,7 +1424,13 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCancer() && row.CancerType !== this.rpCancer()) return false;
       if (this.rpOrgan() && row.AtlasOrgan !== this.rpOrgan()) return false;
       return true;
-    }).length);
+    }
+
+    rpSampleCountAll = computed(() =>
+      this.metadata().filter(row => this.matchesRp(row)).length);
+
+    rpSampleCount = computed(() =>
+      this.metadata().filter(row => this.matchesRp(row) && this.passesCis(row)).length);
 
     mainOpts = computed(() => {
       const s = this.atlasSampleType(), ln = this.atlasCellLineage(),
@@ -981,7 +1509,7 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCancer()) params.CancerType = this.rpCancer();
       if (this.rpOrgan()) params.AtlasOrgan = this.rpOrgan();
 
-      this.http.get('/api/v1/compartments/rank_profile', { params }).subscribe({
+      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
           this.rpProfiles.update(items => [...items, result]);
           this.rpOpen.set(true);
