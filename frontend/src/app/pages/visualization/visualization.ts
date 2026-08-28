@@ -1297,6 +1297,37 @@ export class VisualizationComponent implements OnInit {
     // chromosome), so null has to survive the round trip rather than becoming 0.
     rpUnit = signal<CoordUnit>(DEFAULT_COORD_UNIT);
 
+    rpPreset = signal('');
+
+    /** Apply a locus preset to the rank-profile fields.
+     *
+     * Shares REGION_PRESETS with Compare Regions so the two tools name the same places,
+     * and writes the ordinary signals so the fields stay editable afterwards.
+     *
+     * Resolution needs clamping rather than copying. Compare Regions offers 100 kbp and
+     * compartments do not — routers/compartments.py types the resolution as
+     * Literal["10kbp","50kbp"] — so a 100 kbp preset would set a value the endpoint
+     * rejects. None of the current presets is 100 kbp; this is here so adding one later
+     * cannot quietly break this tool.
+     */
+    applyRankPreset(label: string): void {
+      this.rpPreset.set(label);
+      const p = this.REGION_PRESETS.find(x => x.label === label);
+      if (!p) return;
+      this.rpChrom.set(p.chrom);
+      this.rpStart.set(p.start);
+      this.rpEnd.set(p.end);
+      this.rpResolution.set(p.resolution === '10kbp' ? '10kbp' : '50kbp');
+    }
+
+    /** Clearing the preset returns to the whole chromosome, which is the rank profile's
+     *  natural view — the loci are ~1-1.8 Mb, a few hundred bins at 10 kbp. */
+    clearRankPreset(): void {
+      this.rpPreset.set('');
+      this.rpStart.set(null);
+      this.rpEnd.set(null);
+    }
+
     rpStartDisplay = computed(() => fromBp(this.rpStart(), this.rpUnit()));
     rpEndDisplay   = computed(() => fromBp(this.rpEnd(),   this.rpUnit()));
 

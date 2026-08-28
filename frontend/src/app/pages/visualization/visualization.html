@@ -760,6 +760,14 @@
         </select>
       </label>
       <label>
+        <span>Preset locus</span>
+        <select [ngModel]="rpPreset()"
+                (ngModelChange)="$event ? applyRankPreset($event) : clearRankPreset()">
+          <option value="">whole chromosome</option>
+          <option *ngFor="let p of REGION_PRESETS" [value]="p.label">{{ p.label }}</option>
+        </select>
+      </label>
+      <label>
         <span>Units</span>
         <select [ngModel]="rpUnit()" (ngModelChange)="rpUnit.set($any($event))">
           <option *ngFor="let u of COORD_UNITS" [value]="u">{{ u }}</option>
