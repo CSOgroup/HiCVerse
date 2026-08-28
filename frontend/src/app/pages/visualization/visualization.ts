@@ -945,9 +945,25 @@ export class VisualizationComponent implements OnInit {
       label: string;
       note: string;
       chrom: string; start: number; end: number; resolution: '10kbp' | '50kbp' | '100kbp';
-      a: { lineage?: string; disease?: string; label: string };
-      b: { lineage?: string; disease?: string; label: string };
+      a: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+      b: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
     }[] = [
+      {
+        label: 'MYC — colon adenocarcinoma vs healthy colon',
+        note: 'Both sides are colon epithelium, so the contrast is disease state rather '
+            + 'than tissue. MYC is the principal Wnt/beta-catenin target in colorectal '
+            + 'cancer and the 8q24 enhancer that loops to its promoter is the textbook 3D '
+            + 'example. Note that 8q24 is also commonly amplified, and copy-number gain '
+            + 'inflates contact density on its own — the difference is robust, its cause '
+            + 'is not settled by this view.',
+        // MYC is chr8:127,735,434-127,742,951; the window is the 8q24 neighbourhood
+        // rather than the gene body, matching the existing MYC locus preset.
+        chrom: 'chr8', start: 127_000_000, end: 128_800_000, resolution: '10kbp',
+        a: { lineage: 'Epithelial', disease: 'Cancer', organ: 'Colon',
+             cancerType: 'Colon adenocarcinoma', label: 'Colon adenocarcinoma' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', organ: 'Colon',
+             label: 'Healthy colon' },
+      },
       {
         label: 'CDH5 — lymphoid vs epithelial (healthy)',
         note: 'CDH5 is an endothelial/vascular cadherin, so the two lineages are expected to differ here.',
@@ -998,16 +1014,16 @@ export class VisualizationComponent implements OnInit {
 
       this.groupALineage.set(c.a.lineage ?? '');
       this.groupADisease.set(c.a.disease ?? '');
+      this.groupAOrgan.set(c.a.organ ?? '');
+      this.groupACancer.set(c.a.cancerType ?? '');
       this.groupACellType.set('');
-      this.groupAOrgan.set('');
-      this.groupACancer.set('');
       this.groupASampleType.set('');
 
       this.groupBLineage.set(c.b.lineage ?? '');
       this.groupBDisease.set(c.b.disease ?? '');
+      this.groupBOrgan.set(c.b.organ ?? '');
+      this.groupBCancer.set(c.b.cancerType ?? '');
       this.groupBCellType.set('');
-      this.groupBOrgan.set('');
-      this.groupBCancer.set('');
       this.groupBSampleType.set('');
     }
 
