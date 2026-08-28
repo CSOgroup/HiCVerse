@@ -514,29 +514,40 @@ export class VisualizationComponent implements OnInit {
         .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     )].sort();
   }
-    /** One-click demonstration of the aggregate view.
+    /** One-click demonstrations of the aggregate view.
      *
-     * PTPRC is CD45, the pan-leukocyte phosphatase — expressed across lymphoid cells and
-     * essentially silent in the other four lineages, so the contrast is about as clear as
-     * this atlas can show. Bin distance 50 at 10 kbp is a 500 kb window either side of the
-     * promoter, wide enough to show the profile decaying rather than a spike.
+     * Each contrasts the same five healthy lineages at a locus where one of them is
+     * expected to stand apart, so the view has something to show before any filters are
+     * chosen:
      *
-     * Sizes are uneven and deliberately not hidden. Samples actually contributing at this
-     * promoter, measured rather than assumed: Lymphoid 73, Cardiac 52, Neural 16,
-     * Embryonic 8, Endothelial 3. These are lower than the healthy counts for each lineage
-     * (86/58/23/9/7) because not every sample has data at this locus. Endothelial at 3 is
-     * thin enough that its trace should be read as indicative only; it is kept because the
-     * comparison was asked for with that lineage in it, and dropping it silently would be
-     * worse than showing it with its count visible.
+     *   PTPRC  — CD45, the pan-leukocyte phosphatase. Lymphoid against the rest.
+     *   IKZF1  — Ikaros, the lymphoid lineage transcription factor.
+     *   GATA4  — a cardiac transcription factor, so here Cardiac is the outlier.
      *
-     * Exactly five profiles, which is MAX_PROFILES.
+     * Windows differ per locus because the neighbourhoods do. At 10 kbp bins the distances
+     * are 500 kb, 250 kb and 220 kb either side of the promoter.
+     *
+     * Group sizes are uneven and not hidden. Contributing samples, measured against the
+     * running stack rather than assumed:
+     *
+     *   PTPRC  73 / 52 / 16 /  8 / 3
+     *   IKZF1  66 / 57 / 20 /  8 / 7
+     *   GATA4  68 / 57 / 17 /  9 / 7   (Lymphoid, Cardiac, Neural, Embryonic, Endothelial)
+     *
+     * These are below each lineage's healthy count (86/58/23/9/7) because not every sample
+     * has data at a given promoter. The thin groups are kept with their counts visible
+     * rather than dropped — a trace over 3 samples is indicative, and saying so is better
+     * than quietly showing four lineages where five were offered.
+     *
+     * Five profiles per demo, which is exactly MAX_PROFILES.
      */
-    readonly PROMOTER_DEMO = {
-      gene: 'PTPRC',
-      binDistance: 50,
-      disease: 'Healthy',
-      lineages: ['Lymphoid', 'Cardiac', 'Neural', 'Embryonic', 'Endothelial'],
-    };
+    readonly DEMO_LINEAGES = ['Lymphoid', 'Cardiac', 'Neural', 'Embryonic', 'Endothelial'];
+
+    readonly PROMOTER_DEMOS: { gene: string; binDistance: number; note: string }[] = [
+      { gene: 'PTPRC', binDistance: 50, note: 'pan-leukocyte' },
+      { gene: 'IKZF1', binDistance: 25, note: 'lymphoid TF' },
+      { gene: 'GATA4', binDistance: 22, note: 'cardiac TF' },
+    ];
 
     demoLoading = signal(false);
 
@@ -548,10 +559,16 @@ export class VisualizationComponent implements OnInit {
      * keeps the profiles in the declared lineage order rather than in whatever order the
      * server answers.
      */
-    loadPromoterDemo(): void {
-      const d = this.PROMOTER_DEMO;
+    loadPromoterDemo(demo: { gene: string; binDistance: number }): void {
+      const d = { ...demo, disease: 'Healthy', lineages: this.DEMO_LINEAGES };
+
+      // Start from nothing. A demo is meant to be the whole picture on screen, so anything
+      // already plotted — profiles from a previous demo, or a heatmap from the other view —
+      // is cleared rather than left to be read alongside it as if it belonged.
       this.resetProfiles();
+      this.resetHeatmap();
       this.error.set('');
+      this.heatmapError.set('');
       this.demoLoading.set(true);
 
       // Mirror the demo into the form, so the controls describe what is on screen and the
@@ -607,35 +624,6 @@ export class VisualizationComponent implements OnInit {
           this.error.set('Demo failed to load.');
         },
       });
-    }
-
-    /** Move one profile's query into the sample heatmap.
-     *
-     * The two views answer different questions about the same query — the profile is a
-     * median across the group, the heatmap is every sample in it — so being able to cross
-     * between them without rebuilding the filters is the point.
-     *
-     * The profile's own recorded params drive it, not the current form: with several
-     * profiles loaded, or after the demo, the form no longer describes any single one of
-     * them, and silently querying something else would be worse than not offering it.
-     * The form is then written to match, so the controls keep describing what is shown.
-     */
-    showProfileAsHeatmap(index: number): void {
-      const prof: any = this.profiles()[index];
-      if (!prof?.params) return;
-      const p = prof.params;
-
-      this.geneId.set(p.gene_id ?? '');
-      this.maxBinDistance.set(Number(p.max_bin_distance) || this.maxBinDistance());
-      this.atlasCellLineage.set(p.AtlasCellLineage ?? '');
-      this.atlasCellType.set(p.AtlasCellType ?? '');
-      this.diseaseType.set(p.DiseaseType ?? '');
-      this.cancerType.set(p.CancerType ?? '');
-      this.atlasSampleType.set(p.AtlasSampleType ?? '');
-      this.atlasOrgan.set(p.AtlasOrgan ?? '');
-
-      this.promoterView.set('heatmap');
-      this.loadHeatmap();
     }
 
     /** Move the heatmap's query back to an aggregated profile.

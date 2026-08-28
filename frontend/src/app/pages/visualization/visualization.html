@@ -254,16 +254,20 @@
           {{ loading() ? 'Loading...' : 'Add profile' }}
 	</button>
 
-	<button
-          *ngIf="promoterView() === 'aggregate'"
-          class="demo-button"
-          type="button"
-          (click)="loadPromoterDemo()"
-          [disabled]="demoLoading() || loading()"
-          [title]="'Loads ' + PROMOTER_DEMO.gene + ' across five healthy lineages at bin distance ' + PROMOTER_DEMO.binDistance"
-	  >
-          {{ demoLoading() ? 'Loading demo...' : 'Demo: ' + PROMOTER_DEMO.gene + ' across lineages' }}
-	</button>
+	<span class="demo-row" *ngIf="promoterView() === 'aggregate'">
+	  <span class="demo-row__label">Demo</span>
+	  <button
+            class="demo-button"
+            type="button"
+            *ngFor="let d of PROMOTER_DEMOS"
+            (click)="loadPromoterDemo(d)"
+            [disabled]="demoLoading() || loading()"
+            [title]="d.gene + ' (' + d.note + ') across the five healthy lineages, bin distance ' + d.binDistance"
+	    >
+            {{ d.gene }}
+	  </button>
+	  <span class="demo-row__hint" *ngIf="demoLoading()">loading…</span>
+	</span>
 
 	<button
           *ngIf="promoterView() === 'heatmap'"
@@ -298,15 +302,6 @@
         Reset promoter plot
       </button>
 
-      <!-- Only offered when a single profile is loaded: with several, "this query" is
-           ambiguous, and the per-profile buttons below are unambiguous instead. -->
-      <button class="switch-view-button" type="button"
-              *ngIf="profiles().length === 1"
-              (click)="showProfileAsHeatmap(0)"
-              [disabled]="heatmapLoading()"
-              title="Show every sample behind this profile">
-        → Sample heatmap
-      </button>
     </div>
 
     <div class="profile-chips">
