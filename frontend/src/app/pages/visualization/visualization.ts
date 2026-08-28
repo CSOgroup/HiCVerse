@@ -541,12 +541,53 @@ export class VisualizationComponent implements OnInit {
      *
      * Five profiles per demo, which is exactly MAX_PROFILES.
      */
+    /** The five healthy lineages the lineage demos contrast. */
     readonly DEMO_LINEAGES = ['Lymphoid', 'Cardiac', 'Neural', 'Embryonic', 'Endothelial'];
 
-    readonly PROMOTER_DEMOS: { gene: string; binDistance: number; note: string }[] = [
-      { gene: 'PTPRC', binDistance: 50, note: 'pan-leukocyte' },
-      { gene: 'IKZF1', binDistance: 25, note: 'lymphoid TF' },
-      { gene: 'GATA4', binDistance: 22, note: 'cardiac TF' },
+    private lineageGroups(): { label: string; filters: Record<string, string> }[] {
+      return this.DEMO_LINEAGES.map(lineage => ({
+        label: lineage,
+        filters: { AtlasCellLineage: lineage, DiseaseType: 'Healthy' },
+      }));
+    }
+
+    /** Demos are lists of groups, not lists of lineages.
+     *
+     * The first three contrast five healthy lineages at a locus where one stands apart.
+     * The fourth contrasts two *disease states* within one tissue, which the earlier
+     * lineage-shaped structure could not express — hence groups carrying their own filter
+     * sets rather than a shared lineage list.
+     */
+    readonly PROMOTER_DEMOS: {
+      gene: string;
+      binDistance: number;
+      note: string;
+      groups: { label: string; filters: Record<string, string> }[];
+    }[] = [
+      { gene: 'PTPRC', binDistance: 50, note: 'pan-leukocyte', groups: this.lineageGroups() },
+      { gene: 'IKZF1', binDistance: 25, note: 'lymphoid TF',   groups: this.lineageGroups() },
+      { gene: 'GATA4', binDistance: 22, note: 'cardiac TF',    groups: this.lineageGroups() },
+      {
+        // Both sides are colon epithelium, so the contrast is disease state and not
+        // tissue. Screened rather than assumed: against all healthy epithelium the mean
+        // log2 difference is 1.24, and narrowing the healthy side to colon only holds it
+        // at 1.07 with the promoter-proximal part strengthening to 0.90. It is also flat
+        // under cis floors of 50M/100M/250M contacts, so it is not a depth artefact.
+        //
+        // Caveat worth carrying: 8q24 is frequently amplified in this cancer, and copy
+        // number inflates contact density on its own.
+        gene: 'MYC',
+        binDistance: 25,
+        note: 'colon cancer',
+        groups: [
+          { label: 'Colon adenocarcinoma', filters: {
+              AtlasCellLineage: 'Epithelial', DiseaseType: 'Cancer',
+              AtlasOrgan: 'Colon', CancerType: 'Colon adenocarcinoma' } },
+          { label: 'Healthy colon', filters: {
+              AtlasCellLineage: 'Epithelial', DiseaseType: 'Healthy',
+              AtlasOrgan: 'Colon' } },
+        ],
+      },
     ];
 
     demoLoading = signal(false);
@@ -559,9 +600,11 @@ export class VisualizationComponent implements OnInit {
      * keeps the profiles in the declared lineage order rather than in whatever order the
      * server answers.
      */
-    loadPromoterDemo(demo: { gene: string; binDistance: number }): void {
-      const d = { ...demo, disease: 'Healthy', lineages: this.DEMO_LINEAGES };
-
+    loadPromoterDemo(demo: {
+      gene: string;
+      binDistance: number;
+      groups: { label: string; filters: Record<string, string> }[];
+    }): void {
       // Start from nothing. A demo is meant to be the whole picture on screen, so anything
       // already plotted — profiles from a previous demo, or a heatmap from the other view —
       // is cleared rather than left to be read alongside it as if it belonged.
@@ -571,51 +614,55 @@ export class VisualizationComponent implements OnInit {
       this.heatmapError.set('');
       this.demoLoading.set(true);
 
-      // Mirror the demo into the form, so the controls describe what is on screen and the
-      // next manual "Add profile" continues from here rather than from stale values.
-      this.geneId.set(d.gene);
-      this.maxBinDistance.set(d.binDistance);
-      this.diseaseType.set(d.disease);
-      this.atlasCellLineage.set('');
+      // Mirror the demo into the form so the controls describe what is on screen. Only the
+      // parts every group shares are written; the per-group filters differ by definition,
+      // so writing one group's would misdescribe the others.
+      this.geneId.set(demo.gene);
+      this.maxBinDistance.set(demo.binDistance);
       this.promoterView.set('aggregate');
+      this.atlasCellLineage.set('');
+      this.diseaseType.set('');
+      this.atlasOrgan.set('');
+      this.cancerType.set('');
 
-      const calls = d.lineages.map(lineage => {
-        const params: any = {
-          gene_id: d.gene,
-          max_bin_distance: String(d.binDistance),
-          AtlasCellLineage: lineage,
-          DiseaseType: d.disease,
-        };
-        return this.http
-          .get('/api/v1/promoters/query_promoter_profile', { params: this.withCis(params) })
-          .pipe(catchError(() => of(null)));
+      const paramsFor = (g: { filters: Record<string, string> }) => ({
+        gene_id: demo.gene,
+        max_bin_distance: String(demo.binDistance),
+        ...g.filters,
       });
+
+      // Requests are built explicitly rather than by writing the filter signals and
+      // calling loadProfile() per group: those calls are async and all read the same
+      // signals, so whichever resolved last would decide what every profile claimed to
+      // be. forkJoin also keeps the profiles in the declared group order rather than in
+      // whatever order the server answers.
+      const calls = demo.groups.map(g =>
+        this.http
+          .get('/api/v1/promoters/query_promoter_profile',
+               { params: this.withCis(paramsFor(g)) })
+          .pipe(catchError(() => of(null))));
 
       forkJoin(calls).subscribe({
         next: (results: any[]) => {
           const loaded = results
-            .map((result, i) => ({ result, lineage: d.lineages[i] }))
+            .map((result, i) => ({ result, group: demo.groups[i] }))
             .filter(r => r.result !== null)
             .map(r => ({
-              label: `${d.gene} · ${r.lineage} · ${d.disease}`,
+              label: `${demo.gene} · ${r.group.label}`,
               result: r.result,
               nSamples: this.getProfileSampleCount(r.result),
-              geneId: d.gene,
-              params: {
-                gene_id: d.gene,
-                max_bin_distance: String(d.binDistance),
-                AtlasCellLineage: r.lineage,
-                DiseaseType: d.disease,
-              },
+              geneId: demo.gene,
+              params: paramsFor(r.group),
             }));
 
           this.profiles.set(loaded);
           this.demoLoading.set(false);
-          // A lineage that returns nothing is reported rather than silently missing from
-          // the legend, since five traces were promised.
-          if (loaded.length < d.lineages.length) {
-            const missing = d.lineages.filter(
-              l => !loaded.some(p => p.label.includes(l)));
+          // A group that returns nothing is reported rather than silently missing from
+          // the legend, since a fixed number of traces was promised.
+          if (loaded.length < demo.groups.length) {
+            const missing = demo.groups
+              .filter(g => !loaded.some(p => p.label.endsWith(g.label)))
+              .map(g => g.label);
             this.error.set(`No data returned for: ${missing.join(', ')}.`);
           }
         },
