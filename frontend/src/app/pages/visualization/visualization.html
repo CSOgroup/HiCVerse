@@ -255,6 +255,17 @@
 	</button>
 
 	<button
+          *ngIf="promoterView() === 'aggregate'"
+          class="demo-button"
+          type="button"
+          (click)="loadPromoterDemo()"
+          [disabled]="demoLoading() || loading()"
+          [title]="'Loads ' + PROMOTER_DEMO.gene + ' across five healthy lineages at bin distance ' + PROMOTER_DEMO.binDistance"
+	  >
+          {{ demoLoading() ? 'Loading demo...' : 'Demo: ' + PROMOTER_DEMO.gene + ' across lineages' }}
+	</button>
+
+	<button
           *ngIf="promoterView() === 'heatmap'"
           class="query-button"
           type="button"

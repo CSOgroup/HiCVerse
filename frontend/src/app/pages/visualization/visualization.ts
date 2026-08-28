@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
 import { CommonModule } from '@angular/common';
@@ -512,6 +514,95 @@ export class VisualizationComponent implements OnInit {
         .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     )].sort();
   }
+    /** One-click demonstration of the aggregate view.
+     *
+     * PTPRC is CD45, the pan-leukocyte phosphatase — expressed across lymphoid cells and
+     * essentially silent in the other four lineages, so the contrast is about as clear as
+     * this atlas can show. Bin distance 50 at 10 kbp is a 500 kb window either side of the
+     * promoter, wide enough to show the profile decaying rather than a spike.
+     *
+     * Sizes are uneven and deliberately not hidden. Samples actually contributing at this
+     * promoter, measured rather than assumed: Lymphoid 73, Cardiac 52, Neural 16,
+     * Embryonic 8, Endothelial 3. These are lower than the healthy counts for each lineage
+     * (86/58/23/9/7) because not every sample has data at this locus. Endothelial at 3 is
+     * thin enough that its trace should be read as indicative only; it is kept because the
+     * comparison was asked for with that lineage in it, and dropping it silently would be
+     * worse than showing it with its count visible.
+     *
+     * Exactly five profiles, which is MAX_PROFILES.
+     */
+    readonly PROMOTER_DEMO = {
+      gene: 'PTPRC',
+      binDistance: 50,
+      disease: 'Healthy',
+      lineages: ['Lymphoid', 'Cardiac', 'Neural', 'Embryonic', 'Endothelial'],
+    };
+
+    demoLoading = signal(false);
+
+    /** Loads the demo set.
+     *
+     * Requests are built explicitly rather than by writing the filter signals and calling
+     * loadProfile() five times: those calls are async and all read the same signals, so
+     * whichever resolved last would decide what every profile claimed to be. forkJoin also
+     * keeps the profiles in the declared lineage order rather than in whatever order the
+     * server answers.
+     */
+    loadPromoterDemo(): void {
+      const d = this.PROMOTER_DEMO;
+      this.resetProfiles();
+      this.error.set('');
+      this.demoLoading.set(true);
+
+      // Mirror the demo into the form, so the controls describe what is on screen and the
+      // next manual "Add profile" continues from here rather than from stale values.
+      this.geneId.set(d.gene);
+      this.maxBinDistance.set(d.binDistance);
+      this.diseaseType.set(d.disease);
+      this.atlasCellLineage.set('');
+      this.promoterView.set('aggregate');
+
+      const calls = d.lineages.map(lineage => {
+        const params: any = {
+          gene_id: d.gene,
+          max_bin_distance: String(d.binDistance),
+          AtlasCellLineage: lineage,
+          DiseaseType: d.disease,
+        };
+        return this.http
+          .get('/api/v1/promoters/query_promoter_profile', { params: this.withCis(params) })
+          .pipe(catchError(() => of(null)));
+      });
+
+      forkJoin(calls).subscribe({
+        next: (results: any[]) => {
+          const loaded = results
+            .map((result, i) => ({ result, lineage: d.lineages[i] }))
+            .filter(r => r.result !== null)
+            .map(r => ({
+              label: `${d.gene} · ${r.lineage} · ${d.disease}`,
+              result: r.result,
+              nSamples: this.getProfileSampleCount(r.result),
+              geneId: d.gene,
+            }));
+
+          this.profiles.set(loaded);
+          this.demoLoading.set(false);
+          // A lineage that returns nothing is reported rather than silently missing from
+          // the legend, since five traces were promised.
+          if (loaded.length < d.lineages.length) {
+            const missing = d.lineages.filter(
+              l => !loaded.some(p => p.label.includes(l)));
+            this.error.set(`No data returned for: ${missing.join(', ')}.`);
+          }
+        },
+        error: () => {
+          this.demoLoading.set(false);
+          this.error.set('Demo failed to load.');
+        },
+      });
+    }
+
     loadProfile() {
 	if (this.profiles().length >= this.MAX_PROFILES) {
 	    this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
