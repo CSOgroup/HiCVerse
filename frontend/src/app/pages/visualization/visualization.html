@@ -297,6 +297,16 @@
       <button class="query-button" type="button" (click)="resetProfiles()">
         Reset promoter plot
       </button>
+
+      <!-- Only offered when a single profile is loaded: with several, "this query" is
+           ambiguous, and the per-profile buttons below are unambiguous instead. -->
+      <button class="switch-view-button" type="button"
+              *ngIf="profiles().length === 1"
+              (click)="showProfileAsHeatmap(0)"
+              [disabled]="heatmapLoading()"
+              title="Show every sample behind this profile">
+        → Sample heatmap
+      </button>
     </div>
 
     <div class="profile-chips">
@@ -333,6 +343,13 @@
 
       <button class="query-button" type="button" (click)="resetHeatmap()">
         Reset heatmap
+      </button>
+
+      <button class="switch-view-button" type="button"
+              (click)="showHeatmapAsProfile()"
+              [disabled]="loading()"
+              title="Aggregate this same group into a median profile">
+        → Aggregated profile
       </button>
     </div>
 

@@ -584,6 +584,12 @@ export class VisualizationComponent implements OnInit {
               result: r.result,
               nSamples: this.getProfileSampleCount(r.result),
               geneId: d.gene,
+              params: {
+                gene_id: d.gene,
+                max_bin_distance: String(d.binDistance),
+                AtlasCellLineage: r.lineage,
+                DiseaseType: d.disease,
+              },
             }));
 
           this.profiles.set(loaded);
@@ -601,6 +607,53 @@ export class VisualizationComponent implements OnInit {
           this.error.set('Demo failed to load.');
         },
       });
+    }
+
+    /** Move one profile's query into the sample heatmap.
+     *
+     * The two views answer different questions about the same query — the profile is a
+     * median across the group, the heatmap is every sample in it — so being able to cross
+     * between them without rebuilding the filters is the point.
+     *
+     * The profile's own recorded params drive it, not the current form: with several
+     * profiles loaded, or after the demo, the form no longer describes any single one of
+     * them, and silently querying something else would be worse than not offering it.
+     * The form is then written to match, so the controls keep describing what is shown.
+     */
+    showProfileAsHeatmap(index: number): void {
+      const prof: any = this.profiles()[index];
+      if (!prof?.params) return;
+      const p = prof.params;
+
+      this.geneId.set(p.gene_id ?? '');
+      this.maxBinDistance.set(Number(p.max_bin_distance) || this.maxBinDistance());
+      this.atlasCellLineage.set(p.AtlasCellLineage ?? '');
+      this.atlasCellType.set(p.AtlasCellType ?? '');
+      this.diseaseType.set(p.DiseaseType ?? '');
+      this.cancerType.set(p.CancerType ?? '');
+      this.atlasSampleType.set(p.AtlasSampleType ?? '');
+      this.atlasOrgan.set(p.AtlasOrgan ?? '');
+
+      this.promoterView.set('heatmap');
+      this.loadHeatmap();
+    }
+
+    /** Move the heatmap's query back to an aggregated profile.
+     *
+     * Appends rather than replacing, so crossing over from several heatmaps builds a
+     * comparison instead of overwriting one. Refuses past MAX_PROFILES with the same
+     * message the normal path gives, rather than failing silently.
+     */
+    showHeatmapAsProfile(): void {
+      if (this.profiles().length >= this.MAX_PROFILES) {
+        this.promoterView.set('aggregate');
+        this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
+        return;
+      }
+      this.promoterView.set('aggregate');
+      this.loading.set(true);
+      this.error.set('');
+      this.doLoadProfile(this.geneId());
     }
 
     loadProfile() {
@@ -631,7 +684,9 @@ export class VisualizationComponent implements OnInit {
 		    const nSamples = this.getProfileSampleCount(result);
 		    this.profiles.update(items => [
 			...items,
-			{ label: this.buildProfileLabel(params), result, nSamples, geneId },
+			// params is kept so the view switch can reproduce *this* profile's
+			// query rather than whatever the form happens to hold later.
+			{ label: this.buildProfileLabel(params), result, nSamples, geneId, params },
 		    ]);
 		    this.loading.set(false);
 		},
