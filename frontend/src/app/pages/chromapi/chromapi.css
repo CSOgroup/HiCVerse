@@ -1400,6 +1400,16 @@ code {
 .tool-card {
   appearance: none;
   text-align: left;
+
+  /* The bare `button` rule above sets white-space: nowrap, which is right for a control
+     with a one-word label and wrong for a card carrying a sentence — the description ran
+     straight out of the tile instead of wrapping. .tool-card is a <button>, so it picks
+     that up unless it says otherwise.
+     Browse does not have this problem because it styles buttons through a .btn class
+     rather than the element, which is the better shape; until the two are unified this
+     override is what keeps cards readable. */
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   text-decoration: none;
   color: inherit;
