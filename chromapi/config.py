@@ -169,6 +169,20 @@ JOBS_MAX_GB = float(os.environ.get("JOBS_MAX_GB") or "50")
 # correct direction. The error already tells the caller which max_bin_distance would fit.
 MAX_HEATMAP_CELLS = 60_000  # samples x (2 * max_bin_distance + 1)
 
+# Batch download manifests (routers/files.py).
+#
+# Presigned URLs are bearer credentials — anyone holding one can fetch the object until it
+# expires — so the TTL is a real trade rather than a free knob. The single-file download
+# path signs for 3600s, which is right for one click but expires mid-transfer on a 50-file
+# batch over a slow link, leaving a half-finished download and no obvious cause. 12 hours
+# covers an overnight fetch without leaving day-long credentials in a text file.
+MANIFEST_URL_TTL_SECONDS = int(os.environ.get("MANIFEST_URL_TTL_SECONDS") or 43_200)
+
+# Not a cost limit: signing is a local operation with no network call, so 794 signatures
+# would be cheap. It is there so a single unauthenticated request cannot hand out a
+# credential for every object in the bucket at once.
+MAX_MANIFEST_FILES = int(os.environ.get("MAX_MANIFEST_FILES") or 300)
+
 # Per-resolution region size limits (200 bins each → manageable scan + SVG load)
 MAX_REGION_SIZE_BY_RESOLUTION: dict[str, int] = {
     "10kbp":  2_000_000,   # 200 bins

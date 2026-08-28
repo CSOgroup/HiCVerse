@@ -150,7 +150,24 @@
 	  <button class="btn btn-secondary download-btn" type="button" (click)="downloadMetadataTable()">
 	    Download metadata
 	  </button>
+
+	  <button class="btn btn-secondary" type="button"
+	          (click)="downloadManifest()"
+	          [disabled]="manifestLoading() || filteredData().length === 0
+	                      || filteredData().length > MAX_MANIFEST_FILES"
+	          [title]="filteredData().length > MAX_MANIFEST_FILES
+	                   ? ('Too many samples (' + filteredData().length + '); max ' + MAX_MANIFEST_FILES)
+	                   : ('Presigned download URLs for the ' + filteredData().length + ' filtered samples')">
+	    {{ manifestLoading() ? 'Building…' : 'Download manifest' }}
+	  </button>
 	</div>
+
+	<p class="manifest-hint" *ngIf="filteredData().length > 0">
+	  <strong>Download manifest</strong> gives a URL list for the
+	  {{ filteredData().length }} filtered {{ filteredData().length === 1 ? 'sample' : 'samples' }},
+	  fetched in parallel straight from storage — no archive to build or unpack:
+	  <code>xargs -n 1 curl -O -L &lt; hicverse_files.txt</code>
+	</p>
       </div>
 
     </div>

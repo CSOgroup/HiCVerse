@@ -862,3 +862,20 @@ select option {
   border-color: rgba(168, 85, 247, 0.5);
   color: #ffffff;
 }
+
+/* Retrieval hint for the manifest. A files.txt is useless without the command that
+   consumes it, so the one-liner ships beside the button rather than in docs elsewhere. */
+.manifest-hint {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.manifest-hint code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #c7d2fe;
+  font-size: 0.7rem;
+}
