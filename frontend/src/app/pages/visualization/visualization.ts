@@ -953,9 +953,13 @@ export class VisualizationComponent implements OnInit {
      * Coordinates were derived from the annotation shipped at
      * chromapi/assets/hg38/ncbiRefSeqCurated.tsv.gz, then padded: the raw features are far
      * too small to read as Hi-C. The PCDHA/B/G cluster spans 727 kb, HOXD1-13 is 98 kb,
-     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp. Each window
-     * below is ~1-1.8 Mb, which is a few hundred bins at 10 kbp and stays inside
-     * COMPARE_LIMITS, so applying a preset can never leave the form unsubmittable.
+     * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp.
+     *
+     * Every window is 1.8 Mb: 180 bins at 10 kbp, enough context to read a neighbourhood
+     * rather than a gene body, and 200 kb clear of COMPARE_LIMITS['10kbp'] = 2 Mb, so
+     * applying a preset can never leave the form unsubmittable. The headroom matters
+     * because the limit is checked with a strict `>`, and a window sitting exactly on it
+     * would be one rounding change away from failing.
      * MYC is given the wider window deliberately, to include the 8q24 enhancer landscape
      * rather than the gene body.
      */
@@ -963,14 +967,14 @@ export class VisualizationComponent implements OnInit {
       label: string; chrom: string; start: number; end: number;
       resolution: '10kbp' | '50kbp' | '100kbp';
     }[] = [
-      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_600_000, end: 141_700_000, resolution: '10kbp' },
-      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_600_000, end: 176_700_000, resolution: '10kbp' },
+      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_250_000, end: 142_050_000, resolution: '10kbp' },
+      { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_250_000, end: 177_050_000, resolution: '10kbp' },
       { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
-      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_600_000, end:   2_600_000, resolution: '10kbp' },
+      { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_200_000, end:   3_000_000, resolution: '10kbp' },
       // TP53 is chr17:7,668,420-7,687,490 in the shipped annotation — 19 kb, two bins at
       // 10 kbp. Widened to 1.2 Mb so the surrounding 17p13.1 neighbourhood is visible
       // rather than the gene body alone.
-      { label: 'TP53 / 17p13 (chr17)', chrom: 'chr17', start: 7_100_000, end: 8_300_000, resolution: '10kbp' },
+      { label: 'TP53 / 17p13 (chr17)', chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
@@ -1015,7 +1019,7 @@ export class VisualizationComponent implements OnInit {
         label: 'CDH5 — lymphoid vs epithelial (healthy)',
         note: 'CDH5 is an endothelial/vascular cadherin, so the two lineages are expected to differ here.',
         // CDH5 is chr16:66,366,690-66,404,784 in the shipped annotation (38 kb).
-        chrom: 'chr16', start: 65_800_000, end: 67_000_000, resolution: '10kbp',
+        chrom: 'chr16', start: 65_500_000, end: 67_300_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
@@ -1027,14 +1031,14 @@ export class VisualizationComponent implements OnInit {
         // DCDC2 is chr6:24,171,754-24,383,292 in the shipped annotation — 211 kb, the
         // largest of the preset genes, so the window is 1.4 Mb rather than 1.2 to keep a
         // comparable flank on either side. Still inside the 2 Mb cap at 10 kbp.
-        chrom: 'chr6', start: 23_600_000, end: 25_000_000, resolution: '10kbp',
+        chrom: 'chr6', start: 23_400_000, end: 25_200_000, resolution: '10kbp',
         a: { lineage: 'Neural',   disease: 'Healthy', label: 'Neural / healthy' },
         b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
       },
       {
         label: 'TP53 — epithelial cancer vs healthy',
         note: 'Same lineage on both sides, so the contrast is disease state rather than cell type.',
-        chrom: 'chr17', start: 7_100_000, end: 8_300_000, resolution: '10kbp',
+        chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp',
         a: { lineage: 'Epithelial', disease: 'Cancer',  label: 'Epithelial / cancer' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
