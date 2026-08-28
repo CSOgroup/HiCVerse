@@ -14,6 +14,21 @@ cd "$(dirname "$0")"
 
 COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.prod.yml)
 
+# The monitoring stack deploys with everything else.
+#
+# It was opt-in previously, which meant it was down after every deploy — the exact
+# window in which something is most likely to have broken — and the metrics series
+# was full of holes, so "was this worse before or after the change?" had no answer.
+#
+# The cost is that cadvisor runs `privileged: true` with /, /var/run, /sys,
+# /var/lib/docker and /dev/disk mounted, permanently rather than on request. That is
+# accepted deliberately: it is the only source of per-container memory, CPU and
+# restart counts, which is the OOM signal, and losing that is the one gap the other
+# four exporters cannot cover. The other four hold no host access at all.
+#
+# To deploy without it, drop this flag — the profiled services simply do not start.
+MONITORING_PROFILE=(--profile monitoring)
+
 # Certificates must exist as files before the stack comes up. Docker bind mounts
 # default to create_host_path, so a missing cert is not an error — Docker creates a
 # *directory* at that path, Traefik cannot parse it, and TLS silently degrades to a
@@ -27,5 +42,12 @@ for cert in /etc/pki/tls/certs/ca.crt /etc/pki/tls/private/ca.key; do
   fi
 done
 
-docker compose --env-file .env.prod "${COMPOSE_FILES[@]}" pull traefik redis
-docker compose --env-file .env.prod "${COMPOSE_FILES[@]}" up --build -d
+# Third-party images are pulled explicitly so a deploy picks up upstream fixes rather
+# than reusing whatever the VM happens to have cached. The monitoring images are named
+# here for the same reason; `pull` takes service names, so the profile flag is needed
+# for it to resolve the profiled ones at all.
+docker compose --env-file .env.prod "${COMPOSE_FILES[@]}" "${MONITORING_PROFILE[@]}" \
+  pull traefik redis prometheus grafana cadvisor redis-exporter celery-exporter
+
+docker compose --env-file .env.prod "${COMPOSE_FILES[@]}" "${MONITORING_PROFILE[@]}" \
+  up --build -d
