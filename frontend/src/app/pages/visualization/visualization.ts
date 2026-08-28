@@ -567,6 +567,16 @@ export class VisualizationComponent implements OnInit {
       { gene: 'PTPRC', binDistance: 50, note: 'pan-leukocyte', groups: this.lineageGroups() },
       { gene: 'IKZF1', binDistance: 25, note: 'lymphoid TF',   groups: this.lineageGroups() },
       { gene: 'GATA4', binDistance: 22, note: 'cardiac TF',    groups: this.lineageGroups() },
+      // MYH6 is alpha-myosin heavy chain — a cardiac structural gene, where GATA4 is the
+      // transcription factor upstream of that programme, so the pair shows the same
+      // lineage from two directions.
+      //
+      // Window 40 rather than the 22-25 used elsewhere, because the separation here is
+      // distance-dependent: measured against the other four lineages the mean gap is
+      // -0.18 at window 15, -0.36 at 25 and -0.48 at 40, consistent in direction at every
+      // width. The cardiac difference is a domain-scale property rather than a
+      // promoter-local one, and a narrow window understates it.
+      { gene: 'MYH6',  binDistance: 40, note: 'cardiac structural', groups: this.lineageGroups() },
       {
         // Both sides are colon epithelium, so the contrast is disease state and not
         // tissue. Screened rather than assumed: against all healthy epithelium the mean
