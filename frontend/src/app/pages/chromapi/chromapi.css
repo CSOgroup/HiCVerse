@@ -66,10 +66,19 @@
 }
 
 .tool-panel summary {
-  display: flex;
-  justify-content: space-between;
+  /* Grid, not a flex row. The title, the description and the ::after toggle were three
+     items in one row under space-between, so the description was squeezed between the
+     other two and clipped by .tool-panel's overflow:hidden — losing the end of the
+     sentence that explains what the panel does. Title and description now stack, the
+     toggle sits alongside spanning both rows, and the description wraps instead of
+     being cut. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title toggle"
+    "desc  toggle";
   align-items: center;
-  gap: 1rem;
+  gap: 0.25rem 1rem;
 
   padding: 1.2rem 1.4rem;
 
@@ -86,15 +95,24 @@
 }
 
 .tool-panel summary span {
+  grid-area: title;
   font-size: 1.15rem;
+  min-width: 0;
 }
 
 .tool-panel summary small {
+  grid-area: desc;
   color: #9aa3bc;
   font-weight: 700;
+  /* Explicit: the summary sets font-weight 900 and these panels sit near button rules
+     that set nowrap, so say plainly that this line is allowed to wrap. */
+  white-space: normal;
+  line-height: 1.4;
+  min-width: 0;
 }
 
 .tool-panel summary::after {
+  grid-area: toggle;
   content: "+";
 
   width: 28px;

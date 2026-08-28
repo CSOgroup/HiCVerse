@@ -507,6 +507,36 @@ export class VisualizationComponent implements OnInit {
 	return Math.max(0, ...rows.map(row => Number(row.n_samples ?? 0)).filter(Number.isFinite));
     }
     
+  /** trackBy for <option> lists.
+    
+   *
+    
+   * Without it, *ngFor destroys and recreates every option whenever the array identity
+    
+   * changes — and the option arrays come from computeds (mainOpts, groupAOpts, rpOpts…)
+    
+   * that build a fresh array on each evaluation. A native <select> collapses when its
+    
+   * options are replaced while open, committing whatever sits under the pointer, which
+    
+   * is what made the filter dropdowns unusable. The constructor effects that clear
+    
+   * out-of-range filters write those same signals, so the invalidation fires exactly
+    
+   * while a menu is being used.
+    
+   *
+    
+   * Tracking by value means an unchanged entry keeps its DOM node and the menu stays open.
+    
+   */
+    
+  trackByValue = (_: number, v: string) => v;
+
+    
+  trackByLabel = (_: number, v: { label: string }) => v.label;
+
+    
   uniqueValues(field: keyof MetadataRow): string[] {
     return [...new Set(
       this.metadata()
@@ -985,6 +1015,10 @@ export class VisualizationComponent implements OnInit {
       // 10 kbp. Widened to 1.2 Mb so the surrounding 17p13.1 neighbourhood is visible
       // rather than the gene body alone.
       { label: 'TP53 / 17p13 (chr17)', chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp' },
+      // IKZF1 is chr7:50,304,063-50,405,101 (101 kb); MYH6 is chr14:23,381,986-23,408,273
+      // (26 kb). Both centred in the same 1.8 Mb as every other entry.
+      { label: 'IKZF1 (chr7)',         chrom: 'chr7',  start: 49_450_000, end: 51_250_000, resolution: '10kbp' },
+      { label: 'MYH6 / MYH7 (chr14)',  chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
@@ -1043,6 +1077,27 @@ export class VisualizationComponent implements OnInit {
         // comparable flank on either side. Still inside the 2 Mb cap at 10 kbp.
         chrom: 'chr6', start: 23_400_000, end: 25_200_000, resolution: '10kbp',
         a: { lineage: 'Neural',   disease: 'Healthy', label: 'Neural / healthy' },
+        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+      },
+      // A reciprocal pair over the same two healthy lineages. Each names the lineage
+      // expected to stand apart as group A, so the two read as mirror images rather than
+      // as two unrelated comparisons — and if both showed the same side winning, that
+      // would be a sign the contrast is tracking something other than the locus.
+      {
+        label: 'IKZF1 — lymphoid vs cardiac (healthy)',
+        note: 'IKZF1 is Ikaros, the lymphoid lineage transcription factor, so lymphoid is '
+            + 'the side expected to differ. Its mirror is the MYH6 comparison below.',
+        chrom: 'chr7', start: 49_450_000, end: 51_250_000, resolution: '10kbp',
+        a: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+        b: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
+      },
+      {
+        label: 'MYH6 — cardiac vs lymphoid (healthy)',
+        note: 'MYH6 is alpha-myosin heavy chain, a cardiac structural gene, so here it is '
+            + 'cardiac that should stand apart — the same two groups as the IKZF1 '
+            + 'comparison, with the expectation reversed.',
+        chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp',
+        a: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
         b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
       },
       {
