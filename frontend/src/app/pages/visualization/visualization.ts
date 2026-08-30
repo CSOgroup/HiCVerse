@@ -1009,7 +1009,7 @@ export class VisualizationComponent implements OnInit {
     }[] = [
       { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_250_000, end: 142_050_000, resolution: '10kbp' },
       { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_250_000, end: 177_050_000, resolution: '10kbp' },
-      { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_000_000, end: 128_800_000, resolution: '10kbp' },
+      { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_200_000, end: 128_000_000, resolution: '10kbp' },
       { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_200_000, end:   3_000_000, resolution: '10kbp' },
       // TP53 is chr17:7,668,420-7,687,490 in the shipped annotation — 19 kb, two bins at
       // 10 kbp. Widened to 1.2 Mb so the surrounding 17p13.1 neighbourhood is visible
@@ -1019,6 +1019,8 @@ export class VisualizationComponent implements OnInit {
       // (26 kb). Both centred in the same 1.8 Mb as every other entry.
       { label: 'IKZF1 (chr7)',         chrom: 'chr7',  start: 49_450_000, end: 51_250_000, resolution: '10kbp' },
       { label: 'MYH6 / MYH7 (chr14)',  chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp' },
+      { label: 'MMP9 (chr20)',         chrom: 'chr20', start: 45_800_000, end: 46_400_000, resolution: '10kbp' },
+      { label: 'MMP cluster (chr11)',  chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
@@ -1040,8 +1042,8 @@ export class VisualizationComponent implements OnInit {
       label: string;
       note: string;
       chrom: string; start: number; end: number; resolution: '10kbp' | '50kbp' | '100kbp';
-      a: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
-      b: { lineage?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+      a: { lineage?: string; cellType?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+      b: { lineage?: string; cellType?: string; disease?: string; organ?: string; cancerType?: string; label: string };
     }[] = [
       {
         label: 'MYC — colon adenocarcinoma vs healthy colon',
@@ -1053,19 +1055,44 @@ export class VisualizationComponent implements OnInit {
             + 'is not settled by this view.',
         // MYC is chr8:127,735,434-127,742,951; the window is the 8q24 neighbourhood
         // rather than the gene body, matching the existing MYC locus preset.
-        chrom: 'chr8', start: 127_000_000, end: 128_800_000, resolution: '10kbp',
+        chrom: 'chr8', start: 127_200_000, end: 128_000_000, resolution: '10kbp',
         a: { lineage: 'Epithelial', disease: 'Cancer', organ: 'Colon',
              cancerType: 'Colon adenocarcinoma', label: 'Colon adenocarcinoma' },
         b: { lineage: 'Epithelial', disease: 'Healthy', organ: 'Colon',
              label: 'Healthy colon' },
       },
       {
-        label: 'CDH5 — lymphoid vs epithelial (healthy)',
-        note: 'CDH5 is an endothelial/vascular cadherin, so the two lineages are expected to differ here.',
-        // CDH5 is chr16:66,366,690-66,404,784 in the shipped annotation (38 kb).
-        chrom: 'chr16', start: 65_500_000, end: 67_300_000, resolution: '10kbp',
+        label: 'PCDH cluster — lymphoid vs epithelial (healthy)',
+        note: 'The clustered protocadherins at 5q31 are among the most lineage-specific '
+            + 'regulatory neighbourhoods in the genome, controlled by long-range contacts '
+            + 'to the HS5-1 enhancer rather than by promoter-local signals — so a '
+            + 'difference here should be visible as a change in contact structure.',
+        // 2.0 Mb exactly, which is COMPARE_LIMITS['10kbp']. The check is a strict >, so
+        // this passes — but unlike the other presets it has no headroom, and any future
+        // change to that limit or to this window makes it unsubmittable.
+        chrom: 'chr5', start: 140_000_000, end: 142_000_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
+      },
+      {
+        label: 'MMP9 — lymphoid vs myeloid (healthy)',
+        note: 'MMP9 is a neutrophil/macrophage gene, so myeloid is the side expected to '
+            + 'differ. Healthy myeloid is the smallest group in any preset at 7 samples — '
+            + 'read it as indicative. Restricted to healthy on measurement, not habit: '
+            + 'pooling disease states drops the mean absolute difference from 0.37 to 0.16.',
+        chrom: 'chr20', start: 45_800_000, end: 46_400_000, resolution: '10kbp',
+        a: { lineage: 'Myeloid',  disease: 'Healthy', label: 'Myeloid / healthy' },
+        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
+      },
+      {
+        label: 'MMP cluster — cardiomyocyte vs fibroblast',
+        note: 'The first preset to split on cell type rather than lineage: both sides are '
+            + 'cardiac tissue, so the contrast is cell identity within an organ. The MMP '
+            + 'cluster at 11q22 is fibroblast-associated, which is the side expected to '
+            + 'differ. 52 cardiomyocyte against 12 fibroblast samples.',
+        chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp',
+        a: { cellType: 'Cardiomyocyte', label: 'Cardiomyocyte' },
+        b: { cellType: 'Fibroblast',    label: 'Fibroblast' },
       },
       {
         label: 'DCDC2 — neural vs lymphoid (healthy)',
@@ -1086,19 +1113,10 @@ export class VisualizationComponent implements OnInit {
       {
         label: 'IKZF1 — lymphoid vs cardiac (healthy)',
         note: 'IKZF1 is Ikaros, the lymphoid lineage transcription factor, so lymphoid is '
-            + 'the side expected to differ. Its mirror is the MYH6 comparison below.',
+            + 'the side expected to differ.',
         chrom: 'chr7', start: 49_450_000, end: 51_250_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
-      },
-      {
-        label: 'MYH6 — cardiac vs lymphoid (healthy)',
-        note: 'MYH6 is alpha-myosin heavy chain, a cardiac structural gene, so here it is '
-            + 'cardiac that should stand apart — the same two groups as the IKZF1 '
-            + 'comparison, with the expectation reversed.',
-        chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp',
-        a: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
-        b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
       },
       {
         label: 'TP53 — epithelial cancer vs healthy',
@@ -1132,14 +1150,14 @@ export class VisualizationComponent implements OnInit {
       this.groupADisease.set(c.a.disease ?? '');
       this.groupAOrgan.set(c.a.organ ?? '');
       this.groupACancer.set(c.a.cancerType ?? '');
-      this.groupACellType.set('');
+      this.groupACellType.set(c.a.cellType ?? '');
       this.groupASampleType.set('');
 
       this.groupBLineage.set(c.b.lineage ?? '');
       this.groupBDisease.set(c.b.disease ?? '');
       this.groupBOrgan.set(c.b.organ ?? '');
       this.groupBCancer.set(c.b.cancerType ?? '');
-      this.groupBCellType.set('');
+      this.groupBCellType.set(c.b.cellType ?? '');
       this.groupBSampleType.set('');
     }
 
