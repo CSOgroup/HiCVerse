@@ -995,11 +995,14 @@ export class VisualizationComponent implements OnInit {
      * too small to read as Hi-C. The PCDHA/B/G cluster spans 727 kb, HOXD1-13 is 98 kb,
      * IGF2+H19 is 154 kb, and MYC itself is 7.5 kb — a single bin at 50 kbp.
      *
-     * Every window is 1.8 Mb: 180 bins at 10 kbp, enough context to read a neighbourhood
-     * rather than a gene body, and 200 kb clear of COMPARE_LIMITS['10kbp'] = 2 Mb, so
-     * applying a preset can never leave the form unsubmittable. The headroom matters
-     * because the limit is checked with a strict `>`, and a window sitting exactly on it
-     * would be one rounding change away from failing.
+     * Windows are sized per locus rather than to one number — they were briefly uniform
+     * at 1.8 Mb, and tuning each to its own neighbourhood turned out to matter more than
+     * making them comparable to each other. They currently run 0.6 to 1.8 Mb.
+     *
+     * All stay under COMPARE_LIMITS['10kbp'] = 2 Mb, so applying a preset can never leave
+     * the form unsubmittable. Keep some headroom when adding one: the limit is checked
+     * with a strict `>`, so a window sitting exactly on it passes today and is one
+     * rounding change away from failing.
      * MYC is given the wider window deliberately, to include the 8q24 enhancer landscape
      * rather than the gene body.
      */
@@ -1007,7 +1010,7 @@ export class VisualizationComponent implements OnInit {
       label: string; chrom: string; start: number; end: number;
       resolution: '10kbp' | '50kbp' | '100kbp';
     }[] = [
-      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_250_000, end: 142_050_000, resolution: '10kbp' },
+      { label: 'PCDH cluster (chr5)', chrom: 'chr5',  start: 140_300_000, end: 141_800_000, resolution: '10kbp' },
       { label: 'HOXD cluster (chr2)', chrom: 'chr2',  start: 175_250_000, end: 177_050_000, resolution: '10kbp' },
       { label: 'MYC / 8q24 (chr8)',   chrom: 'chr8',  start: 127_200_000, end: 128_000_000, resolution: '10kbp' },
       { label: 'IGF2/H19 (chr11)',    chrom: 'chr11', start:   1_200_000, end:   3_000_000, resolution: '10kbp' },
@@ -1067,10 +1070,7 @@ export class VisualizationComponent implements OnInit {
             + 'regulatory neighbourhoods in the genome, controlled by long-range contacts '
             + 'to the HS5-1 enhancer rather than by promoter-local signals — so a '
             + 'difference here should be visible as a change in contact structure.',
-        // 2.0 Mb exactly, which is COMPARE_LIMITS['10kbp']. The check is a strict >, so
-        // this passes — but unlike the other presets it has no headroom, and any future
-        // change to that limit or to this window makes it unsubmittable.
-        chrom: 'chr5', start: 140_000_000, end: 142_000_000, resolution: '10kbp',
+        chrom: 'chr5', start: 140_300_000, end: 141_800_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
