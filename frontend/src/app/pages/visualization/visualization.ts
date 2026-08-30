@@ -608,6 +608,35 @@ export class VisualizationComponent implements OnInit {
       // promoter-local one, and a narrow window understates it.
       { gene: 'MYH6',  binDistance: 40, note: 'cardiac structural', groups: this.lineageGroups() },
       {
+        // The only demo showing an *invariance* rather than a difference. The HOXA1
+        // promoter has two contact peaks well outside the cluster — around -410 kb and
+        // -230 kb, downstream in gene orientation since HOXA1 is minus-strand — and they
+        // sit at the same height in every lineage measured: log2 OE +1.88 lymphoid,
+        // +1.64 cardiac, +1.89 neural, +1.90 epithelial at -410 kb. A regulatory contact
+        // would vary between lineages; one that does not is architectural.
+        //
+        // Because the values are observed/expected, distance decay is already divided
+        // out, so a peak here is contact above what separation alone predicts rather
+        // than merely contact.
+        //
+        // binDistance 60 = +/-600 kb. It has to clear 41 bins to include the -410 kb
+        // peak at all, and 60 leaves enough flank that both read as peaks rather than as
+        // the edge of the window.
+        //
+        // Four lineages, not the usual five: Embryonic (8 samples) and Endothelial (3)
+        // would be noise beside these four, and the whole point is that four
+        // well-populated, independent lineages agree.
+        gene: 'HOXA1',
+        binDistance: 60,
+        note: 'constitutive loops',
+        groups: [
+          { label: 'Lymphoid',   filters: { AtlasCellLineage: 'Lymphoid',   DiseaseType: 'Healthy' } },
+          { label: 'Cardiac',    filters: { AtlasCellLineage: 'Cardiac',    DiseaseType: 'Healthy' } },
+          { label: 'Neural',     filters: { AtlasCellLineage: 'Neural',     DiseaseType: 'Healthy' } },
+          { label: 'Epithelial', filters: { AtlasCellLineage: 'Epithelial', DiseaseType: 'Healthy' } },
+        ],
+      },
+      {
         // Both sides are colon epithelium, so the contrast is disease state and not
         // tissue. Screened rather than assumed: against all healthy epithelium the mean
         // log2 difference is 1.24, and narrowing the healthy side to colon only holds it
@@ -1024,6 +1053,9 @@ export class VisualizationComponent implements OnInit {
       { label: 'MYH6 / MYH7 (chr14)',  chrom: 'chr14', start: 22_500_000, end: 24_300_000, resolution: '10kbp' },
       { label: 'MMP9 (chr20)',         chrom: 'chr20', start: 45_800_000, end: 46_400_000, resolution: '10kbp' },
       { label: 'MMP cluster (chr11)',  chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp' },
+      // Spans both HOXA1 distal anchors (26.686 and 26.866 Mb) and the whole cluster
+      // (27.09-27.24 Mb), so the off-diagonal contacts and their source are in one view.
+      { label: 'HOXA cluster (chr7)',  chrom: 'chr7',  start: 26_500_000, end: 27_500_000, resolution: '10kbp' },
     ];
 
     selectedPreset = signal('');
@@ -1117,6 +1149,17 @@ export class VisualizationComponent implements OnInit {
         chrom: 'chr7', start: 49_450_000, end: 51_250_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Cardiac',  disease: 'Healthy', label: 'Cardiac / healthy' },
+      },
+      {
+        label: 'HOXA1 loops — lymphoid vs epithelial (healthy)',
+        note: 'Expect NO difference at the anchors: the HOXA1 promoter contacts around '
+            + '26.69 and 26.87 Mb are the same height in every lineage measured, which is '
+            + 'what makes them architectural rather than regulatory. Both panels showing '
+            + 'the same off-diagonal contacts is the result here, not a null one — these '
+            + 'are the two most biologically distant well-powered lineages in the cohort.',
+        chrom: 'chr7', start: 26_500_000, end: 27_500_000, resolution: '10kbp',
+        a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
+        b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
       {
         label: 'TP53 — epithelial cancer vs healthy',
