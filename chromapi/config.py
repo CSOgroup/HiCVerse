@@ -24,16 +24,30 @@ S3HV_ENDPOINT = os.environ.get("S3HV_ENDPOINT")
 AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 
 if USE_S3:
-    # NOTE: hardcoded to the release-1 prefix and, unlike SUB_PQ, not env-overridable.
-    # Release 2's contacts are already uploaded at hot/db_parquet_v2, so the cutover needs
-    # this line changed or an override added — it cannot be done from the environment.
-    PQ_DB = f"s3://{S3HV_BUCKET}/hot/db_parquet"
+    # Overridable, and that matters more than convenience here.
+    #
+    # A release swap has to move three things together: this, the metadata master, and
+    # lookup_tables/AtlasID_to_chromAPI.json. They agree on ChromAPI_ID, which is not a
+    # label but the addressing scheme — grouped_parquet_path() picks the shard by
+    # ChromAPI_ID // group_size, services/region.py filters inside the shard on
+    # ChromAPI_ID, and joins the metadata back on it. Release 2 reassigns 766 of the 773
+    # shared samples (assign_chromapi_ids.py orders by lineage so group files stay
+    # lineage-pure), so a mismatch does not fail: a valid shard opens, rows with that ID
+    # are found, metadata is attached, and one sample's contacts come back under another
+    # sample's name.
+    #
+    # While this was hardcoded, the other two were a symlink and a file — changeable on
+    # the VM — and this one needed a code edit and a redeploy. That asymmetry is what
+    # would have made a partial swap the path of least resistance. Now all three move
+    # from .env, and revert together.
+    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet"
     POLARS_S3_OPTIONS = {
         "endpoint_url": S3HV_ENDPOINT,
         "profile": AWS_HV_PROFILE_R,
     }
 else:
-    PQ_DB = DATA_ROOT / "parquet_database"
+    _pq_db_env = os.environ.get("PQ_DB")
+    PQ_DB = Path(_pq_db_env) if _pq_db_env else DATA_ROOT / "parquet_database"
     POLARS_S3_OPTIONS = None
 
 print(f"Using S3: {USE_S3}")
