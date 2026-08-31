@@ -24,6 +24,9 @@ S3HV_ENDPOINT = os.environ.get("S3HV_ENDPOINT")
 AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 
 if USE_S3:
+    # NOTE: hardcoded to the release-1 prefix and, unlike SUB_PQ, not env-overridable.
+    # Release 2's contacts are already uploaded at hot/db_parquet_v2, so the cutover needs
+    # this line changed or an override added — it cannot be done from the environment.
     PQ_DB = f"s3://{S3HV_BUCKET}/hot/db_parquet"
     POLARS_S3_OPTIONS = {
         "endpoint_url": S3HV_ENDPOINT,
@@ -52,7 +55,10 @@ _sub_pq_env = os.environ.get("SUB_PQ")
 if _sub_pq_env:
     SUB_PQ = _sub_pq_env if _sub_pq_env.startswith("s3://") else Path(_sub_pq_env)
 elif USE_S3:
-    SUB_PQ = f"s3://{S3HV_BUCKET}/hot/db_calder"
+    # _v2 matches how the contact database is versioned in the same bucket
+    # (hot/db_parquet is release 1, hot/db_parquet_v2 is release 2), so the two halves of
+    # a release are named alike rather than one being versioned and the other not.
+    SUB_PQ = f"s3://{S3HV_BUCKET}/hot/db_calder_v2"
 else:
     SUB_PQ = DATA_ROOT / "parquet_calder"
 print(f"SUB_PQ: {SUB_PQ}")
