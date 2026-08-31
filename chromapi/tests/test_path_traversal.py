@@ -49,15 +49,23 @@ def test_validate_chrom_accepts_real_chromosomes(good):
 
 
 def test_chrom_path_is_confined_to_sub_pq():
-    """The guard is enforced at _chrom_path, the single choke point all four readers share."""
+    """The guard is enforced at _chrom_path, the single choke point all four readers share.
+
+    Asserted on the string form, not on Path attributes: _chrom_path returns a str now
+    that SUB_PQ may be an s3:// URI, and a URI is not a filesystem path. That change is
+    also why the guard matters more than it did — join_uri() concatenates rather than
+    resolving, so a ".." segment is not collapsed on the way out; it would reach the
+    object store intact.
+    """
     from services import subcomp
 
     with pytest.raises(HTTPException):
         subcomp._chrom_path("50kbp", "../../jobs/abc/pixels")
 
     ok = subcomp._chrom_path("50kbp", "chr1")
-    assert ok.name == "chr1.parquet"
-    assert ".." not in ok.parts
+    assert isinstance(ok, str)
+    assert ok.endswith("/50kbp/chr1.parquet")
+    assert ".." not in ok
 
 
 # --- export_id ------------------------------------------------------------------
