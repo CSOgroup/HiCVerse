@@ -146,12 +146,16 @@
   height: 7px;
   border-radius: 50%;
   background: #f97316;
-  animation: ann-pulse 1s ease-in-out infinite;
+  animation: ann-pulse 0.6s ease-in-out infinite;
 }
 
 @keyframes ann-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50%       { opacity: 0.35; transform: scale(0.65); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ann-loading-dot { animation: none; opacity: 0.7; }
 }
 
 .viewer-header {

@@ -202,13 +202,19 @@
   height: 8px;
   border-radius: 50%;
   background: #f97316;
-  animation: gb-pulse 1s ease-in-out infinite;
+  animation: gb-pulse 0.6s ease-in-out infinite;
   flex-shrink: 0;
 }
 
 @keyframes gb-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50%       { opacity: 0.4; transform: scale(0.7); }
+}
+
+/* An indicator that only appears while something is loading should read as busy, not
+   as decoration. Matches the guard styles.css already applies to the skeleton. */
+@media (prefers-reduced-motion: reduce) {
+  .gb-loading-dot { animation: none; opacity: 0.7; }
 }
 
 .gb-chart {
