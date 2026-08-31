@@ -866,8 +866,14 @@
     </div>
     <app-rank-profile
       *ngIf="rpOpen()"
-      [profiles]="rpProfiles()">
+      [profiles]="rpProfiles()"
+      [genes]="rpGenes()">
     </app-rank-profile>
+
+    <p class="rp-genes-note" *ngIf="rpOpen() && rpWholeChrom()">
+      Set a start and end — or pick a preset locus — to show the RefSeq gene track.
+      Over a whole chromosome every gene renders sub-pixel, so it is left off.
+    </p>
   </section>
   </div><!-- /activeTool rank -->
 

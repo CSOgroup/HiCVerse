@@ -1608,6 +1608,37 @@ export class VisualizationComponent implements OnInit {
       };
     });
 
+    /** RefSeq features under the rank profile's window. */
+    rpGenes = signal<any[]>([]);
+
+    /** True when the profile covers a whole chromosome, so no gene track is drawn. */
+    rpWholeChrom = computed(() => this.rpStart() === null || this.rpEnd() === null);
+
+    /** Fetch the gene track for the rank profile's window.
+     *
+     * Only for a bounded region. Over a whole chromosome the annotation is ~1 MB — 8,739
+     * features on chr1 — and every one of them renders sub-pixel, so drawGeneTrack falls
+     * back to a density band: a megabyte spent to draw grey. The track appears once a
+     * region is set, which is also when gene models are legible.
+     *
+     * Failure clears the track rather than surfacing an error: the annotation is context
+     * for the rank trace, and losing it should not look like the rank query failed.
+     */
+    private loadRankGenes(): void {
+      const start = this.rpStart();
+      const end = this.rpEnd();
+      if (start === null || end === null) {
+        this.rpGenes.set([]);
+        return;
+      }
+      this.http.get<any[]>('/api/v1/annotations/genes', {
+        params: { chrom: this.rpChrom(), start: String(start), end: String(end) },
+      }).subscribe({
+        next: rows => this.rpGenes.set(rows ?? []),
+        error: () => this.rpGenes.set([]),
+      });
+    }
+
     addRankProfile() {
       if (this.rpProfiles().length >= this.MAX_RANK_PROFILES) {
         this.rpError.set(`Maximum ${this.MAX_RANK_PROFILES} rank profiles reached.`);
@@ -1615,6 +1646,7 @@ export class VisualizationComponent implements OnInit {
       }
       this.rpLoading.set(true);
       this.rpError.set('');
+      this.loadRankGenes();
 
       const params: any = {
         chrom: this.rpChrom(),

@@ -7,7 +7,7 @@ import { Component,
 import { CommonModule } from '@angular/common';
 import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer, scaleLinear, select } from 'd3';
 
-import { drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
+import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
 
@@ -40,6 +40,21 @@ const PROFILE_COLORS = ['#818cf8', '#fb923c', '#34d399', '#f472b6', '#60a5fa'] a
 export class RankProfileComponent implements OnChanges, AfterViewInit {
   @Input() profiles: RankProfile[] = [];
 
+  /** RefSeq features for the window on screen, from /api/v1/annotations/genes.
+   *
+   * Empty is the normal state, not an error: the parent only fetches when a region is
+   * set. Over a whole chromosome the payload is ~1 MB and every gene renders sub-pixel,
+   * so the track would cost a megabyte to draw a grey band.
+   */
+  @Input() genes: any[] = [];
+
+  /** Height of the gene lane, and the gap between it and the plot. Matches
+   *  region-compare so the two tracks read as the same object in both views. */
+  private static readonly GENE_H = 30;
+  private static readonly TRACK_GAP = 14;
+
+  private hasGenes(): boolean { return (this.genes?.length ?? 0) > 0; }
+
   @ViewChild('chart', { static: false }) chartRef!: ElementRef<HTMLDivElement>;
 
   private ready = false;
@@ -68,7 +83,10 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
 
     const chrom = activeProfiles[0].chrom;
     const containerW = el.clientWidth || 900;
-    const margin = { top: 24, right: 200, bottom: 48, left: 52 };
+    // Space for the gene lane is added only when there is one, so a profile without
+    // annotation keeps exactly the geometry it had before.
+    const geneH = this.hasGenes() ? RankProfileComponent.GENE_H + RankProfileComponent.TRACK_GAP : 0;
+    const margin = { top: 24 + geneH, right: 200, bottom: 48, left: 52 };
     const innerW = containerW - margin.left - margin.right;
     const innerH = 200;
     const totalH = innerH + margin.top + margin.bottom;
@@ -86,6 +104,29 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('height', totalH);
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Gene track, above the plot and sharing its xScale — passing the same scale is what
+    // guarantees the features stay in register with the traces rather than merely looking
+    // aligned at one width.
+    if (this.hasGenes()) {
+      const geneG = g.append('g')
+        .attr('transform', `translate(0, ${-RankProfileComponent.GENE_H - RankProfileComponent.TRACK_GAP})`);
+      drawGeneTrack(geneG, this.genes, xScale, {
+        width: innerW,
+        viewStart: xMin,
+        viewEnd: xMax,
+        height: RankProfileComponent.GENE_H,
+        showLanes: true,
+      });
+      g.append('text')
+        .attr('x', -8)
+        .attr('y', -RankProfileComponent.GENE_H - RankProfileComponent.TRACK_GAP
+                   + RankProfileComponent.GENE_H / 2 + 3)
+        .attr('text-anchor', 'end')
+        .attr('fill', '#60a5fa').attr('font-size', 11).attr('font-weight', '700')
+        .attr('font-family', 'Inter, system-ui, sans-serif')
+        .text('RefSeq');
+    }
 
     // 0.5 reference line
     g.append('line')

@@ -1311,3 +1311,12 @@ select option {
   padding-left: 0.6rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Says why the gene track is absent at whole-chromosome scale, rather than leaving its
+   absence to look like a failure. */
+.rp-genes-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #64748b;
+}
