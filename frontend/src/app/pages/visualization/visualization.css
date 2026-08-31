@@ -1287,3 +1287,27 @@ select option {
 }
 
 .demo-row__hint { font-size: 0.72rem; color: #818cf8; }
+
+/* Set-region-from-gene: a text box, a window size and a button on one line, so it reads
+   as a single action rather than three unrelated controls. */
+.gene-region-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gene-region-row input[type="text"] { min-width: 8rem; flex: 1 1 auto; }
+.gene-region-row select { flex: 0 0 auto; width: auto; }
+
+/* Reports which TSS was used and on which strand. For a minus-strand gene the window
+   sits on the opposite side of the annotation from where most people picture it, so
+   showing the resolved coordinates is what makes the result checkable. */
+.gene-region-note {
+  margin: 0 0 0.6rem;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #94a3b8;
+  border-left: 2px solid #34d399;
+  padding-left: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}

@@ -822,9 +822,22 @@ export class VisualizationComponent implements OnInit {
 	    params.AtlasOrgan,
 	].filter(Boolean).join(' · ');
     }
-    loadGeneSuggestions() {
-	const q = this.geneId().trim();
+    /** Autocomplete for the region-from-gene box.
+     *
+     * Separate entry point rather than reusing loadGeneSuggestions(), which reads the
+     * promoter tool's own geneId signal — driving it from here would overwrite whatever
+     * gene that tool has loaded. Both write the same suggestion list, which is fine:
+     * only one of the two boxes can be focused at a time.
+     */
+    loadGeneSuggestionsFor(q: string) {
+      this.fetchGeneSuggestions((q ?? '').trim());
+    }
 
+    loadGeneSuggestions() {
+	this.fetchGeneSuggestions(this.geneId().trim());
+    }
+
+    private fetchGeneSuggestions(q: string) {
 	if (q.length < 1) {
 	    this.geneSuggestions.set([]);
 	    return;
@@ -1169,6 +1182,52 @@ export class VisualizationComponent implements OnInit {
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
     ];
+
+    // ── set the region from a gene ────────────────────────────────────────────
+    //
+    // Looking a locus up elsewhere and typing coordinates back in was the main friction
+    // in this form, and it is the step most likely to introduce an error nothing checks:
+    // a digit dropped from a coordinate still produces a valid query, just of the wrong
+    // place.
+    regionGene = signal('');
+    regionGeneFlank = signal(500_000);   // 1 Mb window by default
+    regionGeneLoading = signal(false);
+    regionGeneInfo = signal<string>('');
+
+    setRegionFromGene(): void {
+      const name = this.regionGene().trim();
+      if (!name) return;
+
+      this.regionGeneLoading.set(true);
+      this.regionGeneInfo.set('');
+
+      this.http.get<any>('/api/v1/annotations/gene', {
+        params: { name, flank: String(this.regionGeneFlank()) },
+      }).subscribe({
+        next: g => {
+          this.compareChrom.set(g.chrom);
+          this.compareStart.set(g.window_start);
+          this.compareEnd.set(g.window_end);
+          // A preset no longer describes what is in the fields, so stop claiming it does.
+          this.selectedPreset.set('');
+          this.selectedComparison.set('');
+
+          const mb = (v: number) => (v / 1e6).toFixed(2);
+          // Says which TSS was used and on which strand, because for a minus-strand gene
+          // the window sits on the other side of the annotation than most people picture.
+          let msg = `${g.name} ${g.strand} · TSS ${g.chrom}:${g.tss.toLocaleString()}`
+                  + ` · window ${mb(g.window_start)}–${mb(g.window_end)} Mb`;
+          if (g.n_transcripts > 1) msg += ` · span over ${g.n_transcripts} transcripts`;
+          if (g.other_chroms?.length) msg += ` · also on ${g.other_chroms.join(", ")} (not used)`;
+          this.regionGeneInfo.set(msg);
+          this.regionGeneLoading.set(false);
+        },
+        error: err => {
+          this.regionGeneInfo.set(err?.error?.detail ?? `Could not locate ${name}.`);
+          this.regionGeneLoading.set(false);
+        },
+      });
+    }
 
     selectedComparison = signal('');
 

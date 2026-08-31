@@ -589,6 +589,8 @@
 
     <p class="step-heading">Step 2 — Select region</p>
 
+    <p class="gene-region-note" *ngIf="regionGeneInfo()">{{ regionGeneInfo() }}</p>
+
     <p class="compare-preset-note" *ngIf="activeComparisonNote()">
       {{ activeComparisonNote() }}
     </p>
@@ -608,6 +610,30 @@
           <option value="">— none —</option>
           <option *ngFor="let p of REGION_PRESETS; trackBy: trackByLabel" [value]="p.label">{{ p.label }}</option>
         </select>
+      </label>
+      <label class="gene-region-field">
+        <span>Set region from gene</span>
+        <span class="gene-region-row">
+          <input type="text" list="compare-gene-list" placeholder="e.g. HOXA1"
+                 [ngModel]="regionGene()"
+                 (ngModelChange)="regionGene.set($event); loadGeneSuggestionsFor($event)"
+                 (keyup.enter)="setRegionFromGene()" />
+          <datalist id="compare-gene-list">
+            <option *ngFor="let g of geneSuggestions(); trackBy: trackByValue" [value]="g"></option>
+          </datalist>
+          <select [ngModel]="regionGeneFlank()"
+                  (ngModelChange)="regionGeneFlank.set(+$event)"
+                  title="Window either side of the TSS">
+            <option [value]="250000">±250 kb</option>
+            <option [value]="500000">±500 kb</option>
+            <option [value]="750000">±750 kb</option>
+          </select>
+          <button type="button" class="switch-view-button"
+                  (click)="setRegionFromGene()"
+                  [disabled]="regionGeneLoading() || !regionGene().trim()">
+            {{ regionGeneLoading() ? '…' : 'Set' }}
+          </button>
+        </span>
       </label>
       <label>
         <span>Chromosome</span>
