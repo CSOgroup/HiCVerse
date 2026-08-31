@@ -8,17 +8,25 @@ Layout: {SUB_PQ}/{resolution}/{chrom}.parquet
 from pathlib import Path
 import polars as pl
 
-from config import SUB_PQ
-from services.common import validate_chrom
+from config import SUB_PQ, POLARS_S3_OPTIONS
+from services.common import join_uri, validate_chrom
 
 
-def _chrom_path(resolution: str, chrom: str) -> Path:
-    # Validate here rather than at each of the four entry points: this is the single
-    # choke point every subcomp read goes through, and `chrom` arrives from a bare
-    # `str = Query(...)` on /compartments, which is not constrained by FastAPI's
-    # path-segment rule. Without this, `chrom=../../jobs/<id>/pixels` resolved outside
-    # SUB_PQ and chr_subcomp_mat returned the whole file. `resolution` is a Literal.
-    return Path(SUB_PQ) / resolution / f"{validate_chrom(chrom)}.parquet"
+def _chrom_path(resolution: str, chrom: str) -> str:
+    """Location of one chromosome's subcompartment parquet, local path or S3 URI.
+
+    Validate here rather than at each of the four entry points: this is the single choke
+    point every subcomp read goes through, and `chrom` arrives from a bare
+    `str = Query(...)` on /compartments, which is not constrained by FastAPI's
+    path-segment rule. Without this, `chrom=../../jobs/<id>/pixels` resolved outside
+    SUB_PQ and chr_subcomp_mat returned the whole file. `resolution` is a Literal.
+
+    The guard matters just as much now SUB_PQ can be an S3 URI: join_uri() concatenates
+    rather than resolving, so a `..` segment is not collapsed away — it is passed to the
+    object store, where the effect depends on the store rather than on us. Validation is
+    what keeps that from being an interesting question.
+    """
+    return str(join_uri(SUB_PQ, resolution, f"{validate_chrom(chrom)}.parquet"))
 
 
 def _scan_ranks(path: Path) -> pl.LazyFrame:
@@ -37,18 +45,41 @@ def _scan_ranks(path: Path) -> pl.LazyFrame:
     strict=False so an unparseable value becomes null rather than raising — a null rank is
     already handled everywhere (it breaks the line rather than being read as zero).
     """
-    return pl.scan_parquet(str(path)).with_columns(
+    return pl.scan_parquet(str(path), storage_options=POLARS_S3_OPTIONS).with_columns(
         pl.col("Rank").cast(pl.Float64, strict=False)
     )
 
 
+def _missing(path: str) -> bool:
+    """Is this parquet absent or unreadable?
+
+    A local Path could be asked with .exists(); an object store cannot, at least not
+    without a request per call, and SUB_PQ may now be either. Attempting the scan answers
+    the question for both, and answers the one that actually matters — the file being
+    readable, rather than merely present.
+
+    Scanning is lazy, so this reads the footer and not the data.
+    """
+    try:
+        pl.scan_parquet(path, storage_options=POLARS_S3_OPTIONS).collect_schema()
+        return False
+    except Exception:
+        return True
+
+
 def available_subcomp_samples(resolution: str = "50kbp") -> set[str]:
-    """Return the set of AtlasIDs present in the merged parquet for this resolution."""
-    files = sorted((Path(SUB_PQ) / resolution).glob("chr*.parquet"))
-    if not files:
+    """Return the set of AtlasIDs present in the merged parquet for this resolution.
+
+    Reads chr1 rather than listing the directory and taking the first file. Listing does
+    not translate to an object store, and every chromosome carries the same sample set by
+    construction (build_calder_db.py fails the build if they diverge), so there is nothing
+    to be gained by discovering which files exist.
+    """
+    path = _chrom_path(resolution, "chr1")
+    if _missing(path):
         return set()
     return set(
-        pl.scan_parquet(str(files[0]))
+        pl.scan_parquet(path, storage_options=POLARS_S3_OPTIONS)
         .select("AtlasID")
         .collect()["AtlasID"]
         .to_list()
@@ -58,7 +89,7 @@ def available_subcomp_samples(resolution: str = "50kbp") -> set[str]:
 def fetch_subcomp_long(samples, chrom, start, end, resolution="50kbp"):
     """Fetch subcompartment bins for a specific region (used by /region endpoint)."""
     path = _chrom_path(resolution, chrom)
-    if not path.exists():
+    if _missing(path):
         return pl.DataFrame()
     return (
         _scan_ranks(path)
@@ -71,7 +102,7 @@ def fetch_subcomp_long(samples, chrom, start, end, resolution="50kbp"):
 def fetch_subcomp_chrom(samples, chrom, resolution="50kbp"):
     """Fetch all bins on a chromosome — no region filter."""
     path = _chrom_path(resolution, chrom)
-    if not path.exists():
+    if _missing(path):
         return pl.DataFrame()
     return (
         _scan_ranks(path)
@@ -128,6 +159,6 @@ def pivot_to_matrix(df: pl.DataFrame) -> pl.DataFrame:
 def chr_subcomp_mat(chrom, resolution="50kbp"):
     """Fetch all samples × all bins for a chromosome (used by matrix exports)."""
     path = _chrom_path(resolution, chrom)
-    if not path.exists():
+    if _missing(path):
         return pl.DataFrame()
     return _scan_ranks(path).collect(engine="streaming")

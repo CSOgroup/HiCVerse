@@ -36,9 +36,25 @@ else:
 print(f"Using S3: {USE_S3}")
 print(f"PQ_DB: {PQ_DB}")
 # Calder subcompartment parquets: {SUB_PQ}/{resolution}/{chrom}.parquet
-# Override with the SUB_PQ env var when the data lives outside DATA_ROOT's default
-# layout (`or` rather than a get() default, so an empty value also falls back).
-SUB_PQ = Path(os.environ.get("SUB_PQ") or (DATA_ROOT / "parquet_calder"))
+#
+# Follows PQ_DB onto object storage, and for the same reason: the database is a few
+# hundred MB per release and does not want to be a mount that has to exist, be correct
+# and be writable on every host that runs the API.
+#
+# NOT wrapped in Path() any more. It used to be, which silently made an s3:// value into
+# a relative path — "s3:/bucket/..." — that resolved against the working directory and
+# then failed as a missing file, saying nothing about the scheme being the problem.
+# services/subcomp.py joins it with join_uri(), which handles both forms.
+#
+# The env var still wins, so a local tree keeps working unchanged (`or` rather than a
+# get() default, so an empty value also falls back).
+_sub_pq_env = os.environ.get("SUB_PQ")
+if _sub_pq_env:
+    SUB_PQ = _sub_pq_env if _sub_pq_env.startswith("s3://") else Path(_sub_pq_env)
+elif USE_S3:
+    SUB_PQ = f"s3://{S3HV_BUCKET}/hot/db_calder"
+else:
+    SUB_PQ = DATA_ROOT / "parquet_calder"
 print(f"SUB_PQ: {SUB_PQ}")
 # Live metadata served in production. Holds real files for shared assets (bin tables,
 # promoter lookups, colors) and for anything written at runtime, plus *relative* symlinks
