@@ -635,6 +635,13 @@
           </button>
         </span>
       </label>
+    </div>
+
+    <!-- Coordinates on their own line: chromosome, the unit they are entered in, and the
+         two values. Keeping the unit beside the numbers it governs matters more than
+         saving a row — the Start/End labels restate it, and a unit sitting in a different
+         row from its values is how a Mbp figure gets typed into a kbp box. -->
+    <div class="compare-coord-row">
       <label>
         <span>Chromosome</span>
         <select [ngModel]="compareChrom()" (ngModelChange)="compareChrom.set($event)">
@@ -657,6 +664,11 @@
         <input type="number" [step]="coordStep(compareUnit())"
                [ngModel]="compareEndDisplay()" (ngModelChange)="setCompareEnd($event)" />
       </label>
+    </div>
+
+    <!-- Resolution sits with the run button rather than with the coordinates: it is not
+         part of describing the region, it is a property of the query about to run. -->
+    <div class="compare-run-row">
       <label>
         <span>Hi-C resolution</span>
         <select [ngModel]="compareResolution()" (ngModelChange)="compareResolution.set($any($event))">

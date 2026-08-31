@@ -1115,12 +1115,44 @@ select option {
 }
 
 /* Five fields now: preset, chromosome, start, end, resolution — then the action column. */
+/* Row 1 — presets and the gene lookup: the three ways to fill the form without typing
+   coordinates. The gene field is widest because it holds three controls. */
 .compare-region-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr);
   gap: 1rem;
   align-items: end;
   margin-top: 0.25rem;
+}
+
+/* Row 2 — the coordinates themselves. Chromosome narrow, unit narrower, the two values
+   equal so they read as a pair. */
+.compare-coord-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: end;
+  margin-top: 0.85rem;
+}
+
+/* Row 3 — resolution and the run button. auto rather than a fraction so the select stays
+   the width of its content and the button sits directly beside it, instead of the two
+   drifting apart across a wide screen. */
+.compare-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-top: 0.85rem;
+}
+
+.compare-run-row > label { flex: 0 0 auto; }
+
+@media (max-width: 900px) {
+  .compare-region-row,
+  .compare-coord-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
 .rp-query-row {
