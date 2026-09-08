@@ -19,13 +19,13 @@
 
 .range-label {
   font-size: 0.78rem;
-  color: #94a3b8;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .range-value {
   font-weight: 700;
-  color: #e2e8f0;
+  color: var(--text-1);
   min-width: 2.6rem;
   display: inline-block;
 }
@@ -36,7 +36,7 @@
   width: 120px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255,255,255,0.15);
+  background: rgba(var(--fg-rgb), 0.15);
   outline: none;
   cursor: pointer;
 }
@@ -61,7 +61,7 @@
   border-radius: 5px;
   border: 1px solid rgba(167,139,250,0.4);
   background: rgba(167,139,250,0.1);
-  color: #a78bfa;
+  color: var(--accent-indigo);
   cursor: pointer;
 }
 .range-reset:hover { background: rgba(167,139,250,0.2); }
@@ -72,20 +72,20 @@
   gap: 0.4rem;
   padding: 0.25rem 0.65rem;
   border-radius: 6px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.05);
-  color: #b7bdd3;
+  border: 1px solid rgba(var(--fg-rgb), 0.14);
+  background: rgba(var(--fg-rgb), 0.05);
+  color: var(--text-2);
   font-size: 0.78rem;
   cursor: pointer;
 }
-.palette-btn:hover { background: rgba(255,255,255,0.1); }
+.palette-btn:hover { background: rgba(var(--fg-rgb), 0.1); }
 
 .palette-swatch {
   display: inline-block;
   width: 28px;
   height: 10px;
   border-radius: 3px;
-  border: 1px solid rgba(255,255,255,0.15);
+  border: 1px solid rgba(var(--fg-rgb), 0.15);
 }
 
 .heatmap-chart {
@@ -97,13 +97,78 @@
 :host ::ng-deep .hm-tooltip {
   position: absolute;
   pointer-events: none;
-  background: rgba(10, 11, 18, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(var(--surface-deep-rgb), 0.95);
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
   border-radius: 10px;
   padding: 0.55rem 0.75rem;
-  color: #f5f7ff;
+  color: var(--text-1);
   font-size: 11px;
   line-height: 1.6;
   z-index: 100;
   white-space: nowrap;
+}
+
+/* ── SVG export ──────────────────────────────────────────────────────────
+   Matches .palette-btn so the toolbar reads as one control strip.        */
+.fig-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.4rem;
+}
+
+.svg-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--fg-rgb), 0.14);
+  background: rgba(var(--fg-rgb), 0.05);
+  color: var(--text-2);
+
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.svg-export-btn:hover {
+  background: rgba(var(--fg-rgb), 0.1);
+  border-color: rgba(var(--fg-rgb), 0.24);
+  color: var(--text-1);
+}
+
+.svg-export-btn svg { display: block; flex: none; overflow: visible; }
+
+/* On hover the arrow drops into the tray and comes back, so the control reads as
+   "download" without needing a label change. Only the arrow moves — the tray is a
+   separate path for exactly this reason. transform-box: fill-box makes the SVG
+   transform origin the shape itself rather than the viewport. */
+.svg-export-btn .dl-arrow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.svg-export-btn:hover .dl-arrow,
+.svg-export-btn:focus-visible .dl-arrow {
+  animation: dl-nudge 900ms ease-in-out infinite;
+}
+
+@keyframes dl-nudge {
+  0%, 100% { transform: translateY(0); }
+  45%      { transform: translateY(2.2px); }
+}
+
+.svg-export-btn:focus-visible {
+  outline: 2px solid var(--accent-violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg-export-btn { transition: none; }
+  .svg-export-btn:hover .dl-arrow,
+  .svg-export-btn:focus-visible .dl-arrow { animation: none; }
 }

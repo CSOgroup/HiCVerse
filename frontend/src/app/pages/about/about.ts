@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { select } from 'd3';
+import { chartColors } from '../../components/shared/theme-colors';
 
 type RoadmapGroup = 'root' | 'bio' | 'tech' | 'disease';
 
@@ -171,7 +172,7 @@ export class About implements AfterViewInit {
       .attr('orient', 'auto')
       .append('path')
       .attr('d', 'M0,-5L10,0L0,5')
-      .attr('fill', '#94a3b8');
+      .attr('fill', chartColors().textMuted);
 
     const nodeById = new Map(this.nodes.map(n => [n.id, n]));
 

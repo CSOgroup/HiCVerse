@@ -10,6 +10,7 @@
  * agreeing. See notes/critical.org.
  */
 import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line, pointer } from 'd3';
+import { chartColors, fgAlpha, surfaceAlpha } from './theme-colors';
 
 export const GENE_PLUS_COLOR  = '#60a5fa';
 export const GENE_MINUS_COLOR = '#f472b6';
@@ -55,7 +56,7 @@ export function drawGeneTrack(
     geneG.append('line')
       .attr('x1', 0).attr('x2', width)
       .attr('y1', height / 2).attr('y2', height / 2)
-      .attr('stroke', 'rgba(255,255,255,0.04)');
+      .attr('stroke', fgAlpha(0.04));
 
     geneG.append('text').attr('x', -4).attr('y', plusMid + 3)
       .attr('text-anchor', 'end').attr('fill', GENE_PLUS_COLOR).attr('font-size', 7)
@@ -169,7 +170,7 @@ export function drawGeneTrack(
       geneG.append('text')
         .attr('x', lxWanted).attr('y', ly)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#94a3b8').attr('font-size', 9)
+        .attr('fill', chartColors().textMuted).attr('font-size', 9)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text(shown);
     }
@@ -213,8 +214,8 @@ function drawGeneHover(
 
   const labelBg = labelG.append('rect')
     .attr('rx', 3)
-    .attr('fill', 'rgba(10, 12, 18, 0.92)')
-    .attr('stroke', 'rgba(255,255,255,0.18)');
+    .attr('fill', surfaceAlpha(0.92))
+    .attr('stroke', fgAlpha(0.18));
 
   const labelTx = labelG.append('text')
     .attr('font-size', 11)
@@ -318,7 +319,7 @@ function drawGenesDense(
   geneG.append('text')
     .attr('x', w - 2).attr('y', Math.floor(geom.barH / 2))
     .attr('text-anchor', 'end')
-    .attr('fill', '#64748b').attr('font-size', 7).attr('font-style', 'italic')
+    .attr('fill', chartColors().textFaint).attr('font-size', 7).attr('font-style', 'italic')
     .attr('font-family', 'Inter, system-ui, sans-serif')
     .text(`${genes.length.toLocaleString()} genes — zoom in for detail`);
 }

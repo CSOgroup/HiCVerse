@@ -1,13 +1,8 @@
-import {
-  Component,
-  ElementRef,
-  Input,
-  OnChanges,
-  ViewChild,
-  HostListener,
-} from '@angular/core';
+import { Component, ElementRef, Input, OnChanges, ViewChild, HostListener, effect, inject } from '@angular/core';
 import { extent, max, scaleLinear, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 export type ConstellationPoint = {
   relative_bin: number;
@@ -32,6 +27,19 @@ const STROKE_MAX  = 4.5;
   styleUrl: './constellation-chart.css',
 })
 export class ConstellationChartComponent implements OnChanges {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    if (this.canvasRef) this.draw();
+  });
+
 
   @Input() selectedBins: ConstellationPoint[] = [];
   @Input() anchorName: string = 'anchor';
@@ -45,6 +53,7 @@ export class ConstellationChartComponent implements OnChanges {
   onResize(): void { this.draw(); }
 
   private draw(): void {
+    this.TC = chartColors();
     const el = this.canvasRef.nativeElement;
     el.innerHTML = '';
 
@@ -66,7 +75,7 @@ export class ConstellationChartComponent implements OnChanges {
       svg.append('text')
         .attr('x', cx).attr('y', cy)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#64748b')
+        .attr('fill', this.TC.textFaint)
         .attr('font-size', '13px')
         .text('Drag the threshold line to select bins');
       return;
@@ -146,7 +155,7 @@ export class ConstellationChartComponent implements OnChanges {
       ringG.append('circle')
         .attr('r', rScale(maxAbsBin * t))
         .attr('fill', 'none')
-        .attr('stroke', 'rgba(255,255,255,0.05)')
+        .attr('stroke', fgAlpha(0.05))
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '4 4');
     });
@@ -155,7 +164,7 @@ export class ConstellationChartComponent implements OnChanges {
     ringG.append('line')
       .attr('x1', -SPOKE_MAX_R - 10).attr('x2', SPOKE_MAX_R + 10)
       .attr('y1', 0).attr('y2', 0)
-      .attr('stroke', 'rgba(255,255,255,0.06)')
+      .attr('stroke', fgAlpha(0.06))
       .attr('stroke-width', 1);
 
     // ── Tooltip ───────────────────────────────────────────────────────────────
@@ -198,7 +207,7 @@ export class ConstellationChartComponent implements OnChanges {
         .attr('x', dx + (dx > 0 ? 8 : -8))
         .attr('y', dy + 4)
         .attr('text-anchor', dx > 0 ? 'start' : 'end')
-        .attr('fill', '#ffffff')
+        .attr('fill', this.TC.text)
         .attr('font-size', '9px')
         .attr('opacity', op * 0.75)
         .text(`${b.relative_bin > 0 ? '+' : ''}${b.relative_bin}`);
@@ -227,19 +236,19 @@ export class ConstellationChartComponent implements OnChanges {
     anchorG.append('circle')
       .attr('r', 20)
       .attr('fill', 'none')
-      .attr('stroke', 'rgba(255,255,255,0.2)')
+      .attr('stroke', fgAlpha(0.2))
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '3 3');
 
     anchorG.append('circle')
       .attr('r', 12)
-      .attr('fill', '#ffffff')
+      .attr('fill', this.TC.text)
       .attr('filter', 'drop-shadow(0 0 6px rgba(255,255,255,0.8))');
 
     anchorG.append('text')
       .attr('y', 36)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#ffffff')
+      .attr('fill', this.TC.text)
       .attr('font-size', '11px')
       .attr('font-weight', '700')
       .attr('letter-spacing', '0.04em')
@@ -250,7 +259,7 @@ export class ConstellationChartComponent implements OnChanges {
     svg.append('text')
       .attr('x', cx - SPOKE_MAX_R - 14).attr('y', cy + 4)
       .attr('text-anchor', 'end')
-      .attr('fill', 'rgba(255,255,255,0.3)')
+      .attr('fill', fgAlpha(0.3))
       .attr('font-size', '10px')
       .attr('font-weight', '700')
       .attr('letter-spacing', '0.08em')
@@ -259,7 +268,7 @@ export class ConstellationChartComponent implements OnChanges {
     svg.append('text')
       .attr('x', cx + SPOKE_MAX_R + 14).attr('y', cy + 4)
       .attr('text-anchor', 'start')
-      .attr('fill', 'rgba(255,255,255,0.3)')
+      .attr('fill', fgAlpha(0.3))
       .attr('font-size', '10px')
       .attr('font-weight', '700')
       .attr('letter-spacing', '0.08em')
@@ -269,7 +278,7 @@ export class ConstellationChartComponent implements OnChanges {
 
     svg.append('text')
       .attr('x', 10).attr('y', 18)
-      .attr('fill', '#64748b')
+      .attr('fill', this.TC.textFaint)
       .attr('font-size', '11px')
       .attr('font-weight', '600')
       .text(`${bins.length} bin${bins.length !== 1 ? 's' : ''} selected`);

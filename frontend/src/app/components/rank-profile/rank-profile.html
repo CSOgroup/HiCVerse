@@ -1,3 +1,18 @@
 <div class="rp-wrap">
+  <div class="fig-toolbar">
+    <button class="svg-export-btn" type="button" (click)="exportSvg()"
+            title="Download this figure as SVG (always on a white background)">
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+        <!-- arrow and tray are separate paths so the arrow alone can move on hover -->
+        <path class="dl-arrow" d="M8 1.6v7.2M5.2 6.4L8 9.2l2.8-2.8"
+              fill="none" stroke="currentColor" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="dl-tray" d="M2.6 11.4v1.6a1.4 1.4 0 0 0 1.4 1.4h8a1.4 1.4 0 0 0 1.4-1.4v-1.6"
+              fill="none" stroke="currentColor" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      SVG
+    </button>
+  </div>
   <div #chart class="rp-chart"></div>
 </div>

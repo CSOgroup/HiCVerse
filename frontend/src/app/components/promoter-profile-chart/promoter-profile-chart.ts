@@ -1,4 +1,4 @@
-import { Component,
+import { Component, effect, inject,
   ElementRef,
   Input,
   OnChanges,
@@ -9,6 +9,9 @@ import { Component,
 import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 type ProfilePoint = {
   relative_bin: number;
@@ -34,6 +37,19 @@ type ProfileSeries = {
   styleUrl: './promoter-profile-chart.css'
 })
 export class PromoterProfileChartComponent implements OnChanges {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    if (this.chart) this.draw();
+  });
+
   @Input() profiles: any[] = [];
   @Input() anchorName: string = 'anchor';
   @Input() xLabel: string = 'Distance from anchor [in 10kbp bins]';
@@ -52,7 +68,19 @@ export class PromoterProfileChartComponent implements OnChanges {
   @HostListener('window:resize')
   onResize(): void { this.draw(); }
 
+  /** Download this figure as a standalone SVG on a white ground. */
+
+  exportSvg(): void {
+    exportChartSvg(
+      this.chart.nativeElement,
+      safeFilename(['hicverse', 'promoter-profile', this.anchorName]),
+      () => this.draw(),
+    );
+  }
+
+
   private draw(): void {
+    this.TC = chartColors();
     if (!this.chart) return;
     const el = this.chart.nativeElement;
     el.innerHTML = '';
@@ -112,39 +140,39 @@ export class PromoterProfileChartComponent implements OnChanges {
     svg.append('g')
       .attr('transform', `translate(0,${height - margin.bottom})`)
       .call(axisBottom(x))
-      .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
-      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
+      .call(g => g.selectAll('text').attr('fill', this.TC.text))
+      .call(g => g.selectAll('path, line').attr('stroke', fgAlpha(0.15)));
 
     svg.append('g')
       .attr('transform', `translate(${margin.left},0)`)
       .call(axisLeft(this.yScale).ticks(6))
-      .call(g => g.selectAll('text').attr('fill', '#b7bdd3'))
-      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
+      .call(g => g.selectAll('text').attr('fill', this.TC.text))
+      .call(g => g.selectAll('path, line').attr('stroke', fgAlpha(0.15)));
 
     svg.append('text')
       .attr('x', width / 2).attr('y', height - 14)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#b7bdd3').attr('font-size', '12px')
+      .attr('fill', this.TC.text).attr('font-size', '12px')
       .text(this.xLabel);
 
     svg.append('text')
       .attr('transform', 'rotate(-90)')
       .attr('x', -height / 2).attr('y', 22)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#b7bdd3').attr('font-size', '12px')
+      .attr('fill', this.TC.text).attr('font-size', '12px')
       .text('log₂ median KR OE');
 
     // Vertical anchor line
     svg.append('line')
       .attr('x1', x(0)).attr('x2', x(0))
       .attr('y1', margin.top).attr('y2', height - margin.bottom)
-      .attr('stroke', 'rgba(255,255,255,0.35)')
+      .attr('stroke', fgAlpha(0.35))
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '4 4');
 
     svg.append('text')
       .attr('x', x(0) + 6).attr('y', margin.top + 14)
-      .attr('fill', '#ffffff').attr('font-size', '12px').attr('font-weight', '700')
+      .attr('fill', this.TC.text).attr('font-size', '12px').attr('font-weight', '700')
       .text(this.anchorName || 'Anchor');
 
     // Tooltip
@@ -202,7 +230,7 @@ export class PromoterProfileChartComponent implements OnChanges {
         .attr('stroke', series.color).attr('stroke-width', 3);
       row.append('text')
         .attr('x', 32).attr('y', 4)
-        .attr('fill', '#b7bdd3').attr('font-size', 12)
+        .attr('fill', this.TC.text).attr('font-size', 12)
         .text(`${series.label} (n=${series.nSamples ?? 0})`);
     });
 

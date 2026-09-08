@@ -4,6 +4,7 @@ import { NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
+import { ThemeService } from '../../services/theme.service';
 
 type UpdateEntry = { date: string; title: string; text: string };
 
@@ -45,6 +46,28 @@ type UniversePoint = UniverseRow & {
     styleUrl: './home.css'
 })
 export class Home implements OnInit, OnDestroy {
+    private themeSvc = inject(ThemeService);
+
+    /**
+     * Partner logos are white-on-transparent artwork drawn for a dark page and
+     * they vanish on a light one. Where the repo already ships a dark variant,
+     * swap to it in day mode rather than tinting the original.
+     *
+     * hicverse.png is the same picture with a white wordmark baked in; the day
+     * cut recolours only that wordmark and leaves the galaxy identical, so the
+     * hero card can keep a light backdrop instead of needing a black plate.
+     *
+     * aiden_juicer, higlass and parquet-logo are fully opaque with their own
+     * light backgrounds, so they read on white already.
+     */
+    logoFor(path: string): string {
+	if (!this.themeSvc.isDay()) return path;
+	if (path.endsWith('TADshop-white.png')) return 'assets/logos/TADshop.png';
+	if (path.endsWith('nextflow-lgo.png'))  return 'assets/logos/nextflow.svg';
+	if (path.endsWith('hicverse.png'))      return 'assets/logos/hicverse-day.png';
+	return path;
+    }
+
     private metadataService = inject(MetadataService);
     private http = inject(HttpClient);
     stats = signal<{ label: string; value: string; icon?: string }[]>([]);

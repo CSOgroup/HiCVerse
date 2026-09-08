@@ -1,4 +1,4 @@
-import { Component,
+import { Component, effect, inject,
   ElementRef,
   Input,
   OnChanges,
@@ -6,6 +6,9 @@ import { Component,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 type HmPalette = 'rdbu' | 'hicverse';
 
@@ -41,6 +44,19 @@ type SampleMeta = {
   styleUrl: './promoter-heatmap.css',
 })
 export class PromoterHeatmapComponent implements OnChanges {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    if (this.chartRef) this.draw();
+  });
+
   @Input() data: HeatmapRow[] = [];
   @Input() anchorName: string = 'anchor';
   @Input() sortBy: 'lineage' | 'cellType' | 'disease' | 'organ' = 'lineage';
@@ -87,7 +103,19 @@ export class PromoterHeatmapComponent implements OnChanges {
 
   ngOnChanges(): void { this.draw(); }
 
+  /** Download this figure as a standalone SVG on a white ground. */
+
+  exportSvg(): void {
+    exportChartSvg(
+      this.chartRef.nativeElement,
+      safeFilename(['hicverse', 'promoter-heatmap', this.anchorName, this.sortBy]),
+      () => this.draw(),
+    );
+  }
+
+
   private draw(): void {
+    this.TC = chartColors();
     const el = this.chartRef.nativeElement;
     el.innerHTML = '';
     if (!this.data?.length) return;
@@ -277,7 +305,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     g.append('line')
       .attr('x1', -2).attr('x2', -2)
       .attr('y1', 0).attr('y2', samples.length * CELL_H)
-      .attr('stroke', 'rgba(255,255,255,0.1)')
+      .attr('stroke', fgAlpha(0.1))
       .attr('stroke-width', 1);
 
     samples.forEach((sample, i) => {
@@ -302,7 +330,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       g.append('text')
         .attr('transform', `translate(${x + BAR_W / 2}, -6) rotate(-45)`)
         .attr('text-anchor', 'start')
-        .attr('fill', '#94a3b8')
+        .attr('fill', this.TC.textMuted)
         .attr('font-size', '9px')
         .text(label);
     });
@@ -317,7 +345,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       .attr('y', (_, i) => i * CELL_H + CELL_H / 2)
       .attr('dy', '0.35em')
       .attr('text-anchor', 'end')
-      .attr('fill', '#b7bdd3')
+      .attr('fill', this.TC.text)
       .attr('font-size', `${labelFontSize}px`)
       .attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d.length > 15 ? d.slice(0, 14) + '…' : d);
@@ -331,18 +359,18 @@ export class PromoterHeatmapComponent implements OnChanges {
       axisG.append('line')
         .attr('x1', xPos).attr('x2', xPos)
         .attr('y1', -1).attr('y2', -6)
-        .attr('stroke', 'rgba(255,255,255,0.25)');
+        .attr('stroke', fgAlpha(0.25));
       axisG.append('text')
         .attr('x', xPos).attr('y', -10)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#b7bdd3').attr('font-size', '10px')
+        .attr('fill', this.TC.text).attr('font-size', '10px')
         .text(String(bin));
     });
 
     g.append('text')
       .attr('x', (bins.length * CELL_W) / 2).attr('y', -34)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#b7bdd3').attr('font-size', '11px')
+      .attr('fill', this.TC.text).attr('font-size', '11px')
       .text('Distance from promoter [10kbp bins]');
 
     // ---- Promoter anchor line (purple) ----
@@ -377,10 +405,10 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const legG = g.append('g').attr('transform', `translate(${legendX},${legendY})`);
     legG.append('rect').attr('width', LW).attr('height', LH).attr('fill', 'url(#hm-grad)');
-    legG.append('text').attr('x', 0).attr('y', LH + 13).attr('text-anchor', 'start').attr('fill', '#b7bdd3').attr('font-size', '10px').text(`−${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', LH + 13).attr('text-anchor', 'middle').attr('fill', '#b7bdd3').attr('font-size', '10px').text('0');
-    legG.append('text').attr('x', LW).attr('y', LH + 13).attr('text-anchor', 'end').attr('fill', '#b7bdd3').attr('font-size', '10px').text(`+${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', '#b7bdd3').attr('font-size', '10px').text('log₂ KR OE');
+    legG.append('text').attr('x', 0).attr('y', LH + 13).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '10px').text(`−${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', LH + 13).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('0');
+    legG.append('text').attr('x', LW).attr('y', LH + 13).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '10px').text(`+${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('log₂ KR OE');
 
     // ---- Annotation legends (below gradient) ----
     const COL_W = 140;
@@ -398,7 +426,7 @@ export class PromoterHeatmapComponent implements OnChanges {
         const lx = (i % COLS) * COL_W;
         const ly = Math.floor(i / COLS) * ROW_H;
         parent.append('rect').attr('x', lx).attr('y', ly + 1).attr('width', 9).attr('height', 9).attr('fill', colorFn(item));
-        parent.append('text').attr('x', lx + 13).attr('y', ly + 9).attr('fill', '#b7bdd3').attr('font-size', '10px')
+        parent.append('text').attr('x', lx + 13).attr('y', ly + 9).attr('fill', this.TC.text).attr('font-size', '10px')
           .text(item.length > 17 ? item.slice(0, 16) + '…' : item);
       });
       return Math.ceil(items.length / COLS) * ROW_H + 10;
