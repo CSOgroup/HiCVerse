@@ -6,15 +6,15 @@
   background:
     radial-gradient(circle at top left, rgba(59, 130, 246, 0.14), transparent 28%),
     radial-gradient(circle at top right, rgba(14, 165, 233, 0.10), transparent 25%),
-    #050507;
+    var(--bg-page);
 
-  color: #5f7fff; 
+  color: var(--accent-indigo); 
   font-family: Arial, Helvetica, sans-serif;
 }
 
 body {
   margin: 0;
-  background: #050507;
+  background: var(--bg-page);
 }
 
 /* TOPBAR */
@@ -25,9 +25,9 @@ body {
 
   padding: 18px 32px;
 
-  background: rgba(17, 18, 24, 0.88);
+  background: rgba(var(--surface-rgb), 0.88);
 
-  border-bottom: 1px solid #2a2d3a;
+  border-bottom: 1px solid var(--border-1);
 
   backdrop-filter: blur(14px);
 
@@ -36,8 +36,8 @@ body {
   z-index: 10;
 
   box-shadow:
-    0 0 0 1px rgba(255,255,255,0.02),
-    0 10px 40px rgba(0,0,0,0.45);
+    0 0 0 1px rgba(var(--fg-rgb), 0.02),
+    0 10px 40px rgba(var(--shadow-rgb), 0.45);
 }
 
 /* BRAND */
@@ -48,7 +48,7 @@ body {
 
   background: linear-gradient(
     90deg,
-    #ffffff 0%,
+    var(--surface-solid) 0%,
     #c084fc 35%,
     #ec4899 70%,
     #ffb089 100%
@@ -67,7 +67,7 @@ body {
 .nav a {
   text-decoration: none;
 
-  color: #b3b8d0;
+  color: var(--text-2);
 
   font-weight: 600;
 
@@ -78,7 +78,7 @@ body {
 }
 
 .nav a:hover {
-  color: #ffffff;
+  color: var(--text-strong);
 
   text-shadow:
     0 0 8px rgba(168, 85, 247, 0.6),
@@ -89,7 +89,7 @@ body {
 
 /* Current section (routerLinkActive) */
 .nav a.active {
-  color: #ffffff;
+  color: var(--text-strong);
 
   text-shadow:
     0 0 10px rgba(168, 85, 247, 0.7),
@@ -114,17 +114,17 @@ body {
 .card {
   background: linear-gradient(
     180deg,
-    rgba(24, 26, 34, 0.95),
-    rgba(16, 17, 24, 0.98)
+    rgba(var(--surface-raised-rgb), 0.95),
+    rgba(var(--surface-rgb), 0.98)
   );
 
-  border: 1px solid #2a2d3a;
+  border: 1px solid var(--border-1);
 
   border-radius: 18px;
 
   box-shadow:
-    0 10px 30px rgba(0,0,0,0.45),
-    inset 0 1px 0 rgba(255,255,255,0.03);
+    0 10px 30px rgba(var(--shadow-rgb), 0.45),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03);
 
   padding: 24px;
 }
@@ -158,4 +158,48 @@ body {
   box-shadow:
     0 0 30px rgba(168, 85, 247, 0.5),
     0 0 60px rgba(236, 72, 153, 0.28);
+}
+
+/* ── Theme toggle ────────────────────────────────────────────────────────
+   Sits in the topbar. Uses currentColor for the icon so it inherits the
+   token-driven text colour and needs no per-theme rule of its own.        */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin-left: 18px;
+
+  border: 1px solid var(--border-1);
+  border-radius: 10px;
+  background: rgba(var(--fg-rgb), 0.04);
+  color: var(--text-2);
+
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.theme-toggle:hover {
+  background: rgba(var(--fg-rgb), 0.10);
+  color: var(--text-1);
+  border-color: var(--border-2);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-violet);
+  outline-offset: 2px;
+}
+
+/* The icon is a fixed 24-unit viewBox; without this it stretches in a flex
+   parent the way the tool-card icons did. */
+.theme-toggle svg {
+  display: block;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle { transition: none; }
 }

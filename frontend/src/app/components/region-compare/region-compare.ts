@@ -1,4 +1,4 @@
-import { Component,
+import { Component, effect, inject,
   Input,
   OnChanges,
   ElementRef,
@@ -10,6 +10,8 @@ import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range,
 import { drawGeneTrack, drawRankBand, RANK_HIGH_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { chartColors, ChartColors } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 type Palette = 'rdbu' | 'hicverse';
 const PALETTES: Palette[] = ['rdbu', 'hicverse'];
@@ -41,6 +43,19 @@ interface ContactBin {
   styleUrl: './region-compare.css',
 })
 export class RegionCompareComponent implements OnChanges, AfterViewInit {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    if (this.chartRef) this.draw();
+  });
+
   @Input() result: any = null;
   @Input() maxDist: number = 0;
   @Input() showDiff = false;
@@ -102,6 +117,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
   // ── Core draw ──────────────────────────────────────────────────────────────
   private draw(): void {
+    this.TC = chartColors();
     const el = this.chartRef?.nativeElement;
     if (!el || !this.result) return;
 
@@ -275,14 +291,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         rankG.append('text')
           .attr('x', -6).attr('y', yScale(v) + 3)
           .attr('text-anchor', 'end')
-          .attr('fill', '#64748b').attr('font-size', 13)
+          .attr('fill', this.TC.textFaint).attr('font-size', 13)
           .attr('font-family', 'Inter, system-ui, sans-serif')
           .text(v.toFixed(0));
       });
       rankG.append('text')
         .attr('transform', `rotate(-90) translate(${-C.RANK_H / 2}, -28)`)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#94a3b8').attr('font-size', 13)
+        .attr('fill', this.TC.textMuted).attr('font-size', 13)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text('Rank');
 
@@ -295,7 +311,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
             .attr('x', matrixPx - 4)
             .attr('y', yScale(v) + dy)
             .attr('text-anchor', 'end')
-            .attr('fill', '#94a3b8').attr('font-size', 12).attr('opacity', 0.75)
+            .attr('fill', this.TC.textMuted).attr('font-size', 12).attr('opacity', 0.75)
             .attr('font-family', 'Inter, system-ui, sans-serif')
             .text(text);
         });
@@ -347,7 +363,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     });
 
     const lt = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 13).attr('fill', '#94a3b8').attr('font-family', 'Inter, system-ui, sans-serif');
+      s.attr('font-size', 13).attr('fill', this.TC.textMuted).attr('font-family', 'Inter, system-ui, sans-serif');
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
       .attr('rx', 4).attr('fill', `url(#${gradId})`);
@@ -355,7 +371,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 3).attr('text-anchor', 'middle').text(label));
     lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 3).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
     svg.append('rect').attr('x', lX + lW + 12).attr('y', legendY).attr('width', lH).attr('height', lH)
-      .attr('rx', 2).attr('fill', '#6b7280');
+      .attr('rx', 2).attr('fill', this.TC.missing);
     lt(svg.append('text').attr('x', lX + lW + 26).attr('y', legendY + lH - 1).attr('text-anchor', 'start').text('no data'));
   }
 
@@ -368,10 +384,10 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const axisG = g.append('g').attr('transform', `translate(0,${matrixPx})`).call(
       axisBottom(xScale).ticks(6).tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`)
     );
-    axisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 14);
+    axisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 14);
     axisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.18)');
     axisG.append('text').attr('x', matrixPx / 2).attr('y', 36)
-      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', 14).text(chrom);
+      .attr('text-anchor', 'middle').attr('fill', this.TC.textMuted).attr('font-size', 14).text(chrom);
   }
 
   /** Group name and sample count, as a title above everything and again beside the
@@ -399,9 +415,9 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle')
       .attr('font-size', 17).attr('font-weight', 800)
       .attr('font-family', 'Inter, system-ui, sans-serif');
-    title.append('tspan').attr('fill', '#a78bfa').text(textA);
-    title.append('tspan').attr('fill', '#64748b').text('  vs  ');
-    title.append('tspan').attr('fill', '#f9a8d4').text(textB);
+    title.append('tspan').attr('fill', this.TC.groupA).text(textA);
+    title.append('tspan').attr('fill', this.TC.textFaint).text('  vs  ');
+    title.append('tspan').attr('fill', this.TC.groupB).text(textB);
 
     this.appendSideLabels(g, matrixPx, textA, textB);
   }
@@ -420,9 +436,9 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle')
       .attr('font-size', 17).attr('font-weight', 800)
       .attr('font-family', 'Inter, system-ui, sans-serif');
-    title.append('tspan').attr('fill', '#a78bfa').text(withN(labelA, nA));
-    title.append('tspan').attr('fill', '#64748b').text('  −  ');
-    title.append('tspan').attr('fill', '#f9a8d4').text(withN(labelB, nB));
+    title.append('tspan').attr('fill', this.TC.groupA).text(withN(labelA, nA));
+    title.append('tspan').attr('fill', this.TC.textFaint).text('  −  ');
+    title.append('tspan').attr('fill', this.TC.groupB).text(withN(labelB, nB));
   }
 
   /** Per-triangle labels — split view only; diff mode has a single triangle. */
@@ -439,13 +455,13 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // caption rather than an axis label and collided with the annotation stack.
     side(g.append('text')
       .attr('transform', `rotate(90) translate(${matrixPx / 2}, ${-(matrixPx + 18)})`)
-      .attr('text-anchor', 'middle').attr('fill', '#a78bfa')
+      .attr('text-anchor', 'middle').attr('fill', this.TC.groupA)
       .text(`▲ ${textA}`));
 
     // B occupies the lower-left triangle → rotated down the left edge, clear of the y axis.
     side(g.append('text')
       .attr('transform', `rotate(-90) translate(${-matrixPx / 2}, -62)`)
-      .attr('text-anchor', 'middle').attr('fill', '#f9a8d4')
+      .attr('text-anchor', 'middle').attr('fill', this.TC.groupB)
       .text(`▼ ${textB}`));
   }
 
@@ -618,7 +634,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g.append('text')
       .attr('x', matrixPx * 0.30).attr('y', matrixPx * 0.72)
       .attr('text-anchor', 'middle').attr('font-size', 16).attr('font-weight', 700)
-      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', '#a78bfa')
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', this.TC.groupA)
       .text(`A (${labelA}) − B (${labelB})`);
 
     const tooltip = this.appendTooltip(el);

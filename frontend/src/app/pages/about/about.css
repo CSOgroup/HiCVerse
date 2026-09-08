@@ -6,9 +6,9 @@
     radial-gradient(circle at top left, rgba(147, 51, 234, 0.13), transparent 30%),
     radial-gradient(circle at top right, rgba(255, 143, 107, 0.12), transparent 28%),
     radial-gradient(circle at bottom center, rgba(217, 70, 239, 0.08), transparent 34%),
-    #050507;
+    var(--bg-page);
 
-  color: #f5f7ff;
+  color: var(--text-1);
 
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -27,12 +27,12 @@
   border-radius: 30px;
   margin-bottom: 1.5rem;
 
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
 
   box-shadow:
-    0 18px 45px rgba(0,0,0,0.42),
+    0 18px 45px rgba(var(--shadow-rgb), 0.42),
     0 0 34px rgba(168,85,247,0.08),
-    inset 0 1px 0 rgba(255,255,255,0.04);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.04);
 }
 
 .about-hero {
@@ -41,9 +41,9 @@
   background:
     radial-gradient(circle at top right, rgba(255, 143, 107, 0.16), transparent 36%),
     radial-gradient(circle at bottom left, rgba(147, 51, 234, 0.18), transparent 35%),
-    linear-gradient(135deg, rgba(24,25,34,0.98), rgba(10,11,16,0.98));
+    linear-gradient(135deg, rgba(var(--surface-raised-rgb), 0.98), rgba(var(--surface-deep-rgb), 0.98));
 
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .content-section,
@@ -53,8 +53,8 @@
   background:
     linear-gradient(
       180deg,
-      rgba(24, 25, 34, 0.96),
-      rgba(14, 15, 21, 0.98)
+      rgba(var(--surface-raised-rgb), 0.96),
+      rgba(var(--surface-rgb), 0.98)
     );
 }
 
@@ -68,11 +68,11 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 
-  color: #ff9d6c;
+  color: var(--accent-orange);
 }
 
 .about-hero .eyebrow {
-  color: #ffb089;
+  color: var(--accent-orange);
 }
 
 h1,
@@ -89,14 +89,14 @@ p {
   line-height: 0.98;
   letter-spacing: -0.06em;
 
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .hero-text {
     max-width: 100%;
   margin-bottom: 0;
 
-  color: #cfd4e8;
+  color: var(--text-1);
 
   font-size: 1.18rem;
   line-height: 1.75;
@@ -114,13 +114,13 @@ p {
   line-height: 1.08;
   letter-spacing: -0.05em;
 
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .section-header p {
   margin-bottom: 0;
 
-  color: #b7bdd3;
+  color: var(--text-2);
 
   font-size: 1.08rem;
   line-height: 1.65;
@@ -142,15 +142,15 @@ p {
   background:
     linear-gradient(
       180deg,
-      rgba(36, 38, 48, 0.96),
-      rgba(24, 26, 34, 0.98)
+      rgba(var(--surface-raised-rgb), 0.96),
+      rgba(var(--surface-raised-rgb), 0.98)
     );
 
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
 
   box-shadow:
-    0 10px 28px rgba(0,0,0,0.32),
-    inset 0 1px 0 rgba(255,255,255,0.035);
+    0 10px 28px rgba(var(--shadow-rgb), 0.32),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.035);
 }
 
 .info-card h3 {
@@ -159,13 +159,13 @@ p {
   font-size: 1.2rem;
   letter-spacing: -0.03em;
 
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .info-card p {
   margin-bottom: 0;
 
-  color: #b7bdd3;
+  color: var(--text-2);
 
   line-height: 1.65;
 }
@@ -183,13 +183,13 @@ p {
   background:
     radial-gradient(circle at top left, rgba(147, 51, 234, 0.16), transparent 32%),
     radial-gradient(circle at bottom right, rgba(255, 143, 107, 0.10), transparent 34%),
-    linear-gradient(180deg, rgba(18,19,28,0.98), rgba(8,9,14,0.99));
+    linear-gradient(180deg, rgba(var(--surface-rgb), 0.98), rgba(var(--surface-deep-rgb), 0.99));
 
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
 
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.05),
-    0 14px 36px rgba(0,0,0,0.38);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.05),
+    0 14px 36px rgba(var(--shadow-rgb), 0.38);
 }
 
 .roadmap-chart svg {
@@ -201,7 +201,7 @@ p {
 /* Roadmap text */
 
 :host ::ng-deep .roadmap-kicker {
-  fill: #ffb089;
+  fill: var(--accent-orange);
   font-size: 13px;
   font-weight: 850;
   letter-spacing: 0.14em;
@@ -209,14 +209,14 @@ p {
 }
 
 :host ::ng-deep .roadmap-title {
-  fill: #ffffff;
+  fill: var(--text-strong);
   font-size: 28px;
   font-weight: 900;
   letter-spacing: -0.04em;
 }
 
 :host ::ng-deep .roadmap-caption {
-  fill: #b7bdd3;
+  fill: var(--text-2);
   font-size: 15px;
 }
 
@@ -240,13 +240,13 @@ p {
   ry: 18;
 
   filter:
-    drop-shadow(0 12px 22px rgba(0,0,0,0.42))
+    drop-shadow(0 12px 22px rgba(var(--shadow-rgb), 0.42))
     drop-shadow(0 0 14px rgba(168,85,247,0.12));
 }
 
 :host ::ng-deep .roadmap-node:hover rect {
   filter:
-    drop-shadow(0 16px 28px rgba(0,0,0,0.52))
+    drop-shadow(0 16px 28px rgba(var(--shadow-rgb), 0.52))
     drop-shadow(0 0 22px rgba(217,70,239,0.24));
 }
 
@@ -273,14 +273,14 @@ p {
 /* Legend */
 
 :host ::ng-deep .legend-label {
-  fill: #b7bdd3;
+  fill: var(--text-2);
   font-size: 13px;
   font-weight: 750;
 }
 
 .roadmap-note {
   margin: 0.9rem 0 0;
-  color: #9aa3bc;
+  color: var(--text-2);
   font-size: 0.95rem;
 }
 
@@ -300,15 +300,15 @@ p {
   background:
     linear-gradient(
       180deg,
-      rgba(36, 38, 48, 0.96),
-      rgba(24, 26, 34, 0.98)
+      rgba(var(--surface-raised-rgb), 0.96),
+      rgba(var(--surface-raised-rgb), 0.98)
     );
 
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
 
   box-shadow:
-    0 10px 28px rgba(0,0,0,0.32),
-    inset 0 1px 0 rgba(255,255,255,0.035);
+    0 10px 28px rgba(var(--shadow-rgb), 0.32),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.035);
 }
 
 .contact-card.primary {
@@ -320,19 +320,19 @@ p {
     #34d399 100%
   );
 
-  color: #ffffff;
+  color: var(--text-on-accent);
   border: none;
 
   box-shadow:
     0 0 18px rgba(16, 185, 129, 0.38),
     0 0 36px rgba(52, 211, 153, 0.18),
-    inset 0 1px 0 rgba(255,255,255,0.18);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.18);
 }
 
 .role {
   margin-bottom: 0.5rem;
 
-  color: #ff9d6c;
+  color: var(--accent-orange);
 
   font-size: 0.82rem;
   font-weight: 850;
@@ -341,7 +341,7 @@ p {
 }
 
 .contact-card.primary .role {
-  color: #d1fae5;
+  color: var(--accent-green);
 }
 
 /* Dark subtitle so "PhD candidate, University of Lausanne" is legible on the green card. */
@@ -355,7 +355,7 @@ p {
   font-size: 1.25rem;
   letter-spacing: -0.03em;
 
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .contributors h3 + h3 {
@@ -367,7 +367,7 @@ p {
 .contact-card a,
 .content-section a,
 .about-hero a {
-  color: #ffb089;
+  color: var(--accent-orange);
 
   font-weight: 800;
   text-decoration: none;
@@ -376,7 +376,7 @@ p {
 .contact-card a:hover,
 .content-section a:hover,
 .about-hero a:hover {
-  color: #e879f9;
+  color: var(--accent-pink);
   text-decoration: underline;
 }
 
@@ -422,12 +422,12 @@ p {
 }
 
 .collapsible-header:hover h2 {
-  color: #e879f9;
+  color: var(--accent-pink);
 }
 
 .collapse-btn {
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(var(--fg-rgb), 0.06);
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
   border-radius: 10px;
   padding: 8px 12px;
   cursor: pointer;
@@ -438,7 +438,7 @@ p {
 .collapse-icon {
   display: block;
   font-size: 1.2rem;
-  color: #b7bdd3;
+  color: var(--text-2);
   transition: transform 0.3s ease;
 }
 
@@ -459,11 +459,11 @@ p {
 /* ── Citation card ───────────────────────────────────────────────────────── */
 
 .citation-card {
-  background: linear-gradient(180deg, rgba(24,25,34,0.96), rgba(14,15,21,0.98));
-  border: 1px solid rgba(255,255,255,0.07);
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.96), rgba(var(--surface-rgb), 0.98));
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
   border-radius: 20px;
   padding: 28px 32px;
-  box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+  box-shadow: 0 10px 32px rgba(var(--shadow-rgb), 0.35);
   position: relative;
 }
 
@@ -473,7 +473,7 @@ p {
   border-radius: 999px;
   background: rgba(255, 176, 137, 0.15);
   border: 1px solid rgba(255, 176, 137, 0.35);
-  color: #ffb089;
+  color: var(--accent-orange);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -485,24 +485,24 @@ p {
   font-family: 'Georgia', serif;
   font-size: 1rem;
   line-height: 1.7;
-  color: #d9def0;
+  color: var(--text-1);
   margin: 0 0 12px;
 }
 
 .citation-note {
   font-size: 0.88rem;
-  color: #7b82a0;
+  color: var(--accent-indigo);
   margin: 0;
 }
 
 /* ── License card ────────────────────────────────────────────────────────── */
 
 .license-card {
-  background: linear-gradient(180deg, rgba(24,25,34,0.96), rgba(14,15,21,0.98));
-  border: 1px solid rgba(255,255,255,0.07);
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.96), rgba(var(--surface-rgb), 0.98));
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
   border-radius: 20px;
   padding: 28px 32px;
-  box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+  box-shadow: 0 10px 32px rgba(var(--shadow-rgb), 0.35);
   display: flex;
   gap: 28px;
   align-items: flex-start;
@@ -515,7 +515,7 @@ p {
 
 .license-text p {
   margin: 0 0 10px;
-  color: #b7bdd3;
+  color: var(--text-2);
   line-height: 1.7;
   font-size: 0.97rem;
 }
@@ -525,13 +525,13 @@ p {
 }
 
 .license-text a {
-  color: #e879f9;
+  color: var(--accent-pink);
   font-weight: 600;
   text-decoration: none;
 }
 
 .license-text a:hover {
-  color: #ffb089;
+  color: var(--accent-orange);
   text-decoration: underline;
 }
 
@@ -569,7 +569,7 @@ p {
 
 .contact-link.linkedin {
   background: #0077b5;
-  color: #ffffff;
+  color: var(--text-on-accent);
   box-shadow: 0 4px 14px rgba(0, 119, 181, 0.3);
 }
 
@@ -579,28 +579,28 @@ p {
 
 .contact-link.email {
   background: rgba(245,247,255,0.08);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: #b7bdd3;
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
+  color: var(--text-2);
 }
 
 .contact-link.email:hover {
   background: rgba(245,247,255,0.12);
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 /* Portfolio — blue, so it reads as a distinct action on the seafoam card. */
 .contact-link.portfolio {
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
   box-shadow:
     0 4px 14px rgba(37, 99, 235, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.25);
 }
 
 .contact-link.portfolio:hover {
   box-shadow:
     0 6px 22px rgba(59, 130, 246, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.25);
 }
 
 .link-icon {
@@ -609,7 +609,7 @@ p {
 }
 
 .role-note {
-  color: #7b82a0;
+  color: var(--accent-indigo);
   font-size: 0.88rem;
   margin: 2px 0 0;
 }

@@ -1,6 +1,6 @@
 :host {
   display: block;
-  color: #f5f7ff;
+  color: var(--text-1);
 }
 
 /* Headline numbers */
@@ -24,7 +24,7 @@
 .stat-num {
   font-size: 1.5rem;
   font-weight: 900;
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .stat-lbl {
@@ -32,7 +32,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #aeb6d3;
+  color: var(--accent-indigo);
 }
 
 /* Field selector */
@@ -54,7 +54,7 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #f97316;
+  color: var(--accent-orange);
 }
 
 .chips {
@@ -66,11 +66,11 @@
 .field-chip {
   appearance: none;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
   border-radius: 999px;
   padding: 0.35rem 0.8rem;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-3);
   font-size: 0.82rem;
   font-weight: 700;
   transition: all 0.15s ease;
@@ -78,25 +78,25 @@
 
 .field-chip:hover {
   border-color: rgba(168, 85, 247, 0.5);
-  color: #e2e8f0;
+  color: var(--text-1);
 }
 
 .field-chip.active {
   background: linear-gradient(135deg, rgba(147, 51, 234, 0.3), rgba(217, 70, 239, 0.2));
   border-color: rgba(168, 85, 247, 0.6);
-  color: #ffffff;
+  color: var(--text-strong);
   box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
 }
 
 .chart-card {
-  background: linear-gradient(180deg, rgba(24, 26, 34, 0.96), rgba(14, 15, 22, 0.98));
-  border: 1px solid #2a2d3a;
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.96), rgba(var(--surface-rgb), 0.98));
+  border: 1px solid var(--border-1);
   border-radius: 22px;
   padding: 20px;
   overflow: hidden;
   box-shadow:
-    0 12px 35px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    0 12px 35px rgba(var(--shadow-rgb), 0.42),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03);
   transition:
     transform 0.22s ease,
     border-color 0.22s ease,
@@ -107,7 +107,7 @@
   transform: translateY(-2px);
   border-color: rgba(168, 85, 247, 0.45);
   box-shadow:
-    0 18px 50px rgba(0, 0, 0, 0.52),
+    0 18px 50px rgba(var(--shadow-rgb), 0.52),
     0 0 24px rgba(168, 85, 247, 0.12);
 }
 
@@ -122,7 +122,7 @@ svg {
 }
 
 svg text {
-  fill: #d9def7;
+  fill: var(--text-1);
   font-size: 12px;
 }
 
@@ -132,5 +132,5 @@ svg text {
 }
 
 .tick text {
-  fill: #b7bdd8;
+  fill: var(--text-2);
 }

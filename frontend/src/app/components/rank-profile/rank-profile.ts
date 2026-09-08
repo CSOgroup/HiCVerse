@@ -1,4 +1,4 @@
-import { Component,
+import { Component, effect, inject,
   Input,
   OnChanges,
   AfterViewInit,
@@ -10,6 +10,8 @@ import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer
 import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { chartColors, ChartColors } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 interface RankBin {
   start: number;
@@ -38,6 +40,19 @@ const PROFILE_COLORS = ['#818cf8', '#fb923c', '#34d399', '#f472b6', '#60a5fa'] a
   styleUrl: './rank-profile.css',
 })
 export class RankProfileComponent implements OnChanges, AfterViewInit {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    if (this.chartRef) this.draw();
+  });
+
   @Input() profiles: RankProfile[] = [];
 
   /** RefSeq features for the window on screen, from /api/v1/annotations/genes.
@@ -69,6 +84,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
   }
 
   private draw(): void {
+    this.TC = chartColors();
     const el = this.chartRef?.nativeElement;
     if (!el) return;
 
@@ -146,7 +162,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .style('border-radius', '6px')
       .style('padding', '6px 10px')
       .style('font-size', '11px')
-      .style('color', '#e2e8f0')
+      .style('color', this.TC.text)
       .style('pointer-events', 'none')
       .style('white-space', 'nowrap')
       .style('z-index', '10');
@@ -209,25 +225,25 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
     const xAxisG = g.append('g')
       .attr('transform', `translate(0,${innerH})`)
       .call(xAxis);
-    xAxisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 10);
+    xAxisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 10);
     xAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.15)');
 
     xAxisG.append('text')
       .attr('x', innerW / 2).attr('y', 38)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#94a3b8').attr('font-size', 10)
+      .attr('fill', this.TC.textMuted).attr('font-size', 10)
       .text(chrom);
 
     const yAxis = axisLeft(yScale).ticks(4);
     const yAxisG = g.append('g').call(yAxis);
-    yAxisG.selectAll('text').attr('fill', '#94a3b8').attr('font-size', 10);
+    yAxisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 10);
     yAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.15)');
 
     yAxisG.append('text')
       .attr('transform', 'rotate(-90)')
       .attr('x', -innerH / 2).attr('y', -38)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#94a3b8').attr('font-size', 10)
+      .attr('fill', this.TC.textMuted).attr('font-size', 10)
       .text('Compartment rank');
 
     // What the 0-1 scale actually means. The number alone is opaque unless you already
@@ -255,7 +271,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         .attr('x', innerW - 8)
         .attr('y', ly)
         .attr('text-anchor', 'end')
-        .attr('fill', '#cbd5e1')
+        .attr('fill', this.TC.textMuted)
         .attr('font-size', 10)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text(text);
@@ -287,7 +303,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         .text(shortLabel);
       g.append('text')
         .attr('x', legX + 22).attr('y', ly + 22)
-        .attr('fill', '#94a3b8').attr('font-size', 9)
+        .attr('fill', this.TC.textMuted).attr('font-size', 9)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text(`n=${profile.n_matched}  mean=${overallMean}`);
     });

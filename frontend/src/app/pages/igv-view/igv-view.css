@@ -7,7 +7,7 @@
   border-radius: 12px;
   background: rgba(59, 130, 246, 0.16);
   border: 1px solid rgba(96, 165, 250, 0.45);
-  color: #bfdbfe;
+  color: var(--accent-blue);
   font-weight: 700;
   font-size: 0.9rem;
   text-decoration: none;
@@ -28,8 +28,8 @@
     radial-gradient(circle at top left, rgba(147, 51, 234, 0.13), transparent 30%),
     radial-gradient(circle at top right, rgba(255, 143, 107, 0.12), transparent 28%),
     radial-gradient(circle at bottom center, rgba(217, 70, 239, 0.08), transparent 34%),
-    #050507;
-  color: #f5f7ff;
+    var(--bg-page);
+  color: var(--text-1);
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -41,13 +41,13 @@
 
 .viewer-panel,
 .track-panel {
-  background: linear-gradient(180deg, rgba(24,25,34,0.96), rgba(14,15,21,0.98));
-  border: 1px solid rgba(255,255,255,0.07);
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.96), rgba(var(--surface-rgb), 0.98));
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
   border-radius: 24px;
   box-shadow:
-    0 14px 40px rgba(0,0,0,0.42),
+    0 14px 40px rgba(var(--shadow-rgb), 0.42),
     0 0 30px rgba(168,85,247,0.06),
-    inset 0 1px 0 rgba(255,255,255,0.03);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03);
   overflow: hidden;
 }
 
@@ -96,7 +96,7 @@
    colour binding, so it stays muted against the coloured category name. */
 .ann-bin-hint {
   font-size: 0.68rem;
-  color: #64748b;
+  color: var(--text-4);
   font-weight: 400;
   font-style: italic;
   white-space: nowrap;
@@ -105,9 +105,9 @@
 .ann-track-select {
   padding: 0.3rem 0.6rem;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(18,19,28,0.96);
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
+  background: rgba(var(--surface-rgb), 0.96);
+  color: var(--text-1);
   font-size: 0.82rem;
   outline: none;
   min-width: 200px;
@@ -121,9 +121,9 @@
 .ann-toggle-btn {
   padding: 0.25rem 0.65rem;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.10);
-  background: rgba(18,19,28,0.96);
-  color: #94a3b8;
+  border: 1px solid rgba(var(--fg-rgb), 0.10);
+  background: rgba(var(--surface-rgb), 0.96);
+  color: var(--text-3);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
@@ -131,13 +131,13 @@
 }
 .ann-toggle-btn.active {
   border-color: #34d399;
-  color: #34d399;
+  color: var(--accent-green);
   background: rgba(52,211,153,0.10);
 }
 
 .ann-error-msg {
   font-size: 0.78rem;
-  color: #f87171;
+  color: var(--accent-red);
   font-weight: 600;
 }
 
@@ -171,7 +171,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #f97316;
+  color: var(--accent-orange);
 }
 
 .viewer-actions {
@@ -183,9 +183,9 @@
 .res-select {
   padding: 0.35rem 0.65rem;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(18,19,28,0.96);
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
+  background: rgba(var(--surface-rgb), 0.96);
+  color: var(--text-1);
   font-size: 0.82rem;
   outline: none;
 }
@@ -197,7 +197,7 @@
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(147,51,234,0.2), rgba(217,70,239,0.14));
   border: 1px solid rgba(217,70,239,0.25);
-  color: #e9d5ff;
+  color: var(--accent-violet);
 }
 
 .track-panel {
@@ -213,7 +213,7 @@
 
 .track-header h2 {
   margin: 0;
-  color: #ffffff;
+  color: var(--text-strong);
   font-size: 1.2rem;
   font-weight: 900;
 }
@@ -223,7 +223,7 @@
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(147, 51, 234, 0.22), rgba(217, 70, 239, 0.16), rgba(255, 143, 107, 0.10));
   border: 1px solid rgba(217, 70, 239, 0.32);
-  color: #f5f7ff;
+  color: var(--text-1);
   font-size: 0.82rem;
   font-weight: 800;
 }
@@ -240,21 +240,21 @@
   width: 100%;
   height: 44px;
   border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: linear-gradient(180deg, rgba(18,19,28,0.96), rgba(10,11,16,0.98));
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
+  background: linear-gradient(180deg, rgba(var(--surface-rgb), 0.96), rgba(var(--surface-deep-rgb), 0.98));
+  color: var(--text-1);
   padding: 0 0.95rem;
   font-size: 0.95rem;
   outline: none;
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.03),
-    0 6px 18px rgba(0,0,0,0.28);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03),
+    0 6px 18px rgba(var(--shadow-rgb), 0.28);
   box-sizing: border-box;
 }
 
 .filters select option {
-  background: #111318;
-  color: #f5f7ff;
+  background: var(--surface-solid);
+  color: var(--text-1);
 }
 
 .query-button {
@@ -274,7 +274,7 @@
 }
 
 .loading-text {
-  color: #b7bdd3;
+  color: var(--text-2);
   font-size: 0.92rem;
   margin: 0.9rem 0;
 }
@@ -292,39 +292,39 @@
   margin-top: 1rem;
   overflow-x: auto;
   border-radius: 18px;
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
 }
 
 .sample-table {
   width: 100%;
   border-collapse: collapse;
   min-width: 1100px;
-  background: rgba(5,5,7,0.35);
+  background: rgba(var(--surface-deep-rgb), 0.35);
 }
 
 .sample-table th,
 .sample-table td {
   padding: 0.75rem 0.85rem;
-  border-bottom: 1px solid rgba(255,255,255,0.07);
+  border-bottom: 1px solid rgba(var(--fg-rgb), 0.07);
   text-align: left;
   font-size: 0.88rem;
 }
 
 .sample-table th {
-  color: #f97316;
+  color: var(--accent-orange);
   font-size: 0.75rem;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  background: rgba(255,255,255,0.035);
+  background: rgba(var(--fg-rgb), 0.035);
 }
 
 .sample-table td {
-  color: #f5f7ff;
+  color: var(--text-1);
 }
 
 .sample-table tbody tr:hover {
-  background: rgba(255,255,255,0.045);
+  background: rgba(var(--fg-rgb), 0.045);
 }
 
 .sample-table tbody tr.selected-row {
@@ -357,23 +357,23 @@
 }
 
 .selected-track-row span {
-  color: #f5f7ff;
+  color: var(--text-1);
   font-weight: 700;
   font-size: 0.9rem;
 }
 
 .selected-track-row button {
-  border: 1px solid rgba(255,255,255,0.10);
+  border: 1px solid rgba(var(--fg-rgb), 0.10);
   border-radius: 12px;
-  background: rgba(255,255,255,0.06);
-  color: #f5f7ff;
+  background: rgba(var(--fg-rgb), 0.06);
+  color: var(--text-1);
   padding: 0.55rem 0.85rem;
   font-weight: 800;
   cursor: pointer;
 }
 
 .selected-track-row button:hover {
-  background: rgba(255,255,255,0.12);
+  background: rgba(var(--fg-rgb), 0.12);
 }
 
 @media (max-width: 700px) {

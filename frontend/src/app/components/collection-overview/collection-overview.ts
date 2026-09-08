@@ -1,13 +1,9 @@
-import { AfterViewInit,
-  Component,
-  ElementRef,
-  Input,
-  OnChanges,
-  OnDestroy,
-  SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, effect, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { chartColors, ChartColors } from '../shared/theme-colors';
+import { ThemeService } from '../../services/theme.service';
 
 type MapRow = {
   [key: string]: any;
@@ -36,6 +32,19 @@ type FieldGroup = { name: string; fields: FieldDef[] };
   styleUrl: './collection-overview.css',
 })
 export class CollectionOverviewComponent implements AfterViewInit, OnChanges, OnDestroy {
+  private readonly themeSvc = inject(ThemeService);
+
+  /** Chart chrome for the active theme. A field, not a getter: chartColors()
+      calls getComputedStyle, which must not run once per rendered datum. */
+  private TC: ChartColors = chartColors();
+
+  /** The SVG carries baked-in colours, so swapping the CSS tokens does not
+      reach it — repaint whenever the theme changes. */
+  private readonly themeRepaint = effect(() => {
+    this.themeSvc.theme();
+    this.draw();
+  });
+
   @Input() data: MapRow[] = [];
 
   private viewReady = false;
@@ -114,6 +123,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
   }
 
   private draw(): void {
+    this.TC = chartColors();
     const data = this.data ?? [];
 
     this.totalSamples = data.length;
@@ -178,7 +188,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
       .style('pointer-events', 'none')
       .style('opacity', 0)
       .style('background', 'rgba(18, 19, 27, 0.96)')
-      .style('color', '#f5f7ff')
+      .style('color', this.TC.text)
       .style('border', '1px solid rgba(168, 85, 247, 0.35)')
       .style('border-radius', '12px')
       .style('padding', '10px 12px')
@@ -247,7 +257,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
       .data(data)
       .enter()
       .append('rect')
-      .attr('fill', '#f5f7ff')
+      .attr('fill', this.TC.text)
       .attr('stroke', '#c7ccef')
       .attr('opacity', 0.85)
       .attr('stroke-width', 1)
@@ -266,8 +276,11 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
           .style('left', `${event.pageX + 12}px`)
           .style('top', `${event.pageY - 20}px`);
       })
-      .on('mouseout', function () {
-        select(this).attr('fill', '#f5f7ff');
+      .on('mouseout', (event: MouseEvent) => {
+        // Arrow function so `this` stays the component: the bar colour now comes
+        // from the theme palette, and a `function () {}` here would bind `this`
+        // to the DOM node instead. The element comes off the event.
+        select(event.currentTarget as SVGRectElement).attr('fill', this.TC.text);
         tooltip.style('opacity', 0);
       });
   }

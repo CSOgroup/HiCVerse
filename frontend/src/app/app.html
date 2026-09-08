@@ -8,6 +8,30 @@
     <a routerLink="/visualize" routerLinkActive="active">Visualize</a>
     <a routerLink="/query-export" routerLinkActive="active">Query &amp; Export</a>
   </nav>
+
+  <button
+    class="theme-toggle"
+    type="button"
+    (click)="theme.toggle()"
+    [attr.aria-pressed]="theme.isDay()"
+    [attr.aria-label]="theme.isDay() ? 'Switch to dark theme' : 'Switch to light theme'"
+    [title]="theme.isDay() ? 'Switch to dark theme' : 'Switch to light theme'">
+    <!-- sun when the page is dark (what clicking gives you), moon when it is light -->
+    @if (!theme.isDay()) {
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.4" fill="currentColor"/>
+        <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2"/>
+          <path d="M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>
+        </g>
+      </svg>
+    } @else {
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M20 13.4A8.2 8.2 0 1 1 10.6 4a6.6 6.6 0 0 0 9.4 9.4z"
+              fill="currentColor"/>
+      </svg>
+    }
+  </button>
 </header>
 
 <main class="page-shell" [class.page-shell--wide]="wide()">

@@ -10,6 +10,7 @@
  * agreeing. See notes/critical.org.
  */
 import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line, pointer } from 'd3';
+import { chartColors } from './theme-colors';
 
 export const GENE_PLUS_COLOR  = '#60a5fa';
 export const GENE_MINUS_COLOR = '#f472b6';
@@ -169,7 +170,7 @@ export function drawGeneTrack(
       geneG.append('text')
         .attr('x', lxWanted).attr('y', ly)
         .attr('text-anchor', 'middle')
-        .attr('fill', '#94a3b8').attr('font-size', 9)
+        .attr('fill', chartColors().textMuted).attr('font-size', 9)
         .attr('font-family', 'Inter, system-ui, sans-serif')
         .text(shown);
     }
@@ -318,7 +319,7 @@ function drawGenesDense(
   geneG.append('text')
     .attr('x', w - 2).attr('y', Math.floor(geom.barH / 2))
     .attr('text-anchor', 'end')
-    .attr('fill', '#64748b').attr('font-size', 7).attr('font-style', 'italic')
+    .attr('fill', chartColors().textFaint).attr('font-size', 7).attr('font-style', 'italic')
     .attr('font-family', 'Inter, system-ui, sans-serif')
     .text(`${genes.length.toLocaleString()} genes — zoom in for detail`);
 }

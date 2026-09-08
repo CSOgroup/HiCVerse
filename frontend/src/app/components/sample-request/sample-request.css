@@ -1,6 +1,6 @@
 :host {
   display: block;
-  color: #f5f7ff;
+  color: var(--text-1);
 }
 
 .request-intro p {
@@ -29,9 +29,9 @@
   width: 100%;
   padding: 0.7rem 0.85rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
+  background: linear-gradient(180deg, rgba(var(--surface-rgb), 0.96), rgba(var(--surface-deep-rgb), 0.98));
+  color: var(--text-1);
   font-size: 0.92rem;
   font-family: inherit;
   resize: vertical;
@@ -76,7 +76,7 @@
 .request-label.lab-green { color: #15803d; }
 .request-label.lab-amber { color: #b45309; }
 .request-label.lab-red { color: #b91c1c; }
-.request-label.lab-empty { color: #64748b; }
+.request-label.lab-empty { color: var(--text-4); }
 .request-label.lab-neutral { color: #334155; }
 
 /* Grouped sections */
@@ -92,7 +92,7 @@
   text-transform: uppercase;
   color: #7c3aed;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+  border-bottom: 1px solid rgba(var(--surface-rgb), 0.12);
 }
 
 /* Hierarchy caption under the Biological group. */
@@ -157,7 +157,7 @@
 .request-label {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: var(--text-3);
   letter-spacing: 0.02em;
   width: fit-content;
   border-radius: 6px;
@@ -168,9 +168,9 @@
   width: 100%;
   padding: 0.7rem 0.85rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: linear-gradient(180deg, rgba(18, 19, 28, 0.96), rgba(10, 11, 16, 0.98));
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
+  background: linear-gradient(180deg, rgba(var(--surface-rgb), 0.96), rgba(var(--surface-deep-rgb), 0.98));
+  color: var(--text-1);
   font-size: 0.92rem;
   outline: none;
   box-sizing: border-box;
@@ -178,7 +178,7 @@
 }
 
 .request-form input::placeholder {
-  color: #64748b;
+  color: var(--text-4);
 }
 
 /* Data file format select — dark-blue text on a light field so it reads on the milk panel. */
@@ -186,7 +186,7 @@
   width: 100%;
   padding: 0.7rem 0.85rem;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.18);
+  border: 1px solid rgba(var(--surface-rgb), 0.18);
   background: #f1f5f9;
   color: #1e3a8a;
   font-weight: 700;
@@ -227,7 +227,7 @@
 
 .request-message {
   margin: 0.25rem 0 1rem;
-  color: #fca5a5;
+  color: var(--accent-red);
   font-weight: 700;
   font-size: 0.9rem;
 }
@@ -260,11 +260,11 @@
 
 .btn-primary {
   background: linear-gradient(135deg, #6d28d9 0%, #9333ea 35%, #d946ef 68%, #ff8f6b 100%);
-  color: #ffffff;
+  color: var(--text-on-accent);
   box-shadow:
     0 0 14px rgba(168, 85, 247, 0.38),
     0 0 30px rgba(236, 72, 153, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.18);
 }
 
 .btn-primary:hover {
@@ -272,16 +272,16 @@
 }
 
 .btn-secondary {
-  background: linear-gradient(180deg, rgba(36, 38, 48, 0.98), rgba(20, 22, 30, 0.99));
-  color: #f5f7ff;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.98), rgba(var(--surface-rgb), 0.99));
+  color: var(--text-1);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
 }
 
 /* Submit: muted until the core fields are complete, then the hicverse gradient. */
 .btn-submit {
-  background: linear-gradient(180deg, rgba(30, 32, 42, 0.98), rgba(16, 18, 26, 0.99));
-  color: #8b93a7;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.98), rgba(var(--surface-rgb), 0.99));
+  color: var(--text-3);
+  border: 1px solid rgba(var(--fg-rgb), 0.06);
 }
 
 .btn-submit:hover {
@@ -290,12 +290,12 @@
 
 .btn-submit.ready {
   background: linear-gradient(135deg, #6d28d9 0%, #9333ea 35%, #d946ef 68%, #ff8f6b 100%);
-  color: #ffffff;
+  color: var(--text-on-accent);
   border: none;
   box-shadow:
     0 0 14px rgba(168, 85, 247, 0.38),
     0 0 30px rgba(236, 72, 153, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.18);
 }
 
 .btn-submit.ready:hover {
@@ -311,13 +311,13 @@
   margin: 0 0 0.75rem;
   font-size: 1rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .sheet-scroll {
   overflow-x: auto;
   border-radius: 14px;
-  border: 1px solid #2a2d3a;
+  border: 1px solid var(--border-1);
 }
 
 .sheet-table {
@@ -331,19 +331,19 @@
 .sheet-table td {
   padding: 0.55rem 0.7rem;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(var(--fg-rgb), 0.06);
 }
 
 .sheet-table th {
-  color: #f97316;
+  color: var(--accent-orange);
   font-weight: 800;
-  background: rgba(18, 19, 27, 0.9);
+  background: rgba(var(--surface-rgb), 0.9);
   position: sticky;
   top: 0;
 }
 
 .sheet-table td {
-  color: #d9def7;
+  color: var(--text-1);
 }
 
 .row-remove {
@@ -351,7 +351,7 @@
   cursor: pointer;
   border: 1px solid rgba(248, 113, 113, 0.3);
   background: rgba(127, 29, 29, 0.18);
-  color: #fca5a5;
+  color: var(--accent-red);
   border-radius: 8px;
   width: 26px;
   height: 26px;

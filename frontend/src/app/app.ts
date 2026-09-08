@@ -9,6 +9,7 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { environment } from '../environments/environment';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -25,7 +26,11 @@ export class App {
   // heatmaps / matrices / browsers use more horizontal space (text pages stay narrow).
   readonly wide = signal(false);
 
-  constructor(private router: Router, private route: ActivatedRoute) {
+  constructor(
+    private router: Router,
+    private route: ActivatedRoute,
+    readonly theme: ThemeService,
+  ) {
     this.router.events
       .pipe(filter((e) => e instanceof NavigationEnd))
       .subscribe(() => {

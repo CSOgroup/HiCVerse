@@ -6,9 +6,9 @@
     radial-gradient(circle at top left, rgba(147, 51, 234, 0.13), transparent 30%),
     radial-gradient(circle at top right, rgba(255, 143, 107, 0.12), transparent 28%),
     radial-gradient(circle at bottom center, rgba(217, 70, 239, 0.08), transparent 34%),
-    #050507;
+    var(--bg-page);
 
-  color: #f5f7ff;
+  color: var(--text-1);
   padding: 1rem;
   box-sizing: border-box;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -32,32 +32,32 @@
   margin: 1rem 0 1.25rem;
   padding: 0.9rem 1.1rem;
 
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
   border-left: 3px solid #818cf8;
   border-radius: 10px;
-  background: rgba(17, 18, 24, 0.55);
+  background: rgba(var(--surface-rgb), 0.55);
 }
 
 .cis-strip__main { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 
 .cis-strip__head { display: flex; align-items: baseline; gap: 0.6rem; }
 
-.cis-strip__title { font-size: 0.9rem; font-weight: 700; color: #f5f7ff; }
+.cis-strip__title { font-size: 0.9rem; font-weight: 700; color: var(--text-1); }
 
 .cis-strip__summary {
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  color: #64748b;
+  color: var(--text-4);
 }
 
-.cis-strip__summary.is-on { color: #818cf8; font-weight: 600; }
+.cis-strip__summary.is-on { color: var(--accent-indigo); font-weight: 600; }
 
 .cis-strip__why {
   margin: 0;
   max-width: 68ch;
   font-size: 0.74rem;
   line-height: 1.5;
-  color: #94a3b8;
+  color: var(--text-3);
 }
 
 .cis-strip__controls {
@@ -72,16 +72,16 @@
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.72rem;
-  color: #cbd5e1;
+  color: var(--text-2);
 }
 
 .cis-strip__field input {
   width: 12rem;
   padding: 0.4rem 0.5rem;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
+  background: rgba(var(--shadow-rgb), 0.25);
+  color: var(--text-1);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
@@ -91,21 +91,21 @@
 .cis-preset {
   padding: 0.22rem 0.45rem;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
+  background: rgba(var(--fg-rgb), 0.04);
+  color: var(--text-2);
   font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.cis-preset:hover { background: rgba(255, 255, 255, 0.1); }
+.cis-preset:hover { background: rgba(var(--fg-rgb), 0.1); }
 
 .cis-preset.is-active {
   background: rgba(129, 140, 248, 0.22);
   border-color: #818cf8;
-  color: #e0e7ff;
+  color: var(--text-1);
 }
 
 .cis-strip__counts {
@@ -115,7 +115,7 @@
   justify-content: center;
   min-width: 0;
   padding-left: 1.25rem;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid rgba(var(--fg-rgb), 0.08);
 }
 
 .cis-count {
@@ -125,10 +125,10 @@
   font-size: 0.72rem;
 }
 
-.cis-count__label { color: #94a3b8; }
+.cis-count__label { color: var(--text-3); }
 
 .cis-count__value {
-  color: #f5f7ff;
+  color: var(--text-1);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -136,16 +136,16 @@
 
 /* Amber once the floor is removing samples, red when it removes all of them — the
    second is a query that cannot run, not merely a smaller group. */
-.cis-count__value.is-cut   { color: #fbbf24; }
-.cis-count__value.is-empty { color: #f87171; }
+.cis-count__value.is-cut   { color: var(--accent-orange); }
+.cis-count__value.is-empty { color: var(--accent-red); }
 
-.cis-count__of { color: #64748b; font-weight: 500; }
+.cis-count__of { color: var(--text-4); font-weight: 500; }
 
 .cis-count__bar {
   grid-column: 1 / -1;
   height: 3px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--fg-rgb), 0.08);
   overflow: hidden;
 }
 
@@ -156,11 +156,11 @@
   transition: width 0.18s ease;
 }
 
-.cis-count__note { grid-column: 1 / -1; font-size: 0.66rem; color: #64748b; }
+.cis-count__note { grid-column: 1 / -1; font-size: 0.66rem; color: var(--text-4); }
 
-.cis-count__note--warn { color: #f87171; }
+.cis-count__note--warn { color: var(--accent-red); }
 
-.cis-strip__foot { margin: 0; font-size: 0.66rem; line-height: 1.4; color: #64748b; }
+.cis-strip__foot { margin: 0; font-size: 0.66rem; line-height: 1.4; color: var(--text-4); }
 
 @media (max-width: 1000px) {
   .cis-strip { grid-template-columns: minmax(0, 1fr); }
@@ -168,7 +168,7 @@
     padding-left: 0;
     padding-top: 0.75rem;
     border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(var(--fg-rgb), 0.08);
   }
 }
 
@@ -182,7 +182,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #f97316;
+  color: var(--accent-orange);
 }
 
 .viz-header h2 {
@@ -190,7 +190,7 @@
   font-size: clamp(1.8rem, 3vw, 2.5rem);
   font-weight: 900;
   letter-spacing: -0.04em;
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 /* ── Tool gallery ── */
@@ -223,7 +223,7 @@
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c4b5fd;
+  color: var(--accent-indigo);
 }
 
 .tool-sep {
@@ -267,16 +267,16 @@
   background:
     linear-gradient(
       180deg,
-      rgba(24,25,34,0.96),
-      rgba(14,15,21,0.98)
+      rgba(var(--surface-raised-rgb), 0.96),
+      rgba(var(--surface-rgb), 0.98)
     );
 
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
 
   box-shadow:
-    0 14px 40px rgba(0,0,0,0.42),
+    0 14px 40px rgba(var(--shadow-rgb), 0.42),
     0 0 30px rgba(168,85,247,0.06),
-    inset 0 1px 0 rgba(255,255,255,0.03);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03);
 
   transition:
     transform 0.18s ease,
@@ -289,9 +289,9 @@
   border-color: rgba(217, 70, 239, 0.45);
 
   box-shadow:
-    0 20px 50px rgba(0,0,0,0.5),
+    0 20px 50px rgba(var(--shadow-rgb), 0.5),
     0 0 40px rgba(168, 85, 247, 0.22),
-    inset 0 1px 0 rgba(255,255,255,0.05);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.05);
 }
 
 .tool-mini {
@@ -308,8 +308,8 @@
   padding: 6px;
   box-sizing: border-box;
 
-  background: linear-gradient(180deg, rgba(8, 9, 13, 0.65), rgba(20, 21, 30, 0.65));
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(var(--surface-deep-rgb), 0.65), rgba(var(--surface-rgb), 0.65));
+  border: 1px solid rgba(var(--fg-rgb), 0.06);
 }
 
 .tool-mini svg {
@@ -322,13 +322,13 @@
   font-size: 1.15rem;
   font-weight: 900;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .tool-desc {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #b7bdd3;
+  color: var(--text-2);
   line-height: 1.4;
 }
 
@@ -337,12 +337,12 @@
   cursor: pointer;
   margin-bottom: 1rem;
 
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
   border-radius: 999px;
   padding: 0.5rem 1rem;
 
   background: transparent;
-  color: #cbd5e1;
+  color: var(--text-2);
   font-size: 0.9rem;
   font-weight: 800;
 
@@ -351,7 +351,7 @@
 
 .tool-back:hover {
   border-color: rgba(168, 85, 247, 0.5);
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .controls-card,
@@ -359,17 +359,17 @@
   background:
     linear-gradient(
       180deg,
-      rgba(24,25,34,0.96),
-      rgba(14,15,21,0.98)
+      rgba(var(--surface-raised-rgb), 0.96),
+      rgba(var(--surface-rgb), 0.98)
     );
 
-  border: 1px solid rgba(255,255,255,0.07);
+  border: 1px solid rgba(var(--fg-rgb), 0.07);
   border-radius: 24px;
 
   box-shadow:
-    0 14px 40px rgba(0,0,0,0.42),
+    0 14px 40px rgba(var(--shadow-rgb), 0.42),
     0 0 30px rgba(168,85,247,0.06),
-    inset 0 1px 0 rgba(255,255,255,0.03);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03);
 }
 
 .controls-card {
@@ -423,11 +423,11 @@
 .sample-count {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: var(--text-2);
 }
 
 .sample-count strong {
-  color: #ffffff;
+  color: var(--text-strong);
   font-size: 1.1rem;
 }
 
@@ -449,16 +449,16 @@
   background:
     linear-gradient(
       180deg,
-      rgba(24,25,34,0.98),
-      rgba(12,13,18,0.99)
+      rgba(var(--surface-raised-rgb), 0.98),
+      rgba(var(--surface-deep-rgb), 0.99)
     );
 
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
 
   z-index: 1000;
 
   box-shadow:
-    0 14px 40px rgba(0,0,0,0.45),
+    0 14px 40px rgba(var(--shadow-rgb), 0.45),
     0 0 24px rgba(168,85,247,0.10);
 }
 
@@ -473,7 +473,7 @@
 
   text-align: left;
 
-  color: #f5f7ff;
+  color: var(--text-1);
   font-size: 0.92rem;
   font-weight: 600;
 
@@ -486,7 +486,7 @@
 
 .autocomplete-box button:hover {
   background: rgba(147, 51, 234, 0.16);
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 label {
@@ -498,7 +498,7 @@ label {
 label span {
   font-size: 0.9rem;
   font-weight: 800;
-  color: #f97316;
+  color: var(--accent-orange);
   letter-spacing: 0.02em;
 }
 
@@ -507,22 +507,22 @@ select {
   width: 100%;
   padding: 0.82rem 0.95rem;
   border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
 
   background:
     linear-gradient(
       180deg,
-      rgba(18,19,28,0.96),
-      rgba(10,11,16,0.98)
+      rgba(var(--surface-rgb), 0.96),
+      rgba(var(--surface-deep-rgb), 0.98)
     );
 
-  color: #f5f7ff;
+  color: var(--text-1);
   font-size: 0.95rem;
   outline: none;
 
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.03),
-    0 6px 18px rgba(0,0,0,0.28);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.03),
+    0 6px 18px rgba(var(--shadow-rgb), 0.28);
 
   transition:
     border-color 0.2s ease,
@@ -534,7 +534,7 @@ select {
 }
 
 input::placeholder {
-  color: #94a3b8;
+  color: var(--text-3);
 }
 
 input:focus,
@@ -544,21 +544,21 @@ select:focus {
   background:
     linear-gradient(
       180deg,
-      rgba(22,23,34,0.98),
-      rgba(12,13,20,1)
+      rgba(var(--surface-rgb), 0.98),
+      rgba(var(--surface-deep-rgb), 1)
     );
 
   box-shadow:
     0 0 0 4px rgba(217, 70, 239, 0.10),
     0 0 24px rgba(168, 85, 247, 0.16),
-    inset 0 1px 0 rgba(255,255,255,0.05);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.05);
 
   transform: translateY(-1px);
 }
 
 select option {
-  background: #111318;
-  color: #f5f7ff;
+  background: var(--surface-solid);
+  color: var(--text-1);
 }
 
 .query-button {
@@ -589,12 +589,12 @@ select option {
     #ff8f6b 100%
   );
 
-  color: #ffffff;
+  color: var(--text-on-accent);
 
   box-shadow:
     0 0 14px rgba(168, 85, 247, 0.38),
     0 0 30px rgba(236, 72, 153, 0.18),
-    inset 0 1px 0 rgba(255,255,255,0.18);
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.18);
 
   transition:
     transform 0.18s ease,
@@ -644,13 +644,13 @@ select option {
   gap: 0.75rem;
   align-items: center;
   margin-bottom: 1rem;
-  color: #b7bdd3;
+  color: var(--text-2);
   font-size: 0.95rem;
   font-weight: 700;
 }
 
 .result-summary strong {
-  color: #ffffff;
+  color: var(--text-strong);
   font-size: 1.1rem;
 }
 
@@ -666,7 +666,7 @@ select option {
     rgba(217, 70, 239, 0.10)
   );
 
-  color: #f5f7ff;
+  color: var(--text-1);
   border: 1px solid rgba(147, 51, 234, 0.18);
   font-weight: 800;
   font-size: 0.82rem;
@@ -686,18 +686,18 @@ select option {
 
 .compare-result-meta {
   flex: 1;
-  color: #b7bdd3;
+  color: var(--text-2);
   font-size: 0.85rem;
 }
 
 .compare-result-meta strong {
-  color: #f5f7ff;
+  color: var(--text-1);
 }
 
 .sort-chip.active {
   background: rgba(167, 139, 250, 0.25);
   border-color: rgba(167, 139, 250, 0.5);
-  color: #e9d5ff;
+  color: var(--accent-violet);
 }
 
 @media (max-width: 900px) {
@@ -739,7 +739,7 @@ select option {
       rgba(255, 143, 107, 0.10)
     );
 
-  color: #f5f7ff;
+  color: var(--text-1);
 
   font-size: 0.85rem;
   font-weight: 800;
@@ -748,8 +748,8 @@ select option {
 
   box-shadow:
     0 0 18px rgba(168, 85, 247, 0.16),
-    0 8px 20px rgba(0,0,0,0.28),
-    inset 0 1px 0 rgba(255,255,255,0.08);
+    0 8px 20px rgba(var(--shadow-rgb), 0.28),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.08);
 
   transition:
     transform 0.18s ease,
@@ -765,7 +765,7 @@ select option {
 
   box-shadow:
     0 0 24px rgba(217, 70, 239, 0.28),
-    0 12px 26px rgba(0,0,0,0.34);
+    0 12px 26px rgba(var(--shadow-rgb), 0.34);
 }
 
 .profile-chip:active {
@@ -795,14 +795,14 @@ select option {
 .qc-current {
   font-size: 0.85rem;
   font-weight: 800;
-  color: #e9d5ff;
+  color: var(--accent-violet);
   min-width: 5.5rem;
 }
 
 .qc-count {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: var(--text-2);
 }
 
 /* Slider with preset cutoff markers */
@@ -835,16 +835,16 @@ select option {
   background: transparent;
   cursor: pointer;
   padding: 0;
-  color: #94a3b8;
+  color: var(--text-3);
   transition: color 0.15s ease;
 }
 
 .qc-tick:hover {
-  color: #e9d5ff;
+  color: var(--accent-violet);
 }
 
 .qc-tick.active {
-  color: #d946ef;
+  color: var(--accent-pink);
 }
 
 .qc-tick-arrow {
@@ -861,18 +861,18 @@ select option {
 .sort-label {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: var(--text-3);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .sort-chip {
   appearance: none;
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid rgba(var(--fg-rgb), 0.1);
   border-radius: 999px;
   padding: 0.3rem 0.75rem;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-3);
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
@@ -881,18 +881,18 @@ select option {
 
 .sort-chip:hover {
   border-color: rgba(168, 85, 247, 0.5);
-  color: #e2e8f0;
+  color: var(--text-1);
 }
 
 .sort-chip.active {
   background: linear-gradient(135deg, rgba(147,51,234,0.3), rgba(217,70,239,0.2));
   border-color: rgba(168, 85, 247, 0.6);
-  color: #ffffff;
+  color: var(--text-strong);
   box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
 }
 
 .autocomplete-box {
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
   background: black;
   max-height: 220px;
   overflow-y: auto;
@@ -911,7 +911,7 @@ select option {
 }
 
 .autocomplete-box button:hover {
-  background: #333;
+  background: var(--surface-4);
 }
 
 .filter-dim {
@@ -919,7 +919,7 @@ select option {
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
-.filter-dim span { color: #64748b !important; }
+.filter-dim span { color: var(--text-4) !important; }
 
 /* ── Region group comparison ── */
 
@@ -959,7 +959,7 @@ select option {
 
   font-size: 1.02rem;
   font-weight: 700;
-  color: #f3e8ff;
+  color: var(--text-1);
 
   border-color: rgba(167, 139, 250, 0.55);
   background: linear-gradient(
@@ -969,7 +969,7 @@ select option {
   );
 
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.07),
     0 8px 22px rgba(76, 29, 149, 0.35);
 }
 
@@ -978,15 +978,15 @@ select option {
 }
 
 .plot-type-picker select option {
-  background: #1b1030;
-  color: #f3e8ff;
+  background: var(--surface-solid);
+  color: var(--text-1);
 }
 
 /* Overrides the global orange `label span`; scoped so only this label changes. */
 .plot-type-picker > label > span {
   font-size: 1rem;
   font-weight: 800;
-  color: #a78bfa;
+  color: var(--accent-indigo);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -996,7 +996,7 @@ select option {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #f97316;
+  color: var(--accent-orange);
 }
 
 /* Groups stack rather than sitting side by side: six filters per group only fit on one
@@ -1036,7 +1036,7 @@ select option {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-3);
   white-space: nowrap;
 }
 
@@ -1046,9 +1046,9 @@ select option {
   padding: 0 0.5rem;
   font-size: 0.82rem;
   border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(18,19,28,0.96);
-  color: #f5f7ff;
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
+  background: rgba(var(--surface-rgb), 0.96);
+  color: var(--text-1);
   outline: none;
   box-sizing: border-box;
 }
@@ -1056,7 +1056,7 @@ select option {
 .group-count {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--text-3);
 }
 
 .group-label-chip {
@@ -1073,13 +1073,13 @@ select option {
 .group-a-chip {
   background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.18));
   border: 1px solid rgba(139,92,246,0.35);
-  color: #c4b5fd;
+  color: var(--accent-indigo);
 }
 
 .group-b-chip {
   background: linear-gradient(135deg, rgba(236,72,153,0.22), rgba(244,114,182,0.15));
   border: 1px solid rgba(236,72,153,0.32);
-  color: #f9a8d4;
+  color: var(--accent-pink);
 }
 
 /* Dashed rule with the vs sitting on it, dividing the two group rows. */
@@ -1099,7 +1099,7 @@ select option {
   font-size: 1.75rem;
   font-weight: 900;
   line-height: 1;
-  color: #a78bfa;
+  color: var(--accent-indigo);
   letter-spacing: 0.02em;
 }
 
@@ -1111,7 +1111,7 @@ select option {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #a78bfa;
+  color: var(--accent-indigo);
 }
 
 /* Five fields now: preset, chromosome, start, end, resolution — then the action column. */
@@ -1166,7 +1166,7 @@ select option {
 .rp-query-row label em {
   font-style: normal;
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--text-4);
   margin-left: 0.25rem;
 }
 
@@ -1181,7 +1181,7 @@ select option {
 .compare-region-warning {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #f97316;
+  color: var(--accent-orange);
   padding: 0.25rem 0.6rem;
   border-radius: 8px;
   background: rgba(249, 115, 22, 0.1);
@@ -1203,7 +1203,7 @@ select option {
   margin: 0 0 0.6rem;
   font-size: 0.75rem;
   line-height: 1.45;
-  color: #94a3b8;
+  color: var(--text-3);
   border-left: 2px solid #818cf8;
   padding-left: 0.6rem;
 }
@@ -1223,7 +1223,7 @@ select option {
   border: 1px dashed rgba(129, 140, 248, 0.45);
   border-radius: 8px;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--text-2);
 
   font-size: 0.75rem;
   font-weight: 600;
@@ -1236,29 +1236,29 @@ select option {
   border-color: #818cf8;
 }
 
-.cis-toggle__mark { color: #818cf8; font-size: 0.9rem; line-height: 1; }
+.cis-toggle__mark { color: var(--accent-indigo); font-size: 0.9rem; line-height: 1; }
 
 .cis-toggle__state {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: #64748b;
+  color: var(--text-4);
 }
 
-.cis-toggle__state.is-on { color: #818cf8; font-weight: 700; }
+.cis-toggle__state.is-on { color: var(--accent-indigo); font-weight: 700; }
 
 .cis-strip__close {
   margin-left: auto;
   padding: 0.15rem 0.45rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(var(--fg-rgb), 0.12);
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-3);
   font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-.cis-strip__close:hover { background: rgba(255, 255, 255, 0.08); color: #f5f7ff; }
+.cis-strip__close:hover { background: rgba(var(--fg-rgb), 0.08); color: var(--text-1); }
 
 /* Demo action. Deliberately quieter than the primary query button — it is a shortcut for
    seeing what the view does, not the main way to use it. */
@@ -1267,7 +1267,7 @@ select option {
   border: 1px dashed rgba(129, 140, 248, 0.5);
   border-radius: 8px;
   background: transparent;
-  color: #c7d2fe;
+  color: var(--accent-indigo);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -1288,7 +1288,7 @@ select option {
   border: 1px solid rgba(129, 140, 248, 0.5);
   border-radius: 8px;
   background: rgba(129, 140, 248, 0.1);
-  color: #c7d2fe;
+  color: var(--accent-indigo);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -1315,10 +1315,10 @@ select option {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--text-4);
 }
 
-.demo-row__hint { font-size: 0.72rem; color: #818cf8; }
+.demo-row__hint { font-size: 0.72rem; color: var(--accent-indigo); }
 
 /* Set-region-from-gene: a text box, a window size and a button on one line, so it reads
    as a single action rather than three unrelated controls. */
@@ -1338,7 +1338,7 @@ select option {
   margin: 0 0 0.6rem;
   font-size: 0.74rem;
   line-height: 1.45;
-  color: #94a3b8;
+  color: var(--text-3);
   border-left: 2px solid #34d399;
   padding-left: 0.6rem;
   font-variant-numeric: tabular-nums;
@@ -1350,5 +1350,5 @@ select option {
   margin: 0.5rem 0 0;
   font-size: 0.72rem;
   line-height: 1.45;
-  color: #64748b;
+  color: var(--text-4);
 }
