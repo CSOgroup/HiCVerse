@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, Input, OnChanges, OnDestroy, Simp
 import { NgFor, NgIf } from '@angular/common';
 import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 type MapRow = {
@@ -187,7 +187,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
       .style('position', 'absolute')
       .style('pointer-events', 'none')
       .style('opacity', 0)
-      .style('background', 'rgba(18, 19, 27, 0.96)')
+      .style('background', surfaceAlpha(0.96))
       .style('color', this.TC.text)
       .style('border', '1px solid rgba(168, 85, 247, 0.35)')
       .style('border-radius', '12px')

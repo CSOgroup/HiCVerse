@@ -47,7 +47,7 @@
         @if (f.logos?.length) {
           <div class="feature-logos">
             @for (logo of f.logos; track logo) {
-              <img [src]="logo" [alt]="f.title + ' logo'">
+              <img [src]="logoFor(logo)" [alt]="f.title + ' logo'">
             }
           </div>
         }
@@ -100,7 +100,7 @@
       @if (feature.logos?.length) {
         <div class="feature-logos">
           @for (logo of feature.logos; track logo) {
-            <img [src]="logo" [alt]="feature.title + ' logo'">
+            <img [src]="logoFor(logo)" [alt]="feature.title + ' logo'">
           }
         </div>
       }

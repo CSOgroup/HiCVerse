@@ -39,6 +39,16 @@ export function fgAlpha(alpha: number): string {
   return cssRgba('--fg-rgb', alpha, `rgba(255, 255, 255, ${alpha})`);
 }
 
+/**
+ * A panel surface at the given alpha — tooltip backings, label plates.
+ *
+ * These were written as literal near-blacks like rgba(17,18,24,0.78), which the
+ * white/black sweep did not match, so they stayed dark boxes on a white chart.
+ */
+export function surfaceAlpha(alpha: number): string {
+  return cssRgba('--surface-rgb', alpha, `rgba(18, 19, 28, ${alpha})`);
+}
+
 /** A shadow/scrim at the given alpha. */
 export function shadowAlpha(alpha: number): string {
   return cssRgba('--shadow-rgb', alpha, `rgba(0, 0, 0, ${alpha})`);

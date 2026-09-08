@@ -10,7 +10,7 @@ import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer
 import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 interface RankBin {
@@ -157,7 +157,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('class', 'rp-tooltip')
       .style('display', 'none')
       .style('position', 'absolute')
-      .style('background', 'rgba(15,23,42,0.92)')
+      .style('background', surfaceAlpha(0.92))
       .style('border', '1px solid rgba(255,255,255,0.1)')
       .style('border-radius', '6px')
       .style('padding', '6px 10px')
@@ -266,7 +266,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
         .attr('x', innerW - 4 - w).attr('y', ly - 10)
         .attr('width', w).attr('height', 14)
         .attr('rx', 3)
-        .attr('fill', 'rgba(17, 18, 24, 0.78)');
+        .attr('fill', surfaceAlpha(0.78));
       g.append('text')
         .attr('x', innerW - 8)
         .attr('y', ly)
