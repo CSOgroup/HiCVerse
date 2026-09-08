@@ -10,6 +10,7 @@ import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer
 import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -82,6 +83,18 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
   ngOnChanges(): void {
     if (this.ready) this.draw();
   }
+
+  /** Download this figure as a standalone SVG on a white ground. */
+
+  exportSvg(): void {
+    const p = this.profiles?.[0] as any;
+    exportChartSvg(
+      this.chartRef.nativeElement,
+      safeFilename(['hicverse', 'rank-profile', p?.chrom, p?.resolution]),
+      () => this.draw(),
+    );
+  }
+
 
   private draw(): void {
     this.TC = chartColors();

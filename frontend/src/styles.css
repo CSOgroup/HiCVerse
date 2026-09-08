@@ -83,7 +83,11 @@ body.theme-night {
   --hg-accent:  var(--accent-violet);
 }
 
-body.theme-day {
+/* `.theme-day` as well as `body.theme-day`: the SVG exporter mounts a clone in an
+   off-screen div carrying this class so getComputedStyle resolves the LIGHT values
+   for it, whatever theme the page itself is showing. */
+body.theme-day,
+.theme-day {
   color-scheme: light;
 
   --bg-page:          #f7f8fc;

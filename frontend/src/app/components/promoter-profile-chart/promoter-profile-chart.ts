@@ -9,6 +9,7 @@ import { Component, effect, inject,
 import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -66,6 +67,17 @@ export class PromoterProfileChartComponent implements OnChanges {
 
   @HostListener('window:resize')
   onResize(): void { this.draw(); }
+
+  /** Download this figure as a standalone SVG on a white ground. */
+
+  exportSvg(): void {
+    exportChartSvg(
+      this.chart.nativeElement,
+      safeFilename(['hicverse', 'promoter-profile', this.anchorName]),
+      () => this.draw(),
+    );
+  }
+
 
   private draw(): void {
     this.TC = chartColors();

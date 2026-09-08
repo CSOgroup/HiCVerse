@@ -14,11 +14,30 @@
  * (a unit test with no stylesheet, or SSR with no document).
  */
 
+/**
+ * Element the palette is read from. Normally document.body, so the charts follow
+ * the page. The SVG exporter points it at an off-screen `.theme-day` container
+ * for the duration of an export, which makes a chart repaint in light colours
+ * without touching ThemeService or the body class — nothing else on the page
+ * changes, and the theme the user chose is never disturbed.
+ */
+let paletteRoot: HTMLElement | null = null;
+
+export function setPaletteRoot(el: HTMLElement | null): void {
+  paletteRoot = el;
+}
+
+function root(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  return paletteRoot ?? document.body;
+}
+
 function cssVar(name: string, fallback: string): string {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
+  const el = root();
+  if (!el || typeof getComputedStyle !== 'function') {
     return fallback;
   }
-  const v = getComputedStyle(document.body).getPropertyValue(name).trim();
+  const v = getComputedStyle(el).getPropertyValue(name).trim();
   return v || fallback;
 }
 
@@ -70,8 +89,8 @@ export interface ChartColors {
 }
 
 export function chartColors(): ChartColors {
-  const day = typeof document !== 'undefined'
-    && document.body.classList.contains('theme-day');
+  const el = root();
+  const day = !!el && el.classList.contains('theme-day');
   return {
     text:      cssVar('--text-1', '#f5f7ff'),
     textMuted: cssVar('--text-3', '#94a3b8'),

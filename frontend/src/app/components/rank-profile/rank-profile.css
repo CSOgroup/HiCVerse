@@ -27,3 +27,30 @@
   z-index: 100;
   white-space: nowrap;
 }
+
+/* ── SVG export ──────────────────────────────────────────────────────────
+   Matches .palette-btn so the toolbar reads as one control strip.        */
+.fig-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.4rem;
+}
+
+.svg-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--fg-rgb), 0.14);
+  background: rgba(var(--fg-rgb), 0.05);
+  color: var(--text-2);
+
+  font-size: 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.svg-export-btn:hover { background: rgba(var(--fg-rgb), 0.1); color: var(--text-1); }
+.svg-export-btn svg   { display: block; flex: none; }

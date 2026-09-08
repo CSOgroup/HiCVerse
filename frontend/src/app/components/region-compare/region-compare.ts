@@ -10,6 +10,7 @@ import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range,
 import { drawGeneTrack, drawRankBand, RANK_HIGH_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -116,6 +117,17 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   }
 
   // ── Core draw ──────────────────────────────────────────────────────────────
+  /** Download this figure as a standalone SVG on a white ground. */
+  exportSvg(): void {
+    const r = this.result ?? {};
+    exportChartSvg(
+      this.chartRef.nativeElement,
+      safeFilename(['hicverse', 'region', r.chrom, r.start, r.end,
+                    this.showDiff ? 'diff' : 'split']),
+      () => this.draw(),
+    );
+  }
+
   private draw(): void {
     this.TC = chartColors();
     const el = this.chartRef?.nativeElement;

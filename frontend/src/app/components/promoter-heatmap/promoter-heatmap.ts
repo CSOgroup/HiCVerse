@@ -6,6 +6,7 @@ import { Component, effect, inject,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -101,6 +102,17 @@ export class PromoterHeatmapComponent implements OnChanges {
   onResize(): void { this.draw(); }
 
   ngOnChanges(): void { this.draw(); }
+
+  /** Download this figure as a standalone SVG on a white ground. */
+
+  exportSvg(): void {
+    exportChartSvg(
+      this.chartRef.nativeElement,
+      safeFilename(['hicverse', 'promoter-heatmap', this.anchorName, this.sortBy]),
+      () => this.draw(),
+    );
+  }
+
 
   private draw(): void {
     this.TC = chartColors();
