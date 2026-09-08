@@ -28,6 +28,22 @@ function cssRgba(name: string, alpha: number, fallback: string): string {
   return ch ? `rgba(${ch}, ${alpha})` : fallback;
 }
 
+/**
+ * A foreground overlay at the given alpha — hairlines, guide rules, markers.
+ *
+ * The charts had ~35 of these written as literal rgba(255,255,255,a), which are
+ * invisible on a white page. Going through --fg-rgb inverts them to near-black
+ * on light while keeping the exact alpha, the same trick the CSS uses.
+ */
+export function fgAlpha(alpha: number): string {
+  return cssRgba('--fg-rgb', alpha, `rgba(255, 255, 255, ${alpha})`);
+}
+
+/** A shadow/scrim at the given alpha. */
+export function shadowAlpha(alpha: number): string {
+  return cssRgba('--shadow-rgb', alpha, `rgba(0, 0, 0, ${alpha})`);
+}
+
 export interface ChartColors {
   text: string;
   textMuted: string;

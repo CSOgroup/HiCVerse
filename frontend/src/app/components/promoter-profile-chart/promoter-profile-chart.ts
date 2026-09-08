@@ -9,7 +9,7 @@ import { Component, effect, inject,
 import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 type ProfilePoint = {
@@ -129,13 +129,13 @@ export class PromoterProfileChartComponent implements OnChanges {
       .attr('transform', `translate(0,${height - margin.bottom})`)
       .call(axisBottom(x))
       .call(g => g.selectAll('text').attr('fill', this.TC.text))
-      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
+      .call(g => g.selectAll('path, line').attr('stroke', fgAlpha(0.15)));
 
     svg.append('g')
       .attr('transform', `translate(${margin.left},0)`)
       .call(axisLeft(this.yScale).ticks(6))
       .call(g => g.selectAll('text').attr('fill', this.TC.text))
-      .call(g => g.selectAll('path, line').attr('stroke', 'rgba(255,255,255,0.15)'));
+      .call(g => g.selectAll('path, line').attr('stroke', fgAlpha(0.15)));
 
     svg.append('text')
       .attr('x', width / 2).attr('y', height - 14)
@@ -154,7 +154,7 @@ export class PromoterProfileChartComponent implements OnChanges {
     svg.append('line')
       .attr('x1', x(0)).attr('x2', x(0))
       .attr('y1', margin.top).attr('y2', height - margin.bottom)
-      .attr('stroke', 'rgba(255,255,255,0.35)')
+      .attr('stroke', fgAlpha(0.35))
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '4 4');
 

@@ -6,7 +6,7 @@ import { Component, effect, inject,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 type HmPalette = 'rdbu' | 'hicverse';
@@ -293,7 +293,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     g.append('line')
       .attr('x1', -2).attr('x2', -2)
       .attr('y1', 0).attr('y2', samples.length * CELL_H)
-      .attr('stroke', 'rgba(255,255,255,0.1)')
+      .attr('stroke', fgAlpha(0.1))
       .attr('stroke-width', 1);
 
     samples.forEach((sample, i) => {
@@ -347,7 +347,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       axisG.append('line')
         .attr('x1', xPos).attr('x2', xPos)
         .attr('y1', -1).attr('y2', -6)
-        .attr('stroke', 'rgba(255,255,255,0.25)');
+        .attr('stroke', fgAlpha(0.25));
       axisG.append('text')
         .attr('x', xPos).attr('y', -10)
         .attr('text-anchor', 'middle')

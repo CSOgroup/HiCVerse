@@ -10,7 +10,7 @@
  * agreeing. See notes/critical.org.
  */
 import { ScaleLinear, Selection, area as d3Area, curveMonotoneX, line as d3Line, pointer } from 'd3';
-import { chartColors } from './theme-colors';
+import { chartColors, fgAlpha } from './theme-colors';
 
 export const GENE_PLUS_COLOR  = '#60a5fa';
 export const GENE_MINUS_COLOR = '#f472b6';
@@ -56,7 +56,7 @@ export function drawGeneTrack(
     geneG.append('line')
       .attr('x1', 0).attr('x2', width)
       .attr('y1', height / 2).attr('y2', height / 2)
-      .attr('stroke', 'rgba(255,255,255,0.04)');
+      .attr('stroke', fgAlpha(0.04));
 
     geneG.append('text').attr('x', -4).attr('y', plusMid + 3)
       .attr('text-anchor', 'end').attr('fill', GENE_PLUS_COLOR).attr('font-size', 7)
@@ -215,7 +215,7 @@ function drawGeneHover(
   const labelBg = labelG.append('rect')
     .attr('rx', 3)
     .attr('fill', 'rgba(10, 12, 18, 0.92)')
-    .attr('stroke', 'rgba(255,255,255,0.18)');
+    .attr('stroke', fgAlpha(0.18));
 
   const labelTx = labelG.append('text')
     .attr('font-size', 11)

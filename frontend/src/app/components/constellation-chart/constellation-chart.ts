@@ -1,7 +1,7 @@
 import { Component, ElementRef, Input, OnChanges, ViewChild, HostListener, effect, inject } from '@angular/core';
 import { extent, max, scaleLinear, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 export type ConstellationPoint = {
@@ -155,7 +155,7 @@ export class ConstellationChartComponent implements OnChanges {
       ringG.append('circle')
         .attr('r', rScale(maxAbsBin * t))
         .attr('fill', 'none')
-        .attr('stroke', 'rgba(255,255,255,0.05)')
+        .attr('stroke', fgAlpha(0.05))
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '4 4');
     });
@@ -164,7 +164,7 @@ export class ConstellationChartComponent implements OnChanges {
     ringG.append('line')
       .attr('x1', -SPOKE_MAX_R - 10).attr('x2', SPOKE_MAX_R + 10)
       .attr('y1', 0).attr('y2', 0)
-      .attr('stroke', 'rgba(255,255,255,0.06)')
+      .attr('stroke', fgAlpha(0.06))
       .attr('stroke-width', 1);
 
     // ── Tooltip ───────────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@ export class ConstellationChartComponent implements OnChanges {
     anchorG.append('circle')
       .attr('r', 20)
       .attr('fill', 'none')
-      .attr('stroke', 'rgba(255,255,255,0.2)')
+      .attr('stroke', fgAlpha(0.2))
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '3 3');
 
@@ -259,7 +259,7 @@ export class ConstellationChartComponent implements OnChanges {
     svg.append('text')
       .attr('x', cx - SPOKE_MAX_R - 14).attr('y', cy + 4)
       .attr('text-anchor', 'end')
-      .attr('fill', 'rgba(255,255,255,0.3)')
+      .attr('fill', fgAlpha(0.3))
       .attr('font-size', '10px')
       .attr('font-weight', '700')
       .attr('letter-spacing', '0.08em')
@@ -268,7 +268,7 @@ export class ConstellationChartComponent implements OnChanges {
     svg.append('text')
       .attr('x', cx + SPOKE_MAX_R + 14).attr('y', cy + 4)
       .attr('text-anchor', 'start')
-      .attr('fill', 'rgba(255,255,255,0.3)')
+      .attr('fill', fgAlpha(0.3))
       .attr('font-size', '10px')
       .attr('font-weight', '700')
       .attr('letter-spacing', '0.08em')

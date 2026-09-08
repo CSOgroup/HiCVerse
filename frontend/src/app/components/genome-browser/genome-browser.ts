@@ -6,7 +6,7 @@ import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, lin
 
 import { drawGeneTrack } from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 export interface RegionChangeEvent {
@@ -588,7 +588,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       g.append('rect')
         .attr('x', 0).attr('y', y)
         .attr('width', this.innerW).attr('height', trackH)
-        .attr('fill', ti % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'transparent')
+        .attr('fill', ti % 2 === 0 ? fgAlpha(0.018) : 'transparent')
         .on('contextmenu', onCtx);
 
       svg.append('text')
@@ -643,7 +643,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       g.append('line')
         .attr('x1', 0).attr('x2', this.innerW)
         .attr('y1', cytOff + i * trackH).attr('y2', cytOff + i * trackH)
-        .attr('stroke', 'rgba(255,255,255,0.06)');
+        .attr('stroke', fgAlpha(0.06));
     }
 
     // ── BED track ────────────────────────────────────────────────────────────
@@ -739,9 +739,9 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     // Pill outline
     ideoG.append('rect')
       .attr('width', innerW).attr('height', IDEO_H)
-      .attr('fill', 'rgba(255,255,255,0.03)')
+      .attr('fill', fgAlpha(0.03))
       .attr('rx', IDEO_H / 2)
-      .attr('stroke', 'rgba(255,255,255,0.10)')
+      .attr('stroke', fgAlpha(0.10))
       .attr('stroke-width', 1);
 
     // Pill clip
@@ -856,7 +856,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
             bandG.append('text')
               .attr('x', x + w / 2).attr('y', h / 2 + 3)
               .attr('text-anchor', 'middle')
-              .attr('fill', 'rgba(255,255,255,0.80)')
+              .attr('fill', fgAlpha(0.80))
               .attr('font-size', 8)
               .attr('font-family', 'Inter, system-ui, sans-serif')
               .text(band.name ?? '');
@@ -868,7 +868,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     g.append('line')
       .attr('x1', 0).attr('x2', this.innerW)
       .attr('y1', cytH).attr('y2', cytH)
-      .attr('stroke', 'rgba(255,255,255,0.06)');
+      .attr('stroke', fgAlpha(0.06));
   }
 
   // ── RefSeq gene track ─────────────────────────────────────────────────────
@@ -934,7 +934,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     geneG.append('line')
       .attr('x1', 0).attr('x2', this.innerW)
       .attr('y1', GENE_H / 2).attr('y2', GENE_H / 2)
-      .attr('stroke', 'rgba(255,255,255,0.04)');
+      .attr('stroke', fgAlpha(0.04));
 
     // Strand labels
     geneG.append('text').attr('x', -4).attr('y', plusMid + 3)
@@ -979,7 +979,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     g.append('rect')
       .attr('x', 0).attr('y', yOff)
       .attr('width', this.innerW).attr('height', h)
-      .attr('fill', 'rgba(255,255,255,0.02)');
+      .attr('fill', fgAlpha(0.02));
 
     // Label
     svg.append('text')
@@ -996,7 +996,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     g.append('line')
       .attr('x1', 0).attr('x2', this.innerW)
       .attr('y1', yOff + h).attr('y2', yOff + h)
-      .attr('stroke', 'rgba(255,255,255,0.06)');
+      .attr('stroke', fgAlpha(0.06));
 
     const trackG = g.append('g').attr('clip-path', `url(#gb-clip-ann-${index})`);
 
@@ -1105,7 +1105,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     g.append('line')
       .attr('x1', 0).attr('x2', this.innerW)
       .attr('y1', yOff + h).attr('y2', yOff + h)
-      .attr('stroke', 'rgba(255,255,255,0.06)');
+      .attr('stroke', fgAlpha(0.06));
 
     const el      = this.chartRef.nativeElement;
     const tooltip = select(el).select<HTMLDivElement>('.gb-tooltip');
@@ -1167,7 +1167,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       .attr('transform', `translate(0,${innerH})`)
       .call(xAxis);
     xAxisG.selectAll('text').attr('fill', this.TC.textFaint).attr('font-size', 10);
-    xAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.12)');
+    xAxisG.selectAll('line,path').attr('stroke', fgAlpha(0.12));
   }
 
   // ── Wheel / drag ──────────────────────────────────────────────────────────

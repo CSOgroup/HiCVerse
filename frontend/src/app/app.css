@@ -41,6 +41,27 @@ body {
 }
 
 /* BRAND */
+/* Brand + theme toggle share the left end of the bar; the nav keeps the right,
+   which is what justify-content: space-between on .topbar gives us with exactly
+   two children. */
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The wordmark is gradient-filled text (background-clip: text), so it cannot
+   carry its own background colour. The plate behind it is a separate element and
+   stays black in BOTH themes — the gradient runs white -> violet -> pink ->
+   orange and is legible on black, not on white. */
+.brand-plate {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 13px;
+  border-radius: 10px;
+  background: #050507;
+}
+
 .brand {
   font-size: 1.3rem;
   font-weight: 700;
@@ -48,7 +69,7 @@ body {
 
   background: linear-gradient(
     90deg,
-    var(--surface-solid) 0%,
+    #ffffff 0%,
     #c084fc 35%,
     #ec4899 70%,
     #ffb089 100%
@@ -171,7 +192,6 @@ body {
   width: 36px;
   height: 36px;
   padding: 0;
-  margin-left: 18px;
 
   border: 1px solid var(--border-1);
   border-radius: 10px;

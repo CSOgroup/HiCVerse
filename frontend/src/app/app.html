@@ -1,13 +1,7 @@
 <header class="topbar">
-  <div class="brand">Hi-C Verse</div>
+  <div class="brand-group">
+    <span class="brand-plate"><span class="brand">Hi-C Verse</span></span>
 
-  <nav class="nav">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Home</a>
-    <a routerLink="/about" routerLinkActive="active">About</a>
-    <a routerLink="/collection" routerLinkActive="active">Collection</a>
-    <a routerLink="/visualize" routerLinkActive="active">Visualize</a>
-    <a routerLink="/query-export" routerLinkActive="active">Query &amp; Export</a>
-  </nav>
 
   <button
     class="theme-toggle"
@@ -32,6 +26,15 @@
       </svg>
     }
   </button>
+  </div>
+
+  <nav class="nav">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Home</a>
+    <a routerLink="/about" routerLinkActive="active">About</a>
+    <a routerLink="/collection" routerLinkActive="active">Collection</a>
+    <a routerLink="/visualize" routerLinkActive="active">Visualize</a>
+    <a routerLink="/query-export" routerLinkActive="active">Query &amp; Export</a>
+  </nav>
 </header>
 
 <main class="page-shell" [class.page-shell--wide]="wide()">

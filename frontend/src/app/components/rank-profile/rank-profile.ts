@@ -10,7 +10,7 @@ import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer
 import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 interface RankBin {
@@ -148,7 +148,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
     g.append('line')
       .attr('x1', 0).attr('x2', innerW)
       .attr('y1', yScale(0.5)).attr('y2', yScale(0.5))
-      .attr('stroke', 'rgba(255,255,255,0.12)')
+      .attr('stroke', fgAlpha(0.12))
       .attr('stroke-dasharray', '4 3')
       .attr('stroke-width', 1);
 
@@ -226,7 +226,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
       .attr('transform', `translate(0,${innerH})`)
       .call(xAxis);
     xAxisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 10);
-    xAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.15)');
+    xAxisG.selectAll('line,path').attr('stroke', fgAlpha(0.15));
 
     xAxisG.append('text')
       .attr('x', innerW / 2).attr('y', 38)
@@ -237,7 +237,7 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
     const yAxis = axisLeft(yScale).ticks(4);
     const yAxisG = g.append('g').call(yAxis);
     yAxisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 10);
-    yAxisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.15)');
+    yAxisG.selectAll('line,path').attr('stroke', fgAlpha(0.15));
 
     yAxisG.append('text')
       .attr('transform', 'rotate(-90)')

@@ -10,7 +10,7 @@ import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range,
 import { drawGeneTrack, drawRankBand, RANK_HIGH_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
-import { chartColors, ChartColors } from '../shared/theme-colors';
+import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
 type Palette = 'rdbu' | 'hicverse';
@@ -276,12 +276,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       // Frame + 0.5 reference, matching the standalone rank chart.
       rankG.append('rect')
         .attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', C.RANK_H)
-        .attr('fill', 'rgba(255,255,255,0.015)')
-        .attr('stroke', 'rgba(255,255,255,0.06)');
+        .attr('fill', fgAlpha(0.015))
+        .attr('stroke', fgAlpha(0.06));
       rankG.append('line')
         .attr('x1', 0).attr('x2', matrixPx)
         .attr('y1', yScale(0.5)).attr('y2', yScale(0.5))
-        .attr('stroke', 'rgba(255,255,255,0.12)').attr('stroke-dasharray', '4 3');
+        .attr('stroke', fgAlpha(0.12)).attr('stroke-dasharray', '4 3');
 
       for (const prof of profiles) {
         drawRankBand(rankG, prof.data, xScale, yScale, prof.color);
@@ -385,7 +385,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       axisBottom(xScale).ticks(6).tickFormat(v => `${(+v / 1e6).toFixed(2)} Mb`)
     );
     axisG.selectAll('text').attr('fill', this.TC.textMuted).attr('font-size', 14);
-    axisG.selectAll('line,path').attr('stroke', 'rgba(255,255,255,0.18)');
+    axisG.selectAll('line,path').attr('stroke', fgAlpha(0.18));
     axisG.append('text').attr('x', matrixPx / 2).attr('y', 36)
       .attr('text-anchor', 'middle').attr('fill', this.TC.textMuted).attr('font-size', 14).text(chrom);
   }
@@ -518,7 +518,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
-      .attr('stroke', 'rgba(255,255,255,0.45)').attr('stroke-width', 1);
+      .attr('stroke', fgAlpha(0.45)).attr('stroke-width', 1);
 
     this.appendGroupLabels(g, matrixPx, labelA, labelB);
 
@@ -625,7 +625,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.diff));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
-      .attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
+      .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 1);
 
     this.appendTitleOnly(g, matrixPx, labelA, labelB);
 
