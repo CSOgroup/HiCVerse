@@ -268,10 +268,10 @@
 
 .hero-card {
   width: 100%;
-  /* Constant black in both themes. The wordmark inside hicverse.png is white and
-     baked into the image, so a light backing makes it disappear; the card reads
-     as a dark plate on a light page, the same way .brand-plate does. */
-  background: #050507;
+  /* Follows the theme. The wordmark is baked into the PNG, so the light theme
+     uses hicverse-day.png (same galaxy, black wordmark) rather than a dark plate
+     — see logoFor() in home.ts. */
+  background: var(--bg-deep);
   padding: 34px;
 
   display: flex;
@@ -283,7 +283,7 @@
 /* logo inside hero panel */
 .hero-card img {
     width: 100%;
-    background: #050507;
+    background: var(--bg-deep);
   max-width: 420px;
   height: auto;
   object-fit: contain;
@@ -294,8 +294,7 @@
 .hero-card h3 {
   margin-top: 0;
   font-size: 1.2rem;
-  /* the card is black in both themes, so its text must be too */
-  color: #ffffff;
+  color: var(--text-strong);
 }
 
 .hero-card ul {
