@@ -312,21 +312,41 @@ p {
 }
 
 .contact-card.primary {
-  /* Unique seafoam-green identity for the main developer's card. */
+  /* Makita-style seafoam teal, rather than the emerald green it started as.
+     The hue is the identity and stays put; only its lightness moves with the
+     theme, because the label on top has to flip white/black and a single fixed
+     teal cannot carry both. Measured: white on the lightest stop of a constant
+     mid-teal was 2.04:1, which is why this is split. */
   background: linear-gradient(
     135deg,
-    #0d9488 0%,
-    #10b981 45%,
-    #34d399 100%
+    #03403e 0%,
+    #055f5c 45%,
+    #0a7d78 100%
   );
 
   color: var(--text-on-accent);
   border: none;
 
   box-shadow:
-    0 0 18px rgba(16, 185, 129, 0.38),
-    0 0 36px rgba(52, 211, 153, 0.18),
-    inset 0 1px 0 rgba(var(--fg-rgb), 0.18);
+    0 0 18px rgba(0, 156, 153, 0.38),
+    0 0 36px rgba(63, 201, 189, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Lighter teal by day so the near-black label reads on it (worst stop 6.8:1);
+   the night stops give white 5.0:1 at their lightest. */
+body.theme-day .contact-card.primary {
+  background: linear-gradient(
+    135deg,
+    #12b3a8 0%,
+    #3fc9bd 45%,
+    #78dfd2 100%
+  );
+
+  box-shadow:
+    0 0 18px rgba(18, 179, 168, 0.28),
+    0 0 36px rgba(120, 223, 210, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .role {
@@ -340,13 +360,20 @@ p {
   text-transform: uppercase;
 }
 
+/* White at night, near-black by day — the teal ground stays put, so this is the
+   one thing that has to flip for the label to read against it. */
 .contact-card.primary .role {
-  color: var(--accent-green);
+  color: var(--text-strong);
 }
 
-/* Dark subtitle so "PhD candidate, University of Lausanne" is legible on the green card. */
+/* The affiliation flips with the card: pale on the dark teal (4.3:1 at worst),
+   near-black on the light teal (5.5:1 at worst). */
 .contact-card.primary .role-note {
-  color: #04271a;
+  color: #d6f5f1;
+}
+
+body.theme-day .contact-card.primary .role-note {
+  color: #04302e;
 }
 
 .contact-card h3 {
