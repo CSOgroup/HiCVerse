@@ -314,12 +314,6 @@ services:
       #          read-only NAS. Keeping SQLite off CIFS also avoids SMB's unreliable
       #          file locking, which corrupts SQLite rather than failing cleanly.
       - "${HG_DATA_DIR:-./hgapi/data}:/data:ro"
-      # The release-2 tileset folder holds the beddb files as real files but the mcools
-      # only as symlinks into data/release2/maps/, which resolve on the host and dangle
-      # inside the container. So the mcool directory gets its own nested mount, and the
-      # symlinks under it are simply shadowed. The DB stores absolute /data/... paths, so
-      # this is the path that has to exist — not MEDIA_ROOT.
-      - "${HG_MCOOL_DIR:-./data/release2/maps/master_mcool}:/data/mcool:ro"
       - "${HG_STATE_DIR:-./hgapi/state}:/state"
     environment:
       # BASE_DIR drives db.sqlite3, log/hgs.log and config.json -> writable /state.

@@ -179,13 +179,24 @@ def main() -> int:
     con.commit()
     print(f"rewrote {n} datafile paths to {CONTAINER_ROOT}/...")
 
+    # Only police rows THIS script owns. Merging into an existing DB is a supported
+    # case -- release 1 stores relative `uploads/...` paths, which resolve against
+    # MEDIA_ROOT and are correct as they stand. Asserting every row is absolute would
+    # fail the merge on rows that were never ours to rewrite.
     bad = con.execute(
-        "select count(*) from tilesets_tileset where datafile not like ?",
+        "select count(*) from tilesets_tileset "
+        "where uuid like 'hv2%' and datafile not like ?",
         (CONTAINER_ROOT + "/%",),
     ).fetchone()[0]
     if bad:
-        print(f"ERROR: {bad} rows still carry a non-container datafile", file=sys.stderr)
+        print(f"ERROR: {bad} release-2 rows carry a non-container datafile", file=sys.stderr)
         return 2
+
+    foreign = con.execute(
+        "select count(*) from tilesets_tileset where uuid not like 'hv2%'"
+    ).fetchone()[0]
+    if foreign:
+        print(f"note: {foreign} pre-existing rows left untouched (other releases)")
 
     # ── mapping table + manifest ──────────────────────────────────────────────
     import polars as pl
