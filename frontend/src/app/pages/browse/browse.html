@@ -23,28 +23,28 @@
           <rect x="58" y="14" width="16" height="56" rx="2" fill="#ff8f6b"></rect>
           <rect x="80" y="34" width="16" height="36" rx="2" fill="#d946ef"></rect>
           <rect x="102" y="50" width="16" height="20" rx="2" fill="#9333ea"></rect>
-          <line x1="8" y1="70" x2="132" y2="70" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"></line>
+          <line x1="8" y1="70" x2="132" y2="70" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></line>
         </svg>
 
         <!-- Explore & download: table rows with a download arrow -->
         <svg *ngSwitchCase="'explore'" viewBox="0 0 140 80">
           <rect x="10" y="10" width="120" height="10" rx="2" fill="rgba(168,85,247,0.45)"></rect>
-          <rect x="10" y="26" width="120" height="8" rx="2" fill="rgba(255,255,255,0.13)"></rect>
-          <rect x="10" y="40" width="120" height="8" rx="2" fill="rgba(255,255,255,0.13)"></rect>
-          <rect x="10" y="54" width="120" height="8" rx="2" fill="rgba(255,255,255,0.13)"></rect>
+          <rect x="10" y="26" width="120" height="8" rx="2" style="fill: rgba(var(--fg-rgb), 0.13)"></rect>
+          <rect x="10" y="40" width="120" height="8" rx="2" style="fill: rgba(var(--fg-rgb), 0.13)"></rect>
+          <rect x="10" y="54" width="120" height="8" rx="2" style="fill: rgba(var(--fg-rgb), 0.13)"></rect>
           <path d="M112,60 L112,72 M106,67 L112,73 L118,67" stroke="#ff8f6b"
             stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
         </svg>
 
         <!-- Request addition: a form with a plus -->
         <svg *ngSwitchCase="'request'" viewBox="0 0 140 80">
-          <rect x="18" y="12" width="76" height="56" rx="4" fill="rgba(255,255,255,0.06)"
-            stroke="rgba(255,255,255,0.18)" stroke-width="1"></rect>
-          <rect x="26" y="22" width="46" height="6" rx="2" fill="rgba(255,255,255,0.28)"></rect>
-          <rect x="26" y="34" width="60" height="6" rx="2" fill="rgba(255,255,255,0.18)"></rect>
-          <rect x="26" y="46" width="38" height="6" rx="2" fill="rgba(255,255,255,0.18)"></rect>
+          <rect x="18" y="12" width="76" height="56" rx="4"
+            stroke-width="1" style="fill: rgba(var(--fg-rgb), 0.06); stroke: rgba(var(--fg-rgb), 0.18)"></rect>
+          <rect x="26" y="22" width="46" height="6" rx="2" style="fill: rgba(var(--fg-rgb), 0.28)"></rect>
+          <rect x="26" y="34" width="60" height="6" rx="2" style="fill: rgba(var(--fg-rgb), 0.18)"></rect>
+          <rect x="26" y="46" width="38" height="6" rx="2" style="fill: rgba(var(--fg-rgb), 0.18)"></rect>
           <circle cx="104" cy="54" r="15" fill="#9333ea"></circle>
-          <path d="M104,46 L104,62 M96,54 L112,54" stroke="#ffffff" stroke-width="3" stroke-linecap="round"></path>
+          <path d="M104,46 L104,62 M96,54 L112,54" stroke-width="3" stroke-linecap="round" style="stroke: var(--text-strong)"></path>
         </svg>
 
       </span>
