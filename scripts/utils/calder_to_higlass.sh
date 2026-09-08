@@ -80,7 +80,23 @@ mkdir -p "$BED_DIR" "$BB_DIR" "$BEDDB_DIR" "$LOG_DIR"
 process_one() {
     set -euo pipefail
     local f=$1
-    local n; n=$(basename "$f" .bed)
+    # strip .bed.gz or .bed, so both spellings yield the same sample name
+    local n; n=$(basename "$f"); n=${n%.gz}; n=${n%.bed}
+
+    # gzipped input is decompressed to a scratch file rather than piped: the awk
+    # below takes chrom.sizes as its first input and the bed as its second, so it
+    # needs a real second path. Removed on any exit from this function.
+    local tmp_bed=""
+    if [[ "$f" == *.gz ]]; then
+        tmp_bed=$(mktemp "${TMPDIR:-/tmp}/calder_${n}_XXXXXX.bed")
+        # shellcheck disable=SC2064
+        trap "rm -f '$tmp_bed'" RETURN
+        if ! gzip -cd "$f" > "$tmp_bed"; then
+            echo "  [FAIL] ${n}: could not decompress" >&2
+            return 1
+        fi
+        f="$tmp_bed"
+    fi
 
     local ready_bed="${BED_DIR}/${n}.bed"
     local bb_file="${BB_DIR}/${n}.bb"
@@ -173,10 +189,11 @@ export BED_DIR BB_DIR BEDDB_DIR LOG_DIR CHROMSIZES
 export SHELL=/bin/bash
 
 # ── Main ───────────────────────────────────────────────────────────────────────
-mapfile -t files < <(find "$INPUT_DIR" -maxdepth 1 -name '*.bed' | sort)
-(( ${#files[@]} )) || { echo "Error: no .bed files found in $INPUT_DIR" >&2; exit 1; }
+# .bed.gz as well as .bed: release-2 CALDER output ships gzipped.
+mapfile -t files < <(find "$INPUT_DIR" -maxdepth 1 \( -name '*.bed' -o -name '*.bed.gz' \) | sort)
+(( ${#files[@]} )) || { echo "Error: no .bed or .bed.gz files found in $INPUT_DIR" >&2; exit 1; }
 
-echo "Found ${#files[@]} .bed file(s) in ${INPUT_DIR}"
+echo "Found ${#files[@]} .bed/.bed.gz file(s) in ${INPUT_DIR}"
 echo "chrom.sizes: ${CHROMSIZES} | ${JOBS} parallel jobs | output: ${OUTPUT_DIR}"
 
 JOBLOG="${LOG_DIR}/joblog.tsv"
