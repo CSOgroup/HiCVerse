@@ -1,9 +1,10 @@
-import { Component, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, effect, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { HiglassEmbedComponent } from '../../components/higlass-embed/higlass-embed';
+import { ThemeService } from '../../services/theme.service';
 
 interface SampleMeta {
   AtlasID: string;
@@ -93,6 +94,7 @@ const GENOME_DOMAIN: [number, number] = [0, 3_088_269_832];
 })
 export class HiglassViewer implements OnInit {
     private metadataService = inject(MetadataService);
+  private readonly themeSvc = inject(ThemeService);
   private route = inject(ActivatedRoute);
 
   // Manual UUID entry
@@ -103,6 +105,28 @@ export class HiglassViewer implements OnInit {
   // Viewer
   viewconf = signal<object | null>(null);
   activeSampleId = signal<string | null>(null);
+
+  /** The tileset pair the current viewconf was built from, so a theme change can
+   *  rebuild it without re-selecting the sample. */
+  private shown: { mcool: string; calder: string } | null = null;
+
+  constructor() {
+    // HiGlass paints into a canvas from a viewconf, so the CSS token swap that
+    // re-themes the rest of the site does not reach it: every colour it uses was
+    // baked into the object at build time. Rebuilding on toggle is what carries
+    // day/night into the viewer.
+    //
+    // setViewConfig regenerates track uids and drops any colour-scale or track
+    // tweak the user made, which is the price of a theme change and not of a pan
+    // or zoom — those go through zoomTo() and leave the viewconf alone.
+    effect(() => {
+      this.themeSvc.theme();
+      const shown = this.shown;
+      if (shown) {
+        this.viewconf.set(this.buildViewconf(shown.mcool, shown.calder));
+      }
+    });
+  }
 
   @ViewChild(HiglassEmbedComponent) private embed?: HiglassEmbedComponent;
 
@@ -199,7 +223,8 @@ export class HiglassViewer implements OnInit {
     // A rebuilt viewconf re-lands on initialXDomain, so the selector has to follow
     // it back or it would show whatever chromosome the previous sample was left on.
     this.selectedChrom.set(DEFAULT_CHROM);
-    this.viewconf.set(this.buildViewconf(s['mcool_UUID']!, s['subcomp_UUID'] ?? ''));
+    this.shown = { mcool: s['mcool_UUID']!, calder: s['subcomp_UUID'] ?? '' };
+    this.viewconf.set(this.buildViewconf(this.shown.mcool, this.shown.calder));
   }
 
   loadManual() {
@@ -207,7 +232,8 @@ export class HiglassViewer implements OnInit {
     if (!mcool) return;
     this.activeSampleId.set(null);
     this.selectedChrom.set(DEFAULT_CHROM);
-    this.viewconf.set(this.buildViewconf(mcool, this.inputCalder.trim()));
+    this.shown = { mcool, calder: this.inputCalder.trim() };
+    this.viewconf.set(this.buildViewconf(this.shown.mcool, this.shown.calder));
   }
 
   onKey(e: KeyboardEvent) {
@@ -232,6 +258,11 @@ export class HiglassViewer implements OnInit {
 
   private buildViewconf(mcoolUuid: string, calderUuid: string): object {
     const srv = this.hgServer;
+    const day = this.themeSvc.isDay();
+    // One background for the whole viewer, reused by every track that needs to sit
+    // invisibly on top of it — see labelBackgroundColor below.
+    const bg = this.themeSvc.bgColor();
+    const ink = day ? '#111827' : '#e5e7eb';
     const chromServer = 'https://higlass.io/api/v1';
     const hg38chromsizes = 'NyITQvZsS_mOFNlz5C2LJg';
     const hg38genes = 'OHJakQICQD6gTD7skx4EWA';
@@ -241,7 +272,9 @@ export class HiglassViewer implements OnInit {
       server: chromServer,
       tilesetUid: hg38chromsizes,
       uid: shortUid(),
-      options: { color: '#111827', stroke: '#ffffff', fontSize: 12, fontIsLeftAligned: false },
+      // stroke is the halo drawn around the glyphs; it has to be the background, not
+      // white, or the labels wear a white outline on a black page.
+      options: { color: ink, stroke: bg, fontSize: 12, fontIsLeftAligned: false },
       height: 30,
     };
     const chromLeft = { ...chromTop, uid: shortUid(), width: 30 };
@@ -263,13 +296,28 @@ export class HiglassViewer implements OnInit {
         geneAnnotationHeight: 12,
         geneLabelPosition: 'outside',
         geneStrandSpacing: 4,
-        showTexts: false,
         fillOpacity: 0.85,
         backgroundColor: 'transparent',
         labelPosition: 'hidden',
-        labelBackgroundOpacity: 0,
         name: '',
         trackBorderWidth: 0,
+        // The white boxes behind gene names.
+        //
+        // HorizontalGeneAnnotationsTrack fills a rectangle behind every label with
+        //   beginFill(options.labelBackgroundColor ?? WHITE_HEX)
+        // so leaving it unset paints white on a black page. `labelBackgroundOpacity`
+        // does not help — that option belongs to the track's own name label, and the
+        // gene-label code never reads it. `showTexts: false` does not help either: it
+        // is a bedlike-track option, not one this track declares, so the names draw
+        // regardless.
+        //
+        // The offset is HiGlass's own bug, not ours: renderTextBg draws at
+        //   drawRect(minX - width / 2, minY - height / 2, width, height)
+        // which shifts the box half its own size up and left of the text it backs.
+        // Unfixable from options — but a box the colour of the background is invisible,
+        // which is what makes it stop mattering.
+        labelBackgroundColor: bg,
+        labelColor: ink,
       },
     });
 
@@ -299,7 +347,9 @@ export class HiglassViewer implements OnInit {
       tilesetUid: mcoolUuid,
       uid: shortUid(),
       options: {
-        colorRange: ['white', 'rgba(245,166,35,1)', 'rgba(208,2,27,1)', '#111827'],
+        // themeSvc.colorRamp() is the counterpart of the CSS tokens; HiGlass wants
+        // colour strings, so the [r,g,b] stops become rgb().
+        colorRange: this.themeSvc.colorRamp().map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`),
         heatmapValueScaling: 'log',
         showMousePosition: true,
         mousePositionColor: '#a78bfa',
@@ -317,6 +367,9 @@ export class HiglassViewer implements OnInit {
       views: [{
         // Kept so the zoom controls can address this view after mount.
         uid: this.viewUid,
+        // Paints the area around and between tracks, which is otherwise HiGlass's
+        // own white regardless of the page.
+        backgroundColor: bg,
         tracks: {
           top:     topTracks,
           left:    leftTracks,

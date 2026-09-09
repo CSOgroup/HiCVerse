@@ -65,6 +65,8 @@ type BrowseRow = {
   // template switches on the key and renders a link.
   subcompDownload?: never;
   tadDownload?: never;
+  hicDownload?: never;
+  sourceLink?: never;
   mcool_UUID?: string;
   subcomp_UUID?: string;
 };
@@ -148,6 +150,12 @@ export class Browse implements OnInit {
   pageSize = signal(20);
   pageSizeOptions = [10, 20, 25, 50, 100, 250];
 
+  /** Columns that render a link rather than a value; clicking their header sorts
+   *  nothing, so sortBy() ignores them. */
+  private readonly UNSORTABLE = new Set<string>([
+    'hicDownload', 'sourceLink', 'subcompDownload', 'tadDownload',
+  ]);
+
   sortField = signal<keyof BrowseRow>('AtlasID');
   sortDirection = signal<'asc' | 'desc'>('asc');
 
@@ -193,6 +201,12 @@ export class Browse implements OnInit {
 
     // ---- Downloads --------------------------------------------------------------
     // Rendered as links rather than values; `pending` ones are announced, not offered.
+    // The Hi-C download and the source link used to be fixed trailing columns outside
+    // the column system, which made them the only two the panel could not turn off —
+    // and put them beyond reach of reordering. Visible by default, so the table looks
+    // the same until someone changes it.
+    { key: 'hicDownload', label: 'Hi-C file download', visible: true, always: false, group: 'Downloads' },
+    { key: 'sourceLink', label: 'Source link', visible: true, always: false, group: 'Downloads' },
     { key: 'subcompDownload', label: 'Subcompartments [Calder]', visible: false, always: false, group: 'Downloads' },
     { key: 'tadDownload', label: 'Consensus TADs', visible: false, always: false, group: 'Downloads',
       pending: true, hint: 'Work in progress' },
@@ -383,7 +397,16 @@ export class Browse implements OnInit {
     this.currentPage.set(1);
   }
 
+  /** Template guard: link columns get no sort affordance in the header. */
+  isUnsortable(field: keyof BrowseRow): boolean {
+    return this.UNSORTABLE.has(field as string);
+  }
+
   sortBy(field: keyof BrowseRow) {
+    // Link columns hold no value to order by; sorting on one silently shuffled the
+    // table into an arbitrary order, since every cell compared as undefined.
+    if (this.UNSORTABLE.has(field as string)) return;
+
     if (this.sortField() === field) {
       this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
     } else {

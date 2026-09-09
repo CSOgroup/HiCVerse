@@ -129,12 +129,6 @@
         </select>
       </div>
 
-      <div class="field-group">
-        <label class="field-label">Entries per page</label>
-        <select class="select" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
-          <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option>
-        </select>
-      </div>
       <div class="field-group actions-group">
 	<label class="field-label">Actions</label>
 
@@ -200,6 +194,15 @@
           <option value="desc">Descending</option>
         </select>
       </div>
+
+      <!-- Beside sort, not up in the filters: it shapes how the table below is
+           presented, the same as the other two, and it is looked for here. -->
+      <div class="field-group">
+        <label class="field-label">Entries per page</label>
+        <select class="select" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+          <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -238,14 +241,14 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th *ngFor="let col of visibleColumns()" (click)="sortBy(col.key)" class="sortable-th">
+            <th *ngFor="let col of visibleColumns()" (click)="sortBy(col.key)"
+                [class.sortable-th]="!isUnsortable(col.key)">
               {{ col.label }}
               <span *ngIf="sortField() === col.key">
                 {{ sortDirection() === 'asc' ? '▲' : '▼' }}
               </span>
             </th>
-            <th>Source Link</th>
-            <th>Hi-C file download</th>
+
           </tr>
         </thead>
 
@@ -280,6 +283,28 @@
                   {{ row.cis_qc || 'NA' }}
                 </span>
 
+                <span *ngSwitchCase="'sourceLink'">
+                  <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source ↗</a>
+                  <span *ngIf="!row.Hyperlink">—</span>
+                </span>
+
+                <span *ngSwitchCase="'hicDownload'" class="download-cell">
+                  <a [href]="mcoolDownloadLink(row)" download>mcool</a>
+                  <span class="dl-sep">/</span>
+                  <!-- hicVerse republishes every map as .mcool and does not host .hic.
+                       4DN and ENCODE serve their own, so those link out; the rest have
+                       nowhere to point, and say so rather than looking broken. -->
+                  <a
+                    *ngIf="hicSourceLink(row); else hicUnavailable"
+                    [href]="hicSourceLink(row)"
+                    target="_blank" rel="noopener"
+                    title="Hosted by {{ row.Source }} — opens their page"
+                  >hic ↗</a>
+                  <ng-template #hicUnavailable>
+                    <span class="dl-link--pending" title="Not served by hicVerse">hic</span>
+                  </ng-template>
+                </span>
+
                 <a
                   *ngSwitchCase="'subcompDownload'"
                   [href]="subcompDownloadLink(row)"
@@ -302,27 +327,7 @@
               </ng-container>
             </td>
 
-            <td>
-              <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source</a>
-              <span *ngIf="!row.Hyperlink">—</span>
-            </td>
 
-            <td class="download-cell">
-              <a [href]="mcoolDownloadLink(row)" download>mcool</a>
-              <span class="dl-sep">/</span>
-              <!-- hicVerse republishes every map as .mcool and does not host .hic. 4DN
-                   and ENCODE serve their own, so those link out; the rest have nowhere
-                   to point, and say so rather than looking broken. -->
-              <a
-                *ngIf="hicSourceLink(row); else hicUnavailable"
-                [href]="hicSourceLink(row)"
-                target="_blank" rel="noopener"
-                title="Hosted by {{ row.Source }} — opens their page"
-              >hic ↗</a>
-              <ng-template #hicUnavailable>
-                <span class="dl-link--pending" title="Not served by hicVerse">hic</span>
-              </ng-template>
-            </td>
           </tr>
         </tbody>
       </table>
