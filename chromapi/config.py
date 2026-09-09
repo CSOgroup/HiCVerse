@@ -256,13 +256,14 @@ PARQUET_GROUP_SIZE = {
 
 EXPORT_COMPRESSION = "zstd"
 
+# Columns read straight out of a contact shard. band_id and band_bucket are NOT here:
+# release 2 does not store them, and both are `dist // n` — services/common.py's
+# band_expressions() derives them after the scan, so exports still emit them.
 BASE_COLUMNS = [
     "ChromAPI_ID",
     "BinID1",
     "BinID2",
     "dist",
-    "band_id",
-    "band_bucket",
 ]
 
 VALUE_COLUMNS = [

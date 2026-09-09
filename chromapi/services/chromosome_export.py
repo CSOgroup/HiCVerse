@@ -11,7 +11,13 @@ from state import state
 from models.chrom import ChromosomeExportRequest
 from constants.hic import VALUE_COLUMN_DTYPES
 
-from services.common import ensure_state_loaded, grouped_parquet_path, join_uri, validate_chrom
+from services.common import (
+    band_expressions,
+    ensure_state_loaded,
+    grouped_parquet_path,
+    join_uri,
+    validate_chrom,
+)
 from config import (
     PQ_DB,
     JOBS_DIR,
@@ -82,6 +88,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     chromapi_ids = found["ChromAPI_ID"].to_list()
 
     value_cols = list(req.values)
+    # Scan only what the shard has; band_id / band_bucket are derived below.
     columns = BASE_COLUMNS + value_cols
 
     files = get_chrom_parquet_files(resolution, chrom, chromapi_ids)
@@ -132,6 +139,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
                                 )
                 .select(columns)
                 .filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
+                .with_columns(band_expressions())
                 .collect(engine="streaming")
             )
 

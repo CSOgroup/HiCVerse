@@ -17,7 +17,7 @@ from config import (
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import join_uri
+from services.common import band_expressions, join_uri
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
 
@@ -218,12 +218,9 @@ def _prepare_loop_keys(
                 (pl.col("BinID2n") - pl.col("BinID1n")).cast(pl.Int32).alias("dist"),
             ]
         )
-        .with_columns(
-            [
-                (pl.col("dist") // 10).cast(pl.Int32).alias("band_id"),
-                (pl.col("dist") // 100).cast(pl.Int32).alias("band_bucket"),
-            ]
-        )
+        # The same expressions the shard side uses, so the join below is on like for
+        # like — a divisor that drifted between the two would silently match nothing.
+        .with_columns(band_expressions())
         .select(
             [
                 "loopID",
@@ -371,14 +368,18 @@ def query_loops_bedpe_chr_to_chunks(
                         pl.col("BinID1").cast(pl.Int32),
                         pl.col("BinID2").cast(pl.Int32),
                         pl.col("dist").cast(pl.Int32),
-                        pl.col("band_id").cast(pl.Int32),
-                        pl.col("band_bucket").cast(pl.Int32),
                         pl.col("RawCount"),
                         pl.col("BalancedCount"),
                         pl.col("KR_OE"),
                         pl.col("ChromAPI_ID").cast(pl.Int32),
                     ]
                 )
+                # Derived rather than read: release 2's shards carry neither column, and
+                # the loop keys above were built with the same divisors (dist // 10 and
+                # dist // 100), so the join below still matches. Unlike the band clauses
+                # in promoters/pixel_interactions, this predicate is not redundant — it
+                # is what makes one band's chunk a fraction of the shard.
+                .with_columns(band_expressions())
                 .filter(pl.col("band_id") == int(band_id_value))
             )
             # Restrict to the selected sample group (metadata-chosen). None = all samples.
