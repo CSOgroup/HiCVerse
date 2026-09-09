@@ -1,13 +1,23 @@
 import polars as pl
 from state import get_app_state
 
+# Held in M_main because the services join contacts to metadata on it, but never served:
+# it is how the backend addresses a shard, it is derived from
+# lookup_tables/AtlasID_to_chromAPI.json at load, and a caller that stored one would be
+# holding a number that moves whenever the database is rebuilt. AtlasID is the stable
+# public identifier.
+INTERNAL_COLUMNS = ["ChromAPI_ID"]
+
+
 def get_maps_df() -> pl.DataFrame:
     state = get_app_state()
-    
+
     if state.M_main is None:
         raise RuntimeError("Application state not loaded")
-    
-    return state.M_main
+
+    return state.M_main.drop(
+        [c for c in INTERNAL_COLUMNS if c in state.M_main.columns]
+    )
 
 
 def list_maps_service() -> list[dict]:

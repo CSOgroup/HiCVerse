@@ -66,8 +66,13 @@ ALL_SUBMISSION_FIELDS: list[str] = ["AtlasID"] + SUBMISSION_FIELDS + SUBMISSION_
 # dropped. Nothing would have raised: csv.writer is happy to append a short row.
 #
 # Columns a submitter does not provide (CalderRunType, Proc_Start_Data, balanced_group,
-# ChromAPI_ID, NewAtlasID — all assigned during processing) stay blank, which is why they
-# belong here but not in SUBMISSION_FIELDS.
+# NewAtlasID — all assigned during processing) stay blank, which is why they belong here
+# but not in SUBMISSION_FIELDS.
+#
+# ChromAPI_ID is not here at all any more. It is a backend addressing detail assigned by
+# the build, its authority is lookup_tables/AtlasID_to_chromAPI.json, and a curation file
+# carrying a second copy could only ever disagree with it — which the release-2 master
+# did, for all 1040 samples. Dropped from the CSV and from this layout together.
 CURATION_COLUMNS: list[str] = [
     "AtlasID",
     "AtlasEntry",
@@ -100,7 +105,6 @@ CURATION_COLUMNS: list[str] = [
     "RE_type",
     "Proc_Start_Data",
     "balanced_group",
-    "ChromAPI_ID",
     "NewAtlasID",
 ]
 
