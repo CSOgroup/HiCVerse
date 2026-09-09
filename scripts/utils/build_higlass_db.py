@@ -44,10 +44,15 @@ HGAPI = REPO / "hgapi"
 DEF_TS = REPO / "data/release2/higlass_tilesets"
 DEF_MASTER = REPO / "data/release2/metadata/master/MasterTable_full_metadata.csv"
 
-# The path the files appear at inside the higlass-api container. The datafile column
-# is stored verbatim, so this is what must end up in the DB regardless of where the
-# ingest ran.
-CONTAINER_ROOT = "/data"
+# Datafiles are stored RELATIVE to MEDIA_ROOT, exactly as release 1 does
+# ("uploads/x.mcool"). Never absolute.
+#
+# Django resolves a FileField through FileSystemStorage.path(), which calls
+# safe_join(MEDIA_ROOT, name) and raises SuspiciousFileOperation for anything
+# escaping MEDIA_ROOT -- an absolute path included. Django renders that as a bare
+# HTTP 400, so an absolute datafile makes tileset_info return "Bad Request" with no
+# message, while /api/v1/tilesets/ still returns 200 and happily lists the row. The
+# files therefore live under <media root>/mcool and <media root>/beddb.
 
 COORD_SYSTEM = "hg38"
 PROJECT = "HiCVerse_r2"
@@ -172,12 +177,12 @@ def main() -> int:
     con = sqlite3.connect(db)
     host_prefix = str(ts).rstrip("/") + "/"
     n = con.execute(
-        "update tilesets_tileset set datafile = ? || substr(datafile, ?) "
+        "update tilesets_tileset set datafile = substr(datafile, ?) "
         "where datafile like ?",
-        (CONTAINER_ROOT + "/", len(host_prefix) + 1, host_prefix + "%"),
+        (len(host_prefix) + 1, host_prefix + "%"),
     ).rowcount
     con.commit()
-    print(f"rewrote {n} datafile paths to {CONTAINER_ROOT}/...")
+    print(f"rewrote {n} datafile paths to be MEDIA_ROOT-relative")
 
     # Only police rows THIS script owns. Merging into an existing DB is a supported
     # case -- release 1 stores relative `uploads/...` paths, which resolve against
@@ -185,11 +190,11 @@ def main() -> int:
     # fail the merge on rows that were never ours to rewrite.
     bad = con.execute(
         "select count(*) from tilesets_tileset "
-        "where uuid like 'hv2%' and datafile not like ?",
-        (CONTAINER_ROOT + "/%",),
+        "where uuid like 'hv2%' and (datafile like '/%' or datafile like '%..%')"
     ).fetchone()[0]
     if bad:
-        print(f"ERROR: {bad} release-2 rows carry a non-container datafile", file=sys.stderr)
+        print(f"ERROR: {bad} release-2 rows carry an absolute or escaping datafile; "
+              f"Django safe_join rejects those with a bare 400", file=sys.stderr)
         return 2
 
     foreign = con.execute(
@@ -209,10 +214,10 @@ def main() -> int:
                       "mcool_UUID": mu if mu in have else None,
                       "subcomp_UUID": su if su in have else None})
         manifest.append({"AtlasID": aid, "kind": "mcool", "uuid": mu,
-                         "container_path": f"{CONTAINER_ROOT}/mcool/{aid}.mcool",
+                         "media_path": f"mcool/{aid}.mcool",
                          "ingested": mu in have})
         manifest.append({"AtlasID": aid, "kind": "subcomp", "uuid": su,
-                         "container_path": f"{CONTAINER_ROOT}/beddb/{aid}_calder.beddb",
+                         "media_path": f"beddb/{aid}_calder.beddb",
                          "ingested": su in have})
     tdf = pl.DataFrame(table)
     tdf.write_csv(ts / "MasterTable_HiGlassUUIDs.tsv", separator="\t")
