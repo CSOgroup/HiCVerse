@@ -163,6 +163,101 @@ class AppState:
             pl.coalesce("subcomp_UUID", "_derived_subcomp_UUID").alias("subcomp_UUID"),
         ).drop("_derived_mcool_UUID", "_derived_subcomp_UUID")
 
+    # Columns lifted verbatim from the mcool file-attribute table onto the master.
+    # Deliberately short ones: /metadata/fetch_meta serialises the whole master on every
+    # page load (1.75 MB today), and these two add 133 KB. Chromosomes and ChromSizes
+    # would add another 675 KB — a 39% payload increase for reference data a list view
+    # never renders — so they stay in FILE_ATT, in memory, for a per-sample lookup.
+    FILE_ATT_PASSTHROUGH = ("AvailableResolutions", "Normalizations")
+
+    # Everything the master gains here, so the shape does not depend on which release's
+    # table happens to be mounted. Absent inputs give nulls, never a missing key.
+    FILE_ATT_COLUMNS = FILE_ATT_PASSTHROUGH + (
+        "ChromNaming",
+        "nChromosomes",
+        "hasChrY",
+        "hasChrM",
+    )
+
+    def _attach_file_attributes(self, master: pl.DataFrame) -> pl.DataFrame:
+        """Add the mcool's own properties to the master: normalisations and chromosomes.
+
+        These describe the *file*, not the sample, so they were never in the curated
+        master — but they are what tells a user whether a map can be fetched KR-balanced,
+        at which resolutions, and under which chromosome names. Joining them at load keeps
+        the master canonical and lets the file table be regenerated independently.
+
+        Chromosome naming is summarised rather than passed through. `Chromosomes` is a
+        ~250-character list per sample; what a caller acts on is whether the names carry a
+        `chr` prefix and whether chrY / chrM are present. Release 2 is uniformly prefixed
+        (all 1040), which is itself the answer to a release-1 question — some of its
+        inputs were not — and the 73 reharmonised samples are the ones carrying chrM.
+
+        Every column in FILE_ATT_COLUMNS is always added. A missing table, or a release
+        whose table lacks a column, yields nulls, so nothing downstream has to test for a
+        key that may not exist.
+        """
+        att = self.FILE_ATT
+        have = set(att.columns) if att is not None else set()
+
+        if att is None or "AtlasID" not in have:
+            if att is not None:
+                logger.warning(
+                    "mcool file-attribute table has no AtlasID column (%s) — the master "
+                    "gains %s as nulls.", MCOOL_FILE_ATT, ", ".join(self.FILE_ATT_COLUMNS),
+                )
+            return master.with_columns(
+                *(pl.lit(None, dtype=pl.String).alias(c) for c in self.FILE_ATT_PASSTHROUGH),
+                pl.lit(None, dtype=pl.String).alias("ChromNaming"),
+                pl.lit(None, dtype=pl.UInt32).alias("nChromosomes"),
+                pl.lit(None, dtype=pl.Boolean).alias("hasChrY"),
+                pl.lit(None, dtype=pl.Boolean).alias("hasChrM"),
+            )
+
+        passthrough = [c for c in self.FILE_ATT_PASSTHROUGH if c in have]
+        small = att.select(["AtlasID", *passthrough, *(["Chromosomes"] if "Chromosomes" in have else [])])
+
+        if "Chromosomes" in have:
+            chroms = pl.col("Chromosomes").str.split(",")
+            small = small.with_columns(
+                pl.when(pl.col("Chromosomes").str.starts_with("chr"))
+                .then(pl.lit("chr"))
+                .otherwise(pl.lit("plain"))
+                .alias("ChromNaming"),
+                chroms.list.len().alias("nChromosomes"),
+                chroms.list.eval(pl.element().str.strip_prefix("chr") == "Y")
+                .list.any().alias("hasChrY"),
+                chroms.list.eval(pl.element().str.strip_prefix("chr").is_in(["M", "MT"]))
+                .list.any().alias("hasChrM"),
+            ).drop("Chromosomes")
+        else:
+            small = small.with_columns(
+                pl.lit(None, dtype=pl.String).alias("ChromNaming"),
+                pl.lit(None, dtype=pl.UInt32).alias("nChromosomes"),
+                pl.lit(None, dtype=pl.Boolean).alias("hasChrY"),
+                pl.lit(None, dtype=pl.Boolean).alias("hasChrM"),
+            )
+
+        missing = [c for c in self.FILE_ATT_PASSTHROUGH if c not in have]
+        if missing:
+            small = small.with_columns(
+                *(pl.lit(None, dtype=pl.String).alias(c) for c in missing)
+            )
+            logger.info(
+                "mcool file-attribute table has no %s — those columns come through null.",
+                ", ".join(missing),
+            )
+
+        out = master.join(small.select(["AtlasID", *self.FILE_ATT_COLUMNS]),
+                          on="AtlasID", how="left")
+        unmatched = out.filter(pl.col("Normalizations").is_null()).height
+        if unmatched:
+            logger.warning(
+                "%d of %d samples have no row in the mcool file-attribute table (%s).",
+                unmatched, out.height, MCOOL_FILE_ATT,
+            )
+        return out
+
     def load(self):
         self._check_metadata_present()
 
@@ -194,6 +289,8 @@ class AppState:
                 "Set MCOOL_FILE_ATT if it has moved.",
                 MCOOL_FILE_ATT,
             )
+
+        self.M_main = self._attach_file_attributes(self.M_main)
 
         self.BIN_TABLES = {
             res: pl.read_csv(
