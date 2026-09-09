@@ -59,7 +59,20 @@ def _write_fixture_root(root, *, with_mcool_table: bool):
 
 
 @pytest.fixture
-def loaded_state(tmp_path, monkeypatch):
+def restored_state():
+    """Undo whatever load() writes onto the shared AppState singleton.
+
+    Split out of `loaded_state` so tests that call `state.load()` themselves — the ones
+    that need to monkeypatch PQ_DB as well — get the same protection.
+    """
+    snapshot = {k: getattr(state, k) for k in vars(state)}
+    yield state
+    for k, v in snapshot.items():
+        setattr(state, k, v)
+
+
+@pytest.fixture
+def loaded_state(tmp_path, monkeypatch, restored_state):
     """Point `state`'s module-level path constants at a tmp fixture tree, then restore.
 
     `state.py` does `from config import META_MASTER, ...`, so the names to patch live on
@@ -72,12 +85,7 @@ def loaded_state(tmp_path, monkeypatch):
         state.load()
         return state
 
-    # The AppState singleton is shared with every other test in the session; put the
-    # fields load() touches back afterwards so ordering can't matter.
-    snapshot = {k: getattr(state, k) for k in vars(state)}
-    yield _load
-    for k, v in snapshot.items():
-        setattr(state, k, v)
+    return _load
 
 
 def test_load_survives_a_missing_optional_mcool_table(loaded_state):
@@ -113,7 +121,7 @@ def test_load_names_every_missing_metadata_file(tmp_path, monkeypatch):
     for name, value in paths.items():
         monkeypatch.setattr(state_module, name, value)
 
-    paths["META_HIGLASS_UUIDS"].unlink()
+    paths["META_MASTER"].unlink()
     (paths["LOOKUP_DIR"] / "AtlasID_to_chromAPI.json").unlink()
     Path(paths["BIN_TABLES_PATHS"]["50kbp"]).unlink()
 
@@ -121,12 +129,12 @@ def test_load_names_every_missing_metadata_file(tmp_path, monkeypatch):
         state.load()
 
     message = str(excinfo.value)
-    assert "META_HIGLASS_UUIDS" in message
+    assert "META_MASTER" in message
     assert "AtlasID_to_chromAPI.json" in message
     assert "BIN_TABLES[50kbp]" in message
     # The ones still on disk must not be reported as missing.
-    assert "META_MASTER" not in message
     assert "chr_to_prom.json" not in message
+    assert "BIN_TABLES[10kbp]" not in message
 
 
 def test_load_wires_up_lookups_and_derived_fields(loaded_state):
@@ -187,3 +195,145 @@ def test_loops_lazy_loaders_name_the_missing_file(tmp_path, monkeypatch):
 
     with pytest.raises(RuntimeError, match="Master metadata table missing"):
         loops._id_to_atlas()
+
+
+# ---------------------------------------------------------------------------
+# ChromAPI_ID map / contact database agreement
+# ---------------------------------------------------------------------------
+#
+# ChromAPI_ID addresses the parquet shards (`ChromAPI_ID // group_size` picks the file,
+# and services/region.py then filters inside it on the same value), so PQ_DB, the master
+# and lookup_tables/AtlasID_to_chromAPI.json have to be swapped together at a release
+# cutover. Getting it wrong never raises on its own: a valid shard opens, rows with that
+# ID are found, metadata joins on, and one sample's contacts come back under another
+# sample's name. state.load() refuses to start instead.
+
+def _write_probe_shard(root, chromapi_ids):
+    """Write the shard state._probe_id_shard() reads (100kbp / chr22 / group_000)."""
+    shard_dir = root / "100kbp" / "chr22"
+    shard_dir.mkdir(parents=True)
+    pl.DataFrame({
+        "BinID1": [0] * len(chromapi_ids),
+        "BinID2": [0] * len(chromapi_ids),
+        "ChromAPI_ID": list(chromapi_ids),
+    }).write_parquet(shard_dir / "group_000.parquet")
+    return root
+
+
+def test_load_survives_without_a_contact_database(loaded_state):
+    """Dataless is not a mismatch — the whole suite (and CI) runs with no PQ_DB.
+
+    An unreadable shard means the check could not run, which says nothing about whether
+    the map is right. Only a shard that was read and disagreed is evidence.
+    """
+    s = loaded_state(with_mcool_table=True)
+
+    assert s.SAMPLE_TO_ID == {"SCA1": 0, "SCA2": 1}
+
+
+def test_load_refuses_a_map_that_disagrees_with_the_shards(tmp_path, monkeypatch):
+    """The release-swap guard: the shard holds ID 0, the map assigns it 0 and 1."""
+    import config
+
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+    monkeypatch.setattr(
+        config, "PQ_DB", _write_probe_shard(tmp_path / "pq_db", [0]),
+    )
+
+    with pytest.raises(RuntimeError) as excinfo:
+        state.load()
+
+    message = str(excinfo.value)
+    assert "1 only in the map" in message
+    assert "group_000.parquet" in message
+
+
+def test_load_accepts_a_map_that_matches_the_shards(tmp_path, monkeypatch, restored_state):
+    import config
+
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+    monkeypatch.setattr(
+        config, "PQ_DB", _write_probe_shard(tmp_path / "pq_db", [0, 1]),
+    )
+
+    state.load()
+
+    assert state.SAMPLE_TO_ID == {"SCA1": 0, "SCA2": 1}
+
+
+def test_load_refuses_a_master_sample_with_no_chromapi_id(tmp_path, monkeypatch):
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    (paths["LOOKUP_DIR"] / "AtlasID_to_chromAPI.json").write_text(json.dumps({"SCA1": 0}))
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    with pytest.raises(RuntimeError, match="have no ChromAPI_ID"):
+        state.load()
+
+
+def test_load_refuses_two_samples_sharing_a_chromapi_id(tmp_path, monkeypatch):
+    """Inverting SAMPLE_TO_ID hides a collision — one sample silently takes the other's."""
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    (paths["LOOKUP_DIR"] / "AtlasID_to_chromAPI.json").write_text(
+        json.dumps({"SCA1": 0, "SCA2": 0})
+    )
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    with pytest.raises(RuntimeError) as excinfo:
+        state.load()
+
+    assert "assigned to more than one sample" in str(excinfo.value)
+    assert "0 -> SCA1 / SCA2" in str(excinfo.value)
+
+
+# ---------------------------------------------------------------------------
+# HiGlass tileset uids
+# ---------------------------------------------------------------------------
+
+def test_higlass_uids_are_derived_from_the_atlas_id(loaded_state):
+    """Release 2's uids are computed, so the table is an override rather than the source.
+
+    The scheme has to stay byte-identical to uid_for() in scripts/utils/build_higlass_db.py
+    — that is what named the tilesets in the HiGlass sqlite, and a drift here would send
+    the viewer to uids that do not exist.
+    """
+    s = loaded_state(with_mcool_table=True)
+
+    assert s._derive_higlass_uid("m", "SCA00001") == "hv2m_SCA00001_1a3226db"
+    assert s._derive_higlass_uid("s", "SCA00001") == "hv2s_SCA00001_e36c7167"
+
+
+def test_a_uuid_table_overrides_the_derived_uids(loaded_state):
+    """Release 1's slugids are not derivable, so a table value wins where there is one."""
+    s = loaded_state(with_mcool_table=True)
+
+    row = s.M_main.filter(pl.col("AtlasID") == "SCA1")
+    assert row["mcool_UUID"].item() == "uuid-a"
+    assert row["subcomp_UUID"].item() == "uuid-b"
+
+
+def test_load_derives_uids_when_the_uuid_table_is_gone(tmp_path, monkeypatch, restored_state):
+    """The end state: once release 1 retires, the file can simply be deleted."""
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    paths["META_HIGLASS_UUIDS"].unlink()
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    state.load()
+
+    row = state.M_main.filter(pl.col("AtlasID") == "SCA1")
+    assert row["mcool_UUID"].item() == state._derive_higlass_uid("m", "SCA1")
+    assert row["subcomp_UUID"].item() == state._derive_higlass_uid("s", "SCA1")
+
+
+def test_uuid_table_rows_for_unknown_samples_do_not_add_rows(loaded_state, tmp_path):
+    """A left join, not an inner or outer one — the master decides the sample set."""
+    s = loaded_state(with_mcool_table=True)
+
+    assert s.M_main.height == 2
+    assert s.M_main["AtlasID"].to_list() == ["SCA1", "SCA2"]

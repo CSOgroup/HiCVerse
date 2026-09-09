@@ -196,10 +196,14 @@ def query_anchor_neighborhood(
     if USE_S3:
         paths = sorted({str(group_path(resolution, chrom, cid)) for cid in chromapi_ids})
     else:
+        # Path(), not the bare return value: group_path() -> grouped_parquet_path()
+        # returns a *str* in both branches, so `.exists()` on it raised
+        # AttributeError and 500'd every local-mode pixel query. Same class as the
+        # _chrom_path() string-return bug (8018fd5).
         paths = sorted({
-            str(p)
+            p
             for cid in chromapi_ids
-            if (p := group_path(resolution, chrom, cid)).exists()
+            if Path(p := group_path(resolution, chrom, cid)).exists()
         })
 
     if not paths:
