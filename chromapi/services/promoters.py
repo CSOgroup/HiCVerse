@@ -22,7 +22,8 @@ from services.common import (
     join_uri,
     parse_samples,
     parse_allowed_columns,
-    get_band_ids_for_distance,
+    band_expressions,
+    validate_max_bin_distance,
     grouped_parquet_path,
 )
 from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
@@ -86,7 +87,7 @@ def query_promoter_contacts(
         raise HTTPException(404, f"Unknown samples: {', '.join(missing[:10])}")
 
     chromapi_ids = [int(sample_to_id[s]) for s in sample_list]
-    allowed_band_ids = get_band_ids_for_distance(max_bin_distance)
+    validate_max_bin_distance(max_bin_distance)
 
     
     # Local filesystem: keep only existing parquet groups.
@@ -156,14 +157,18 @@ def query_promoter_contacts(
             storage_options=POLARS_S3_OPTIONS if USE_S3 else None,
         )
         .filter(
+            # No band_id predicate: `band_id` is `dist // 10`, so `dist <= max_bin_distance`
+            # already implies `band_id <= max_bin_distance` — the band clause that used to
+            # sit here selected nothing extra. It also read a stored column that release 2
+            # does not have, which made this query fail outright against db_parquet_v2.
             pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & pl.col("band_id").is_in(allowed_band_ids)
             & (pl.col("dist") <= max_bin_distance)
             & (
                 pl.col("BinID1").is_in(prom_bins)
                 | pl.col("BinID2").is_in(prom_bins)
             )
         )
+        .with_columns(band_expressions())
         .select(scan_cols)  # column pruning happens here
         .join(meta_lf, on="ChromAPI_ID", how="left")
         .join(bins1_lf, on="BinID1", how="left")

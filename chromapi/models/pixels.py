@@ -22,15 +22,14 @@ class PixelNeighborhoodRequest(BaseModel):
     #
     # Was le=1_000_000, which is meaningless as a distance — the largest hg38 chromosome
     # is ~24,900 bins at 10kbp, so nothing beyond that can match — and actively harmful:
-    # services.pixel_interactions.get_band_ids_for_distance materialises
-    # list(range(max_bin_distance + 1)) and passes it to an is_in predicate, so a single
-    # ~40-byte request built a million-element list, on an endpoint that allows 20
-    # concurrent callers. 25_000 covers any real anchor query on any chromosome.
+    # the query used to materialise list(range(max_bin_distance + 1)) as a band-id
+    # allow-list and pass it to an is_in predicate, so a single ~40-byte request built a
+    # million-element list, on an endpoint that allows 20 concurrent callers. 25_000
+    # covers any real anchor query on any chromosome.
     #
-    # The band list stays a superset of the true band ids (band_id = dist // BAND_BINS)
-    # on purpose: services/region.py:232 records that the API cannot assume which
-    # BAND_BINS a shard was written with, and narrowing it is how the 50kbp truncation
-    # bug happened. `dist <= max_bin_distance` is what actually filters.
+    # That allow-list is gone: `band_id` is `dist // 10`, so `dist <= max_bin_distance`
+    # already implied it and was doing the filtering on its own. The cap stays as a bound
+    # on the window a caller can ask for.
     max_bin_distance: int = Field(10, ge=0, le=25_000)
 
 

@@ -17,7 +17,7 @@ from config import (
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import join_uri, grouped_parquet_path
+from services.common import band_expressions, join_uri, grouped_parquet_path
 
 GROUP_SIZES = {
     "10kbp": 50,
@@ -244,6 +244,10 @@ def _scan_region_data(
             # a pruning hint that depends on an unversioned encoding convention is not
             # safe to apply. Reinstate only if band_id is versioned or guaranteed.
         )
+        # Derived, not read: release 2's shards do not store these columns at all, and
+        # release 1's store two different divisors under one name. band_expressions()
+        # fixes it at dist // 10 for every release. See services/common.py.
+        .with_columns(band_expressions())
         .select([
             "BinID1",
             "BinID2",

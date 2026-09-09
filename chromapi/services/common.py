@@ -130,10 +130,43 @@ def parse_allowed_columns(
     return cols
 
 
-def get_band_ids_for_distance(max_bin_distance: int) -> list[int]:
+def validate_max_bin_distance(max_bin_distance: int) -> int:
+    """Return `max_bin_distance`, or raise 400 if it is negative.
+
+    The request models already bound it (ge=0), but the services are also called from the
+    Celery worker, which builds its arguments in Python rather than through FastAPI.
+    """
     if max_bin_distance < 0:
         raise HTTPException(400, "max_bin_distance must be >= 0")
-    return list(range(max_bin_distance + 1))
+    return max_bin_distance
+
+
+def get_band_ids_for_distance(max_bin_distance: int) -> list[int]:
+    return list(range(validate_max_bin_distance(max_bin_distance) + 1))
+
+
+# Diagonal-band buckets, derived from `dist`. Release 1's shards carry them as stored
+# columns; release 2's do not — merge_to_pq.py stopped writing them, since they are a
+# pure function of a column that is already there.
+#
+# Reading them was never safe anyway. The divisor is not recorded in the file: release 1's
+# 50kbp plane was written with dist // 5 while every other plane used dist // 10, so a
+# query that trusted the stored value was reading two different encodings under one name
+# (see the note in region.py's _scan_region_data). Deriving here fixes the divisor in one
+# place and makes the same code work against either release's schema.
+BAND_ID_BINS = 10
+BAND_BUCKET_BINS = 100
+
+
+def band_expressions() -> list[Any]:
+    """`band_id` and `band_bucket` as expressions over `dist`.
+
+    Apply after the filter, before any select that names them.
+    """
+    return [
+        (pl.col("dist") // BAND_ID_BINS).cast(pl.Int32).alias("band_id"),
+        (pl.col("dist") // BAND_BUCKET_BINS).cast(pl.Int32).alias("band_bucket"),
+    ]
 
 
 # Chromosome names are interpolated into filesystem paths ({SUB_PQ}/{res}/{chrom}.parquet,
