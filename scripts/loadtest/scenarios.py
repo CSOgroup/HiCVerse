@@ -25,7 +25,7 @@ REGION_SWEEP_BP: dict[str, list[int]] = {
 COHORT_TARGETS = [5, 25, 100, 300, 600]
 
 # Metadata fields usable as single-field cohort filters.
-COHORT_FIELDS = ["AtlasCellLineage", "DiseaseType", "AtlasSampleType", "AtlasOrgan"]
+COHORT_FIELDS = ["AtlasCellLineage", "DiseaseType", "AtlasSampleType", "AtlasTissue"]
 
 MAX_GROUP_SAMPLES = 600  # mirrors chromapi/services/common.py
 

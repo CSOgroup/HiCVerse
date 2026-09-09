@@ -31,6 +31,9 @@ class PromoterContactRecord(PassthroughModel):
 class PromoterProfileRecord(PassthroughModel):
     relative_bin: int
     target_bin: int | None = None
+    # Declared so it appears in the OpenAPI schema; PassthroughModel would
+    # serialise it either way, which is how it can be present and invisible.
+    target_chrom: str | None = None
     target_start: int | None = None
     target_end: int | None = None
     median_KR_OE: float | None = None
@@ -54,6 +57,9 @@ class PromoterHeatmapRecord(PassthroughModel):
     """One per-sample, per-bin log2 KR_OE cell, plus passthrough metadata columns."""
     AtlasID: str
     target_bin: int | None = None
+    # Declared so it appears in the OpenAPI schema; PassthroughModel would
+    # serialise it either way, which is how it can be present and invisible.
+    target_chrom: str | None = None
     target_start: int | None = None
     target_end: int | None = None
     relative_bin: int

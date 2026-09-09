@@ -459,7 +459,14 @@ def aggregate_region_contacts(
     return (
         df
         .filter(pl.col(value_col) > 0)
-        .group_by(["start1", "end1", "start2", "end2", "dist"])
+        # Grouped on the BinIDs and chromosomes as well as the coordinates. The rows are
+        # one bin pair each, and they were carrying start/end only: no chrom (so a row
+        # could not say which chromosome it was on — the caller had to read it off the
+        # envelope) and no BinID (so the aggregate could not be joined to a per-sample
+        # slice or an export of the same region). Both are constant within a group, so
+        # grouping by them changes no row and no value.
+        .group_by(["BinID1", "BinID2", "chrom1", "chrom2",
+                   "start1", "end1", "start2", "end2", "dist"])
         .agg([
             pl.col(value_col).median().alias("median_value"),
             pl.col(value_col).count().alias("n_contacts"),

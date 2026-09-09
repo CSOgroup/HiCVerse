@@ -62,9 +62,12 @@ CHROMS = [f"chr{i}" for i in range(1, 23)] + ["chrX"]
 # Annotation carried in samples.tsv. The wide matrices are one column per sample, so the
 # sample *is* the column and its metadata belongs in a sidecar -- release 1 repeated
 # AtlasCellLineage on all ~390M long rows, which is the same fact 390 million times.
+# No ChromAPI_ID: it is a backend shard address, not metadata, and it is gone from the
+# master — its authority is lookup_tables/AtlasID_to_chromAPI.json. AtlasID is the
+# identifier a sidecar should carry, and the one this extraction keys on anyway.
 ANNOT_COLUMNS = [
-    "AtlasID", "ChromAPI_ID", "AtlasEntry", "AtlasCellLineage", "AtlasCellType",
-    "AtlasTissue", "AtlasOrgan", "AtlasSampleType", "DiseaseType", "CancerType",
+    "AtlasID", "AtlasEntry", "AtlasCellLineage", "AtlasCellType",
+    "AtlasTissue", "AtlasSampleType", "DiseaseType", "CancerType",
     "Source", "total_cis_contacts",
 ]
 
@@ -167,7 +170,7 @@ def build_samples_table(args) -> "pl.DataFrame":
     m = pl.read_csv(args.master, infer_schema_length=5000)
     have = [c for c in ANNOT_COLUMNS if c in m.columns]
     missing = [c for c in ANNOT_COLUMNS if c not in m.columns]
-    if "AtlasID" in missing or "ChromAPI_ID" in missing:
+    if "AtlasID" in missing:
         raise SystemExit(f"master lacks required columns: {missing}")
     if missing:
         print(f"  note: master lacks {missing}; omitted from samples.tsv")

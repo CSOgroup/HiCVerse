@@ -186,15 +186,36 @@ def test_loops_lazy_loaders_name_the_missing_file(tmp_path, monkeypatch):
 
     missing = tmp_path / "absent"
     monkeypatch.setattr(loops, "BIN_TABLES_PATHS", {"10kbp": str(missing / "bins.tsv")})
-    monkeypatch.setattr(loops, "META_MASTER", str(missing / "master.csv"))
+    # _id_to_atlas() reads the id map, not the master: the master's own ChromAPI_ID
+    # column was stale and is gone, and the map is what the shards are addressed by.
+    monkeypatch.setattr(loops, "LOOKUP_DIR", missing)
     monkeypatch.setattr(loops, "_BIN_TABLES", {})
     monkeypatch.setattr(loops, "_ID_TO_ATLAS", None)
 
     with pytest.raises(RuntimeError, match="Bin table missing"):
         loops._bin_table("10kbp")
 
-    with pytest.raises(RuntimeError, match="Master metadata table missing"):
+    with pytest.raises(RuntimeError, match="ChromAPI_ID map missing"):
         loops._id_to_atlas()
+
+
+def test_loops_id_map_matches_the_lookup_table(tmp_path, monkeypatch):
+    """The worker's reverse map must be the inverse of the map the API addresses with.
+
+    services/loops.py used to build this from the master's ChromAPI_ID column, which
+    disagreed with lookup_tables/AtlasID_to_chromAPI.json for all 1040 release-2 samples.
+    Both directions of the same export job now come from the one file — tasks.py takes
+    AtlasID -> ChromAPI_ID from state.SAMPLE_TO_ID, and this is its inverse.
+    """
+    import services.loops as loops
+
+    lookups = tmp_path / "lookup_tables"
+    lookups.mkdir(parents=True)
+    (lookups / "AtlasID_to_chromAPI.json").write_text(json.dumps({"SCA1": 1400, "SCA2": 0}))
+    monkeypatch.setattr(loops, "LOOKUP_DIR", lookups)
+    monkeypatch.setattr(loops, "_ID_TO_ATLAS", None)
+
+    assert loops._id_to_atlas() == {1400: "SCA1", 0: "SCA2"}
 
 
 # ---------------------------------------------------------------------------

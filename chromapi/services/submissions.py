@@ -155,7 +155,7 @@ def _csv_safe(value: str) -> str:
 
 
 def _append_to_curation(fields: dict) -> None:
-    """Append one row to the curation CSV, matching its 26-column header exactly.
+    """Append one row to the curation CSV, matching its 27-column header exactly.
 
     Only the columns a submitter provides are written; pipeline-computed columns
     (ChromAPI_ID, CalderRunType, balanced_group, Proc_Start_Data) are left blank and

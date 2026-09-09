@@ -10,6 +10,12 @@ from models.common import PassthroughModel
 
 # ---- regions/compare_groups ------------------------------------------------------
 class RegionContactRecord(PassthroughModel):
+    # BinID1/BinID2 are declared, not merely passed through: PassthroughModel serialises
+    # undeclared fields, so they reached the payload but were invisible in
+    # /api/openapi.json — a client generated from the schema would not know the
+    # identifiers exist.
+    BinID1: int | None = None
+    BinID2: int | None = None
     chrom1: str | None = None
     start1: int | None = None
     end1: int | None = None
@@ -25,11 +31,32 @@ class RegionContactRecord(PassthroughModel):
     AtlasCellLineage: str | None = None
 
 
+class RegionAggregateRecord(PassthroughModel):
+    """One bin pair of a /regions/compare_groups aggregate.
+
+    Separate from RegionContactRecord, which describes a per-sample contact row: this one
+    has no AtlasID or raw counts, and carries n_contacts / n_samples / log2_median that
+    the record model never had. They were sharing a model that matched neither.
+    """
+    BinID1: int | None = None
+    BinID2: int | None = None
+    chrom1: str | None = None
+    start1: int | None = None
+    end1: int | None = None
+    chrom2: str | None = None
+    start2: int | None = None
+    end2: int | None = None
+    dist: int | None = None
+    n_contacts: int | None = None
+    n_samples: int | None = None
+    log2_median: float | None = None
+
+
 class RegionGroup(PassthroughModel):
     label: str
     n_samples: int
     filters: dict[str, str | None]
-    data: list[RegionContactRecord]
+    data: list[RegionAggregateRecord]
 
 
 class RegionCompareResponse(PassthroughModel):

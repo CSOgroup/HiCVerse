@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from typing import Literal
 
 from config import (
-    META_MASTER,
+    LOOKUP_DIR,
     PQ_DB,
     BIN_TABLES_PATHS,
     USE_S3,
@@ -66,22 +66,28 @@ def _bin_table(resolution: str) -> pl.DataFrame:
 
 
 def _id_to_atlas() -> dict[int, str]:
-    """ChromAPI_ID -> AtlasID, read once from the master table and cached."""
+    """ChromAPI_ID -> AtlasID, read once from the id map and cached.
+
+    From lookup_tables/AtlasID_to_chromAPI.json, not from the master: the master used to
+    carry a ChromAPI_ID column of its own and it was stale, disagreeing with the map for
+    all 1040 release-2 samples. The map is the addressing scheme — the same file
+    state.SAMPLE_TO_ID and tasks._resolve_chromapi_ids() use for the forward direction of
+    this very job — so the two directions cannot disagree. The master's copy is gone.
+
+    Read here rather than taken from state.BIN_TABLES-style app state for the reason at
+    the top of this module: this runs in the Celery worker, where reading the small file
+    directly is simpler than depending on app startup order.
+    """
     global _ID_TO_ATLAS
     if _ID_TO_ATLAS is None:
-        path = Path(META_MASTER)
+        path = Path(LOOKUP_DIR) / "AtlasID_to_chromAPI.json"
         if not path.exists():
             raise RuntimeError(
-                f"Master metadata table missing: {path}. "
+                f"AtlasID -> ChromAPI_ID map missing: {path}. "
                 "Set META_DIR to the tree that holds it."
             )
-        m_df = pl.read_csv(path, has_header=True)
-        _ID_TO_ATLAS = dict(
-            zip(
-                m_df["ChromAPI_ID"].cast(pl.Int64).to_list(),
-                m_df["AtlasID"].to_list(),
-            )
-        )
+        with open(path, encoding="utf-8") as f:
+            _ID_TO_ATLAS = {int(v): k for k, v in json.load(f).items()}
     return _ID_TO_ATLAS
 
 
