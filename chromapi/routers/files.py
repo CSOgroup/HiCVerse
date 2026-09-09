@@ -44,7 +44,11 @@ S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 # archive is a metadata column, not a directory), and existence is a HEAD rather than a
 # bucket scan. AtlasEntry is still what the *user* sees — it is the download filename and
 # a manifest field — it is just no longer how the object is found.
-MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX", "cold/mcool_id/")
+#
+# cold/v2/ holds release 2: 1040 .mcool under mcool/ and 1040 subcompartment .bed.gz
+# under subcomp/, every one byte-size-identical to the NAS copy HiGlass serves. Release
+# 1's cold/mcool/{4DN,ENCODE,NCBI,other}/ stays until release 1 retires; nothing reads it.
+MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX", "cold/v2/mcool/")
 
 # Bounded fan-out for the per-sample HEADs a manifest needs. Manifests are capped at
 # MAX_MANIFEST_FILES, and these are metadata round trips, so a small pool covers it.
