@@ -138,8 +138,24 @@ def _return_table(
 
 @router.get(
     "/tables/{res}",
-    summary="Download or stream bin table",
-    description="Download a bin table as parquet/TSV, or stream it as NDJSON.",
+    summary="Download or stream the canonical bin table",
+    description=(
+        "The bin definitions every BinID in this API indexes: `BinID, chrom, start, "
+        "end`. Available as parquet (default), `tsv`, or streamed `ndjson`.\n\n"
+        "**You should not need this to read a response.** Every endpoint that returns a "
+        "BinID also returns its `chrom`/`start`/`end`. It is here for the reverse "
+        "direction: constructing a BinID yourself, or joining a hicVerse export to your "
+        "own binned data.\n\n"
+        "**Do not reconstruct BinIDs arithmetically.** They are not "
+        "`floor(position / resolution)` plus a chromosome offset, for two reasons:\n\n"
+        "- chrY and chrM are absent from all three tables.\n"
+        "- The final, partial bin of each chromosome is *kept* at 10kbp and 100kbp and "
+        "*trimmed* at 50kbp. So the rule you infer at one resolution is wrong at "
+        "another: at 50kbp a computed ID drifts by one bin per chromosome, reaching 22 "
+        "bins (1.1 Mb) by chrX — and every drifted ID is still a valid ID, so nothing "
+        "errors.\n\n"
+        "Sizes: 303,114 bins at 10kbp, 60,607 at 50kbp, 30,321 at 100kbp (hg38)."
+    ),
 )
 async def fetch_bin_table(
     res: Resolution,

@@ -411,6 +411,13 @@ def query_loops_bedpe_chr_to_chunks(
                 .join(bin2_coords, on="BinID2", how="left")
                 .select(
                     [
+                        # BinIDs kept, not dropped: this export was joining them to
+                        # coordinates and then discarding the keys, so its output could
+                        # not be joined back to a chromosome export or a BinID-keyed
+                        # analysis — and re-deriving them is the unsafe operation
+                        # (services/common.attach_bin_loci).
+                        "BinID1",
+                        "BinID2",
                         "chrom1",
                         "start1",
                         "end1",

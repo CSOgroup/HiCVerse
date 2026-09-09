@@ -10,6 +10,7 @@ import polars as pl
 from fastapi import HTTPException
 
 from state import state
+from services.common import attach_bin_loci
 from services.pixel_interactions import (
     ensure_metadata_loaded,
     load_bins,
@@ -56,7 +57,7 @@ def query_l1intact_contact_profile(
     if contacts.is_empty():
         return contacts
 
-    return (
+    profile = (
         contacts
         .with_columns([
             pl.when(pl.col("BinID1") == anchor_bin)
@@ -82,4 +83,19 @@ def query_l1intact_contact_profile(
             pl.lit(anchor_bin).alias("anchor_bin"),
         ])
         .sort("relative_bin")
+    )
+
+    # This response used to be the one place that returned nothing but BinIDs —
+    # target_bin, anchor_bin and relative_bin, with no coordinate at any level — so a
+    # caller could not say where a point on the profile was without the bin table, and
+    # the bin table is not reconstructable (see services/common.attach_bin_loci).
+    # Both bins get coordinates: the target because it moves along the profile, and the
+    # anchor because the element's own locus is what a reader needs to place the profile.
+    profile = attach_bin_loci(
+        profile, "10kbp",
+        on="target_bin", chrom="target_chrom", start="target_start", end="target_end",
+    )
+    return attach_bin_loci(
+        profile, "10kbp",
+        on="anchor_bin", chrom="anchor_chrom", start="anchor_start", end="anchor_end",
     )

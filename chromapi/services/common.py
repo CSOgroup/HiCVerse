@@ -158,6 +158,45 @@ BAND_ID_BINS = 10
 BAND_BUCKET_BINS = 100
 
 
+def bin_table(resolution: str) -> pl.DataFrame:
+    """The canonical bin table for a resolution, from memory.
+
+    Loaded once by state.load() from META_DIR/bin_tables/bins_{res}.tsv. Columns:
+    BinID, chrom, start, end.
+    """
+    ensure_metadata_loaded()
+    if resolution not in state.BIN_TABLES:
+        raise HTTPException(400, f"Unsupported resolution: {resolution}")
+    return state.BIN_TABLES[resolution]
+
+
+def attach_bin_loci(
+    df: pl.DataFrame,
+    resolution: str,
+    *,
+    on: str,
+    chrom: str,
+    start: str,
+    end: str,
+) -> pl.DataFrame:
+    """Left-join chrom/start/end onto a column of BinIDs, under the given names.
+
+    Every response that names a bin should carry both spellings of it, because a BinID
+    alone is not resolvable by the caller. The bin tables are not what an outsider would
+    reconstruct: chrY and chrM are absent from all three, and the final partial bin of
+    each chromosome is kept at 10kbp and 100kbp but trimmed at 50kbp. So a consumer who
+    works the rule out at one resolution and applies it at 50kbp drifts by one bin per
+    chromosome — 22 bins, 1.1 Mb, by chrX — silently, because every ID still looks valid.
+
+    `on` is not dropped: a caller that wants to join our output back to a BinID-keyed
+    analysis needs it, and stripping it is the mirror image of the same problem.
+    """
+    bins = bin_table(resolution).rename(
+        {"BinID": on, "chrom": chrom, "start": start, "end": end}
+    )
+    return df.join(bins, on=on, how="left")
+
+
 def band_expressions() -> list[Any]:
     """`band_id` and `band_bucket` as expressions over `dist`.
 

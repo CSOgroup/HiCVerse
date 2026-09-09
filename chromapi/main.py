@@ -46,6 +46,10 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     openapi_tags=[
         {"name": "metadata", "description": "Dataset metadata and filtering"},
+        {"name": "bins", "description":
+            "The canonical bin tables BinIDs index. Responses already carry "
+            "chrom/start/end, so these are for building BinIDs yourself — note they are "
+            "not reproducible by arithmetic."},
         {"name": "annotations", "description": "Reference annotations (genes, cytobands)"},
         {"name": "files", "description": "Download Hi-C files (.mcool, .hic)"},
         {"name": "exports", "description": "Export chromosome contact maps and pixel/loop contacts"},

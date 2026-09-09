@@ -240,11 +240,20 @@ def query_promoter_contact_profile(
             .then(pl.col("end2"))
             .otherwise(pl.col("end1"))
             .alias("target_end"),
+
+            # The chromosome came along with start/end in the same join and was simply
+            # not selected, which left the response giving an interval without saying
+            # which chromosome it was on — resolvable only by re-deriving it from the
+            # gene. Free to carry: same pick, same row.
+            pl.when(pl.col("BinID1").is_in(prom_bins))
+            .then(pl.col("chrom2"))
+            .otherwise(pl.col("chrom1"))
+            .alias("target_chrom"),
         ])
         .with_columns([
             (pl.col("target_bin") - prom_bin).alias("relative_bin"),
         ])
-        .group_by(["target_bin", "target_start", "target_end", "relative_bin"])
+        .group_by(["target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
         .agg([
             pl.col("KR_OE").median().alias("median_KR_OE"),
             pl.col("KR_OE").count().alias("n_contacts"),
@@ -313,11 +322,18 @@ def query_promoter_sample_heatmap(
             .then(pl.col("end2"))
             .otherwise(pl.col("end1"))
             .alias("target_end"),
+
+            # Same as the profile above: chrom rides along in the join already, and
+            # without it the response gives an interval with no chromosome.
+            pl.when(pl.col("BinID1").is_in(prom_bins))
+            .then(pl.col("chrom2"))
+            .otherwise(pl.col("chrom1"))
+            .alias("target_chrom"),
         ])
         .with_columns([
             (pl.col("target_bin") - prom_bin).alias("relative_bin"),
         ])
-        .group_by(["AtlasID", "target_bin", "target_start", "target_end", "relative_bin"])
+        .group_by(["AtlasID", "target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
         .agg([
             pl.col(value_col).median().alias(value_col),
         ])

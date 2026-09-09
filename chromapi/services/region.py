@@ -386,6 +386,12 @@ def query_region_contacts(
 
     if format == "long":
         return df.select([
+            # BinIDs stay in the long form. They were dropped here while the wide form
+            # kept them, so the default response could not be joined back to a
+            # chromosome export or to any BinID-keyed analysis without re-deriving the
+            # bins — and they are not derivable (services/common.attach_bin_loci).
+            "BinID1",
+            "BinID2",
             "chrom1",
             "start1",
             "end1",

@@ -54,6 +54,9 @@ class AppState:
         # Frontend helpers
         self.PROMOTER_GENES: list[str] = []
 
+        # How many master rows shipped a ChromAPI_ID that disagreed with the id map.
+        self._stale_chromapi_ids = 0
+
     def _check_metadata_present(self):
         """Fail with one message naming every missing file, before any of them is read.
 
@@ -334,6 +337,8 @@ class AppState:
         self.ID_TO_SAMPLE = {
             v: k for k, v in self.SAMPLE_TO_ID.items()
         }
+
+        self.M_main = self._derive_chromapi_ids(self.M_main)
         
         with open(
                 LOOKUP_DIR / "l1CHARITEintact_lookup_10kbp.json",
@@ -347,6 +352,44 @@ class AppState:
         )
 
         self._check_id_map_consistency()
+
+    def _derive_chromapi_ids(self, master: pl.DataFrame) -> pl.DataFrame:
+        """Take ChromAPI_ID from the id map, overwriting whatever the master shipped.
+
+        The master carries a ChromAPI_ID column of its own, and in release 2 it was stale:
+        a sequential 0..1041 numbering, while the shards are addressed by the id map's
+        lineage-ordered 0..4400. They disagreed for all 1040 samples.
+
+        Every service that names a sample joins metadata onto contacts on this column
+        (services/region.py:get_meta_small, and the meta_lf frames in promoters.py,
+        pixel_interactions.py and chromosome_export.py). With two numberings that overlap
+        in range but mean different things, that join does not fail — it matches the
+        wrong row. Measured before this fix: asking for SCA00002, SCA00003, SCA00006 and
+        SCA00007 returned contacts labelled SCA00001, SCA00002, SCA00415 and SCA01022,
+        and 772 of the 1040 samples had a real id inside the stale column's range, so
+        three quarters of the atlas could come back under another sample's name.
+
+        Deriving it here rather than repairing the CSV is the same argument as the HiGlass
+        uids: a column that is a copy of the id map is a column that can drift from it,
+        and nothing downstream would notice. Now there is one source, and the CSV's own
+        value is inert.
+
+        _check_id_map_consistency() reports the disagreement so a stale master is visible
+        rather than silently corrected.
+        """
+        if not self.SAMPLE_TO_ID or master is None:
+            return master
+
+        derived = pl.Series(
+            "ChromAPI_ID",
+            [self.SAMPLE_TO_ID.get(a) for a in master["AtlasID"].to_list()],
+            dtype=pl.Int64,
+        )
+        if "ChromAPI_ID" in master.columns:
+            self._stale_chromapi_ids = int(
+                (master["ChromAPI_ID"].cast(pl.Int64) != derived).sum()
+            )
+        return master.with_columns(derived)
 
     def _check_id_map_consistency(self):
         """Refuse to serve a master / id-map / PQ_DB combination that disagrees.
@@ -376,6 +419,19 @@ class AppState:
         from services.common import grouped_parquet_path, join_uri
 
         problems: list[str] = []
+
+        stale = getattr(self, "_stale_chromapi_ids", 0)
+        if stale:
+            # Not fatal: _derive_chromapi_ids() has already replaced the column, so the
+            # joins are correct. Logged loudly because a master this far out of step is a
+            # sign the CSV was regenerated without its ids, and the next thing to read it
+            # directly — a script, a notebook — will not have this correction.
+            logger.warning(
+                "%d of %d master rows carried a ChromAPI_ID that disagrees with %s. "
+                "The id map wins; the master's column is ignored. Regenerate the master "
+                "from the map, or drop the column.",
+                stale, self.M_main.height, LOOKUP_DIR / "AtlasID_to_chromAPI.json",
+            )
 
         master_ids = set(self.M_main["AtlasID"].to_list())
         unmapped = sorted(master_ids - set(self.SAMPLE_TO_ID))

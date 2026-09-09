@@ -337,3 +337,50 @@ def test_uuid_table_rows_for_unknown_samples_do_not_add_rows(loaded_state, tmp_p
 
     assert s.M_main.height == 2
     assert s.M_main["AtlasID"].to_list() == ["SCA1", "SCA2"]
+
+
+# ---------------------------------------------------------------------------
+# ChromAPI_ID comes from the id map, not the master
+# ---------------------------------------------------------------------------
+
+def test_master_chromapi_id_is_overwritten_from_the_id_map(tmp_path, monkeypatch, restored_state):
+    """The master ships a ChromAPI_ID column, and in release 2 it was stale.
+
+    It held a sequential 0..1041 numbering while the shards are addressed by the id map's
+    lineage-ordered 0..4400. Every service that names a sample joins metadata onto
+    contacts on this column, so two numberings that overlap in range but mean different
+    things do not fail the join — they match the wrong row. Asking for four samples
+    returned three other samples' names, and 772 of 1040 had a real id inside the stale
+    column's range.
+
+    So the id map wins, always, and the master's own value is inert.
+    """
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    # SCA1/SCA2 map to 7 and 9; the master will claim 0 and 1.
+    (paths["LOOKUP_DIR"] / "AtlasID_to_chromAPI.json").write_text(
+        json.dumps({"SCA1": 7, "SCA2": 9})
+    )
+    paths["META_MASTER"].write_text(
+        "AtlasID,AtlasCellType,QCScore,ChromAPI_ID\nSCA1,GM12878,1.5,0\nSCA2,HeLa,,1\n"
+    )
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    state.load()
+
+    assert state.M_main["ChromAPI_ID"].to_list() == [7, 9], "master's stale ids were used"
+    assert state._stale_chromapi_ids == 2
+
+
+def test_a_master_whose_ids_already_agree_reports_no_drift(tmp_path, monkeypatch, restored_state):
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    paths["META_MASTER"].write_text(
+        "AtlasID,AtlasCellType,QCScore,ChromAPI_ID\nSCA1,GM12878,1.5,0\nSCA2,HeLa,,1\n"
+    )
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    state.load()
+
+    assert state.M_main["ChromAPI_ID"].to_list() == [0, 1]
+    assert state._stale_chromapi_ids == 0
