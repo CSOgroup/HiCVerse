@@ -41,18 +41,18 @@ async def list_maps():
 )
 async def filter_maps(
     cell_type: str | None = Query(None),
-    organ: str | None = Query(None),
+    tissue: str | None = Query(None),
     assay: str | None = Query(None),
     disease: str | None = Query(None),
 ):
-    params = {"cell_type": cell_type, "organ": organ, "assay": assay, "disease": disease}
+    params = {"cell_type": cell_type, "tissue": tissue, "assay": assay, "disease": disease}
 
     async def _compute():
         return await run_guarded(
             light_semaphore,
             meta.filter_maps_service,
             cell_type,
-            organ,
+            tissue,
             assay,
             disease,
         )
@@ -67,7 +67,7 @@ async def filter_maps(
     description=(
         "Fetch the master metadata table containing information about all "
         "available maps. This includes details such as Atlas ID, cell type, "
-        "organ, assay, and disease status. The metadata is returned as a JSON "
+        "tissue, assay, and disease status. The metadata is returned as a JSON "
         "array of objects, where each object represents a map and its "
         "associated metadata fields."
     ),

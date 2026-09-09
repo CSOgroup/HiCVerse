@@ -22,7 +22,7 @@ def _icontains(column: str, needle: str) -> pl.Expr:
     """Case-insensitive literal substring match.
 
     The endpoint documents these filters as case-insensitive, but
-    `str.contains(literal=True)` is case-*sensitive* — so `?organ=Blood` returned
+    `str.contains(literal=True)` is case-*sensitive* — so `?tissue=Blood` returned
     nothing against a "blood" column. Lowercasing both sides restores the
     documented behaviour while keeping literal semantics, so a value containing
     regex metacharacters (e.g. "T-cell (CD4+)") still matches itself.
@@ -38,7 +38,7 @@ def _icontains(column: str, needle: str) -> pl.Expr:
 
 def filter_maps_service(
     cell_type: str | None = None,
-    organ: str | None = None,
+    tissue: str | None = None,
     assay: str | None = None,
     disease: str | None = None,
 ) -> list[dict]:
@@ -47,7 +47,7 @@ def filter_maps_service(
 
     for column, needle in (
         ("AtlasCellType", cell_type),
-        ("AtlasOrgan", organ),
+        ("AtlasTissue", tissue),
         ("Assay", assay),
         ("DiseaseType", disease),
     ):

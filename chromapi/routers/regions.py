@@ -108,14 +108,14 @@ async def compare_groups(
     # Group A filters
     AtlasCellLineage_A: str | None = Query(None),
     AtlasCellType_A: str | None = Query(None),
-    AtlasOrgan_A: str | None = Query(None),
+    AtlasTissue_A: str | None = Query(None),
     DiseaseType_A: str | None = Query(None),
     CancerType_A: str | None = Query(None),
     AtlasSampleType_A: str | None = Query(None),
     # Group B filters
     AtlasCellLineage_B: str | None = Query(None),
     AtlasCellType_B: str | None = Query(None),
-    AtlasOrgan_B: str | None = Query(None),
+    AtlasTissue_B: str | None = Query(None),
     DiseaseType_B: str | None = Query(None),
     CancerType_B: str | None = Query(None),
     AtlasSampleType_B: str | None = Query(None),
@@ -127,20 +127,20 @@ async def compare_groups(
         key = make_key("compare_groups", {
             "chrom": chrom, "start": start, "end": end,
             "resolution": resolution, "value_col": value_col,
-            "A": [AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+            "A": [AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,
                   DiseaseType_A, CancerType_A, AtlasSampleType_A],
-            "B": [AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+            "B": [AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
                   DiseaseType_B, CancerType_B, AtlasSampleType_B],
         })
 
         async def _compute():
             samples_a = filter_group_samples(
-                AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+                AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,
                 DiseaseType_A, CancerType_A, AtlasSampleType_A,
                 min_cis_contacts=min_cis_contacts,
             )
             samples_b = filter_group_samples(
-                AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+                AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
                 DiseaseType_B, CancerType_B, AtlasSampleType_B,
                 min_cis_contacts=min_cis_contacts,
             )
@@ -169,14 +169,14 @@ async def compare_groups(
                 "group_a": {
                     "label": _group_label(
                         lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
-                        organ=AtlasOrgan_A, disease=DiseaseType_A,
+                        tissue=AtlasTissue_A, disease=DiseaseType_A,
                         cancer=CancerType_A, sample_type=AtlasSampleType_A,
                     ),
                     "n_samples": len(samples_a),
                     "filters": {
                         "AtlasCellLineage": AtlasCellLineage_A,
                         "AtlasCellType": AtlasCellType_A,
-                        "AtlasOrgan": AtlasOrgan_A,
+                        "AtlasTissue": AtlasTissue_A,
                         "DiseaseType": DiseaseType_A,
                         "CancerType": CancerType_A,
                         "AtlasSampleType": AtlasSampleType_A,
@@ -186,14 +186,14 @@ async def compare_groups(
                 "group_b": {
                     "label": _group_label(
                         lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
-                        organ=AtlasOrgan_B, disease=DiseaseType_B,
+                        tissue=AtlasTissue_B, disease=DiseaseType_B,
                         cancer=CancerType_B, sample_type=AtlasSampleType_B,
                     ),
                     "n_samples": len(samples_b),
                     "filters": {
                         "AtlasCellLineage": AtlasCellLineage_B,
                         "AtlasCellType": AtlasCellType_B,
-                        "AtlasOrgan": AtlasOrgan_B,
+                        "AtlasTissue": AtlasTissue_B,
                         "DiseaseType": DiseaseType_B,
                         "CancerType": CancerType_B,
                         "AtlasSampleType": AtlasSampleType_B,

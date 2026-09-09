@@ -52,7 +52,7 @@ export class SampleRequestComponent implements OnChanges {
       group: 'bio',
     },
     { key: 'AtlasSampleSubtype', label: 'Sample subtype', group: 'bio' },
-    { key: 'AtlasOrgan', label: 'Organ', group: 'bio' },
+    { key: 'AtlasTissue', label: 'Tissue', group: 'bio' },
     { key: 'AtlasGermline', label: 'Germline', group: 'bio' },
     { key: 'AtlasCellLineage', label: 'Cell lineage', group: 'bio' },
     { key: 'AtlasCellType', label: 'Cell type', group: 'bio' },
@@ -96,7 +96,7 @@ export class SampleRequestComponent implements OnChanges {
 
   /** Fields that must be filled for the form to read as "complete" (Submit lights up). */
   private readonly requiredKeys = [
-    'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasOrgan',
+    'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasTissue',
     'AtlasCellLineage', 'DiseaseType', 'Assay', 'Genome',
     'FileLink', 'FileFormat',
   ];

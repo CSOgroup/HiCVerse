@@ -90,10 +90,10 @@
       </div>
 
       <div class="field-group">
-        <label class="field-label">Organ</label>
-        <select class="select" [(ngModel)]="selectedOrgan" (change)="applyFilters()">
-          <option value="">All organs</option>
-          <option *ngFor="let organ of organs()" [value]="organ">{{ organ }}</option>
+        <label class="field-label">Tissue</label>
+        <select class="select" [(ngModel)]="selectedTissue" (change)="applyFilters()">
+          <option value="">All tissues</option>
+          <option *ngFor="let tissue of tissues()" [value]="tissue">{{ tissue }}</option>
         </select>
       </div>
 
@@ -184,7 +184,7 @@
         <select class="select" [ngModel]="sortField()" (ngModelChange)="sortField.set($event); onSortChange()">
           <option value="AtlasID">Atlas ID</option>
           <option value="AtlasEntry">Atlas Entry</option>
-          <option value="AtlasOrgan">Organ</option>
+          <option value="AtlasTissue">Tissue</option>
           <option value="AtlasCellLineage">Cell lineage</option>
           <option value="AtlasCellType">Cell type</option>
           <option value="DiseaseType">Disease Type</option>
@@ -274,6 +274,12 @@
                 >
                   {{ row.cis_qc || 'NA' }}
                 </span>
+
+                <a
+                  *ngSwitchCase="'PaperDOI'"
+                  [href]="'https://doi.org/' + row.PaperDOI"
+                  target="_blank" rel="noopener"
+                >{{ row.PaperDOI || 'NA' }}</a>
 
                 <span *ngSwitchDefault>{{ row[col.key] || 'NA' }}</span>
               </ng-container>

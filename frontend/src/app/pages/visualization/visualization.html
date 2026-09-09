@@ -149,11 +149,11 @@
 
       <div class="filter-panel">
 	<div class="filter-row top-row">
-          <label [class.filter-dim]="mainOpts().organs.length <= 1">
-            <span>Organ</span>
-            <select [ngModel]="atlasOrgan()" (ngModelChange)="atlasOrgan.set($event)">
-              <option value="">All organs</option>
-              <option *ngFor="let v of mainOpts().organs; trackBy: trackByValue" [value]="v">{{ v }}</option>
+          <label [class.filter-dim]="mainOpts().tissues.length <= 1">
+            <span>Tissue</span>
+            <select [ngModel]="atlasTissue()" (ngModelChange)="atlasTissue.set($event)">
+              <option value="">All tissues</option>
+              <option *ngFor="let v of mainOpts().tissues; trackBy: trackByValue" [value]="v">{{ v }}</option>
             </select>
           </label>
 
@@ -355,7 +355,7 @@
           {key: 'lineage', label: 'Cell lineage'},
           {key: 'cellType', label: 'Cell type'},
           {key: 'disease', label: 'Disease'},
-          {key: 'organ', label: 'Organ'}
+          {key: 'tissue', label: 'Tissue'}
         ]"
         class="sort-chip"
         [class.active]="heatmapSortBy() === opt.key"
@@ -517,11 +517,11 @@
             <option *ngFor="let v of groupAOpts().cancers; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
-        <label [class.filter-dim]="groupAOpts().organs.length <= 1">
-          <span>Organ</span>
-          <select [ngModel]="groupAOrgan()" (ngModelChange)="groupAOrgan.set($event)">
+        <label [class.filter-dim]="groupAOpts().tissues.length <= 1">
+          <span>Tissue</span>
+          <select [ngModel]="groupATissue()" (ngModelChange)="groupATissue.set($event)">
             <option value="">All</option>
-            <option *ngFor="let v of groupAOpts().organs; trackBy: trackByValue" [value]="v">{{ v }}</option>
+            <option *ngFor="let v of groupAOpts().tissues; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
         </div><!-- /group-filter-row -->
@@ -574,11 +574,11 @@
             <option *ngFor="let v of groupBOpts().cancers; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
-        <label [class.filter-dim]="groupBOpts().organs.length <= 1">
-          <span>Organ</span>
-          <select [ngModel]="groupBOrgan()" (ngModelChange)="groupBOrgan.set($event)">
+        <label [class.filter-dim]="groupBOpts().tissues.length <= 1">
+          <span>Tissue</span>
+          <select [ngModel]="groupBTissue()" (ngModelChange)="groupBTissue.set($event)">
             <option value="">All</option>
-            <option *ngFor="let v of groupBOpts().organs; trackBy: trackByValue" [value]="v">{{ v }}</option>
+            <option *ngFor="let v of groupBOpts().tissues; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
         </div><!-- /group-filter-row -->
@@ -780,11 +780,11 @@
             <option *ngFor="let v of rpOpts().cancers; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
-        <label [class.filter-dim]="rpOpts().organs.length <= 1">
-          <span>Organ</span>
-          <select [ngModel]="rpOrgan()" (ngModelChange)="rpOrgan.set($event)">
-            <option value="">All organs</option>
-            <option *ngFor="let v of rpOpts().organs; trackBy: trackByValue" [value]="v">{{ v }}</option>
+        <label [class.filter-dim]="rpOpts().tissues.length <= 1">
+          <span>Tissue</span>
+          <select [ngModel]="rpTissue()" (ngModelChange)="rpTissue.set($event)">
+            <option value="">All tissues</option>
+            <option *ngFor="let v of rpOpts().tissues; trackBy: trackByValue" [value]="v">{{ v }}</option>
           </select>
         </label>
       </div>

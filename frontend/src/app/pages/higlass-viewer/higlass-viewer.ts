@@ -9,7 +9,7 @@ interface SampleMeta {
   AtlasID: string;
   AtlasEntry: string;
   AtlasSampleType: string;
-  AtlasOrgan: string;
+  AtlasTissue: string;
   AtlasCellLineage: string;
   AtlasCellType: string;
   DiseaseType: string;
@@ -152,21 +152,21 @@ export class HiglassViewer implements OnInit {
   filterDisease = signal('');
   filterSearch = signal('');
 
-  organs = computed(() => this.uniqueVal('AtlasOrgan'));
+  tissues = computed(() => this.uniqueVal('AtlasTissue'));
   lineages = computed(() => this.uniqueVal('AtlasCellLineage'));
   cellTypes = computed(() => this.uniqueVal('AtlasCellType'));
   diseases = computed(() => this.uniqueVal('DiseaseType'));
 
   filteredSamples = computed(() => {
     const q = this.filterSearch().toLowerCase();
-    const organ = this.filterOrgan();
+    const tissue = this.filterOrgan();
     const lin = this.filterLineage();
     const ct = this.filterCellType();
     const dis = this.filterDisease();
     return this.allSamples()
       .filter(s => !!s['mcool_UUID'])
       .filter(s =>
-        (!organ || s['AtlasOrgan'] === organ) &&
+        (!tissue || s['AtlasTissue'] === tissue) &&
         (!lin   || s['AtlasCellLineage'] === lin) &&
         (!ct    || s['AtlasCellType'] === ct) &&
         (!dis   || s['DiseaseType'] === dis) &&

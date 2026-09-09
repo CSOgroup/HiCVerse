@@ -75,7 +75,7 @@ export class About implements AfterViewInit {
 
     // Biological curation path
     { id: 'AtlasGermline',     label: 'AtlasGermline',     subtitle: 'Step 1', group: 'bio', x: 210, y: 270 },
-    { id: 'AtlasOrgan',        label: 'AtlasOrgan',        subtitle: 'Step 2', group: 'bio', x: 210, y: 390 },
+    { id: 'AtlasTissue',        label: 'AtlasTissue',        subtitle: 'Step 2', group: 'bio', x: 210, y: 390 },
     { id: 'AtlasCellLineage',  label: 'AtlasCellLineage',  subtitle: 'Step 3', group: 'bio', x: 210, y: 510 },
     { id: 'AtlasCellType',     label: 'AtlasCellType',     subtitle: 'Step 4', group: 'bio', x: 210, y: 630 },
     { id: 'AtlasCellSubtype',  label: 'AtlasCellSubtype',  subtitle: 'Step 5', group: 'bio', x: 210, y: 750 },
@@ -100,8 +100,8 @@ export class About implements AfterViewInit {
     { source: 'Samples', target: 'Disease' },
 
     { source: 'Bio',            target: 'AtlasGermline' },
-    { source: 'AtlasGermline',  target: 'AtlasOrgan' },
-    { source: 'AtlasOrgan',     target: 'AtlasCellLineage' },
+    { source: 'AtlasGermline',  target: 'AtlasTissue' },
+    { source: 'AtlasTissue',     target: 'AtlasCellLineage' },
     { source: 'AtlasCellLineage', target: 'AtlasCellType' },
     { source: 'AtlasCellType',  target: 'AtlasCellSubtype' },
 

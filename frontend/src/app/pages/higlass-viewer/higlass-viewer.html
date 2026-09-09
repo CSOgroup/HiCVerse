@@ -38,8 +38,8 @@
         (input)="filterSearch.set($any($event.target).value)"
       />
       <select class="filter-select" [ngModel]="filterOrgan()" (ngModelChange)="filterOrgan.set($event)">
-        <option value="">All organs</option>
-        <option *ngFor="let o of organs()" [value]="o">{{ o }}</option>
+        <option value="">All tissues</option>
+        <option *ngFor="let o of tissues()" [value]="o">{{ o }}</option>
       </select>
       <select class="filter-select" [ngModel]="filterLineage()" (ngModelChange)="filterLineage.set($event)">
         <option value="">All cell lineages</option>

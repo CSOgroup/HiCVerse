@@ -165,7 +165,7 @@ async def mcool_manifest(
     samples: list[str] | None = Query(None, description="AtlasIDs; repeat the parameter"),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
-    AtlasOrgan: str | None = Query(None),
+    AtlasTissue: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasSampleType: str | None = Query(None),
@@ -185,7 +185,7 @@ async def mcool_manifest(
         # the real bound, and unlike a random subset it reports itself.
         atlas_ids = await run_in_threadpool(
             lambda: filter_group_samples(
-                AtlasCellLineage, AtlasCellType, AtlasOrgan,
+                AtlasCellLineage, AtlasCellType, AtlasTissue,
                 DiseaseType, CancerType, AtlasSampleType,
                 min_cis_contacts=min_cis_contacts,
                 max_samples=None,

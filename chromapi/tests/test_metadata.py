@@ -27,7 +27,7 @@ def test_fetch_meta_matches_list_maps(client):
 
 
 def test_filter_narrows_result(client):
-    res = client.get("/api/v1/metadata/filter", params={"organ": "blood"})
+    res = client.get("/api/v1/metadata/filter", params={"tissue": "blood"})
     assert res.status_code == 200
     body = res.json()
     assert [row["AtlasID"] for row in body] == ["SCA1"]
@@ -37,11 +37,11 @@ def test_filter_is_case_insensitive(client):
     """The endpoint documents case-insensitive matching.
 
     It was case-*sensitive*: str.contains(literal=True) does not fold case, so
-    ?organ=Blood returned nothing against a "blood" column.
+    ?tissue=Blood returned nothing against a "blood" column.
     """
-    lower = client.get("/api/v1/metadata/filter", params={"organ": "blood"}).json()
-    upper = client.get("/api/v1/metadata/filter", params={"organ": "BLOOD"}).json()
-    mixed = client.get("/api/v1/metadata/filter", params={"organ": "BlOoD"}).json()
+    lower = client.get("/api/v1/metadata/filter", params={"tissue": "blood"}).json()
+    upper = client.get("/api/v1/metadata/filter", params={"tissue": "BLOOD"}).json()
+    mixed = client.get("/api/v1/metadata/filter", params={"tissue": "BlOoD"}).json()
     assert lower == upper == mixed
     assert len(lower) == 1
 
@@ -55,7 +55,7 @@ def test_filter_combines_fields_conjunctively(client):
     """Two filters that match different samples must yield nothing, not either one."""
     res = client.get(
         "/api/v1/metadata/filter",
-        params={"organ": "blood", "disease": "cancer"},
+        params={"tissue": "blood", "disease": "cancer"},
     )
     assert res.status_code == 200
     assert res.json() == []
@@ -74,7 +74,7 @@ def test_filter_on_assay_skips_null_cells(client):
 
 
 def test_filter_unknown_value_returns_empty_not_error(client):
-    res = client.get("/api/v1/metadata/filter", params={"organ": "no-such-organ"})
+    res = client.get("/api/v1/metadata/filter", params={"tissue": "no-such-tissue"})
     assert res.status_code == 200
     assert res.json() == []
 

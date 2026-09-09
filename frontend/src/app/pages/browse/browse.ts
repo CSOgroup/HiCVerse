@@ -23,7 +23,11 @@ type BrowseRow = {
   AtlasSampleGroup: string;
   AtlasSampleType: string;
   AtlasSampleSubtype: string;
-  AtlasOrgan: string;
+  // Release 2 renamed AtlasOrgan to AtlasTissue. The old name survives in the master as
+  // an alias — identical in all 1040 rows — but nothing reads it: an alias that is still
+  // used is an alias that never gets dropped.
+  AtlasTissue: string;
+  AtlasCellLineName: string;
   AtlasGermline: string;
   AtlasCellLineage: string;
   AtlasCellType: string;
@@ -43,8 +47,18 @@ type BrowseRow = {
   short_long_ratio: number | null;
   cis_qc: string;
   trans_total: number | null;
-  Resolutions_MCOOL: string;
-  Normalizations_MCOOL: string;
+  PaperDOI: string;
+  InputHicData: string;
+  n_failed_chroms: number | null;
+  best_ref: string;
+  // From the mcool file-attribute table, joined onto the master by chromapi. NOT the
+  // master's own Resolutions_MCOOL / Normalizations_MCOOL, which were generated before
+  // the 73 reharmonised samples were rebuilt and still describe their .hic inputs.
+  AvailableResolutions: string;
+  Normalizations: string;
+  NormalizationsAllRes: string;
+  ChromNaming: string;
+  nChromosomes: number | null;
   HiGlassUID: string;
   mcool_UUID?: string;
   subcomp_UUID?: string;
@@ -84,13 +98,13 @@ export class Browse implements OnInit {
 
   searchText = '';
 
-  selectedOrgan = '';
+  selectedTissue = '';
   selectedCellLineage = '';
   selectedCellType = '';
   selectedDiseaseType = '';
   selectedCancerType = '';
 
-  organs = signal<string[]>([]);
+  tissues = signal<string[]>([]);
   cellLineages = signal<string[]>([]);
   cellTypes = signal<string[]>([]);
   diseaseTypes = signal<string[]>([]);
@@ -125,7 +139,7 @@ export class Browse implements OnInit {
     { key: 'AtlasCellLineage', label: 'Cell line', visible: true, always: false },
     { key: 'DiseaseType', label: 'Disease type', visible: true, always: false },
 
-    { key: 'AtlasOrgan', label: 'Organ', visible: false, always: false },
+    { key: 'AtlasTissue', label: 'Tissue', visible: false, always: false },
     { key: 'AtlasCellType', label: 'Cell type', visible: true, always: false },
     { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false },
 
@@ -146,8 +160,22 @@ export class Browse implements OnInit {
     { key: 'short_long_ratio', label: 'Short/long ratio', visible: false, numeric: true, always: false },
     { key: 'cis_qc', label: 'cis QC', visible: false, always: false },
     { key: 'trans_total', label: 'Total trans contacts', visible: false, numeric: true, always: false },
-    { key: 'Resolutions_MCOOL', label: 'MCOOL resolutions', visible: false, always: false },
-    { key: 'Normalizations_MCOOL', label: 'MCOOL normalizations', visible: false, always: false },
+    { key: 'AvailableResolutions', label: 'MCOOL resolutions', visible: false, always: false },
+    { key: 'Normalizations', label: 'MCOOL normalizations', visible: false, always: false },
+
+    // Release 2 additions. Hidden by default — the point of the column panel is that the
+    // table stays readable until someone asks for more.
+    { key: 'PaperDOI', label: 'Paper DOI', visible: false, link: true, always: false },
+    { key: 'AtlasCellLineName', label: 'Cell line name', visible: false, always: false },
+    { key: 'InputHicData', label: 'Input data', visible: false, always: false },
+    { key: 'best_ref', label: 'Best reference', visible: false, always: false },
+    // Normalisations present at EVERY resolution, as opposed to the union above: 52
+    // samples carry one at a single resolution only, so the two columns disagree and the
+    // difference is what a caller picking a resolution actually needs.
+    { key: 'NormalizationsAllRes', label: 'Norms (all res.)', visible: false, always: false },
+    { key: 'ChromNaming', label: 'Chrom. naming', visible: false, always: false },
+    { key: 'nChromosomes', label: 'Chromosomes', visible: false, numeric: true, always: false },
+    { key: 'n_failed_chroms', label: 'Failed chroms', visible: false, numeric: true, always: false },
   ]);
 
   visibleColumns = computed(() => {
@@ -193,7 +221,8 @@ export class Browse implements OnInit {
           AtlasSampleGroup: row.AtlasSampleGroup ?? '',
           AtlasSampleType: row.AtlasSampleType ?? '',
           AtlasSampleSubtype: row.AtlasSampleSubtype ?? '',
-          AtlasOrgan: row.AtlasOrgan ?? '',
+          AtlasTissue: row.AtlasTissue ?? '',
+          AtlasCellLineName: row.AtlasCellLineName ?? '',
           AtlasGermline: row.AtlasGermline ?? '',
           AtlasCellLineage: row.AtlasCellLineage ?? '',
           AtlasCellType: row.AtlasCellType ?? '',
@@ -212,9 +241,16 @@ export class Browse implements OnInit {
           total_long_range_gt20kb: this.toNumber(row.total_long_range_gt20kb),
           short_long_ratio: this.toNumber(row.short_long_ratio),
           cis_qc: row.cis_qc ?? '',
-          trans_total: this.toNumber(row.trans_total),
-          Resolutions_MCOOL: row.Resolutions_MCOOL ?? '',
-          Normalizations_MCOOL: row.Normalizations_MCOOL ?? '',
+          trans_total: this.toNumber(row.trans_total ?? row.total_trans_contacts),
+          PaperDOI: row.PaperDOI ?? '',
+          InputHicData: row.InputHicData ?? '',
+          n_failed_chroms: this.toNumber(row.n_failed_chroms),
+          best_ref: row.best_ref ?? '',
+          AvailableResolutions: row.AvailableResolutions ?? row.Resolutions_MCOOL ?? '',
+          Normalizations: row.Normalizations ?? row.Normalizations_MCOOL ?? '',
+          NormalizationsAllRes: row.NormalizationsAllRes ?? '',
+          ChromNaming: row.ChromNaming ?? '',
+          nChromosomes: this.toNumber(row.nChromosomes),
           HiGlassUID: row.HiGlassUID ?? '',
           mcool_UUID: row.mcool_UUID || undefined,
           subcomp_UUID: row.subcomp_UUID || undefined,
@@ -223,7 +259,7 @@ export class Browse implements OnInit {
         this.allData.set(mappedData);
         this.filteredData.set([...mappedData]);
 
-        this.organs.set(this.uniqueValues('AtlasOrgan'));
+        this.tissues.set(this.uniqueValues('AtlasTissue'));
         this.cellLineages.set(this.uniqueValues('AtlasCellLineage'));
         this.cellTypes.set(this.uniqueValues('AtlasCellType'));
         this.diseaseTypes.set(this.uniqueValues('DiseaseType'));
@@ -275,7 +311,11 @@ export class Browse implements OnInit {
         !q ||
         row.AtlasID.toLowerCase().includes(q) ||
         row.AtlasEntry.toLowerCase().includes(q) ||
-        row.AtlasOrgan.toLowerCase().includes(q) ||
+        row.AtlasTissue.toLowerCase().includes(q) ||
+        // Searchable so a reader can paste a DOI straight from a paper and get every
+        // sample it published.
+        row.PaperDOI.toLowerCase().includes(q) ||
+        row.AtlasCellLineName.toLowerCase().includes(q) ||
         row.AtlasCellLineage.toLowerCase().includes(q) ||
         row.AtlasCellType.toLowerCase().includes(q) ||
         row.LabOfOrigin.toLowerCase().includes(q) ||
@@ -285,7 +325,7 @@ export class Browse implements OnInit {
 
       return (
         matchesSearch &&
-        (!this.selectedOrgan || row.AtlasOrgan === this.selectedOrgan) &&
+        (!this.selectedTissue || row.AtlasTissue === this.selectedTissue) &&
         (!this.selectedCellLineage || row.AtlasCellLineage === this.selectedCellLineage) &&
         (!this.selectedCellType || row.AtlasCellType === this.selectedCellType) &&
         (!this.selectedDiseaseType || row.DiseaseType === this.selectedDiseaseType) &&
@@ -300,7 +340,7 @@ export class Browse implements OnInit {
 
   resetFilters() {
     this.searchText = '';
-    this.selectedOrgan = '';
+    this.selectedTissue = '';
     this.selectedCellLineage = '';
     this.selectedCellType = '';
     this.selectedDiseaseType = '';

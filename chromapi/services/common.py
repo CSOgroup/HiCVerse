@@ -14,7 +14,7 @@ MAX_GROUP_SAMPLES = 600
 def filter_group_samples(
     AtlasCellLineage: str | None = None,
     AtlasCellType: str | None = None,
-    AtlasOrgan: str | None = None,
+    AtlasTissue: str | None = None,
     DiseaseType: str | None = None,
     CancerType: str | None = None,
     AtlasSampleType: str | None = None,
@@ -57,8 +57,8 @@ def filter_group_samples(
         df = df.filter(pl.col("DiseaseType") == DiseaseType)
     if CancerType:
         df = df.filter(pl.col("CancerType") == CancerType)
-    if AtlasOrgan and "AtlasOrgan" in df.columns:
-        df = df.filter(pl.col("AtlasOrgan") == AtlasOrgan)
+    if AtlasTissue and "AtlasTissue" in df.columns:
+        df = df.filter(pl.col("AtlasTissue") == AtlasTissue)
 
     if min_cis_contacts is not None and min_cis_contacts > 0:
         if "total_cis_contacts" not in df.columns:

@@ -157,7 +157,7 @@ async def rank_profile(
     end: int | None = Query(None, description="Region end bp (optional)"),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
-    AtlasOrgan: str | None = Query(None),
+    AtlasTissue: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasSampleType: str | None = Query(None),
@@ -168,7 +168,7 @@ async def rank_profile(
     try:
         key = make_key("rank_profile", {
             "chrom": chrom, "resolution": resolution, "start": start, "end": end,
-            "filters": [AtlasCellLineage, AtlasCellType, AtlasOrgan,
+            "filters": [AtlasCellLineage, AtlasCellType, AtlasTissue,
                         DiseaseType, CancerType, AtlasSampleType],
             # Part of the key, not just the query: without it a thresholded request
             # and an unthresholded one hash alike and serve each other's cached result.
@@ -177,7 +177,7 @@ async def rank_profile(
 
         async def _compute():
             samples = filter_group_samples(
-                AtlasCellLineage, AtlasCellType, AtlasOrgan, DiseaseType, CancerType, AtlasSampleType,
+                AtlasCellLineage, AtlasCellType, AtlasTissue, DiseaseType, CancerType, AtlasSampleType,
                 min_cis_contacts=min_cis_contacts,
             )
             if not samples:
@@ -199,7 +199,7 @@ async def rank_profile(
                 "chrom": chrom,
                 "resolution": resolution,
                 "label": _rank_label(
-                    lineage=AtlasCellLineage, cell_type=AtlasCellType, organ=AtlasOrgan,
+                    lineage=AtlasCellLineage, cell_type=AtlasCellType, tissue=AtlasTissue,
                     disease=DiseaseType, cancer=CancerType, sample_type=AtlasSampleType,
                 ),
                 "n_samples": len(samples),
@@ -230,13 +230,13 @@ async def compare_rank(
     resolution: Literal["10kbp", "50kbp"] = Query("50kbp"),
     AtlasCellLineage_A: str | None = Query(None),
     AtlasCellType_A: str | None = Query(None),
-    AtlasOrgan_A: str | None = Query(None),
+    AtlasTissue_A: str | None = Query(None),
     DiseaseType_A: str | None = Query(None),
     CancerType_A: str | None = Query(None),
     AtlasSampleType_A: str | None = Query(None),
     AtlasCellLineage_B: str | None = Query(None),
     AtlasCellType_B: str | None = Query(None),
-    AtlasOrgan_B: str | None = Query(None),
+    AtlasTissue_B: str | None = Query(None),
     DiseaseType_B: str | None = Query(None),
     CancerType_B: str | None = Query(None),
     AtlasSampleType_B: str | None = Query(None),
@@ -246,12 +246,12 @@ async def compare_rank(
 ):
     try:
         samples_a = filter_group_samples(
-            AtlasCellLineage_A, AtlasCellType_A, AtlasOrgan_A,
+            AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,
             DiseaseType_A, CancerType_A, AtlasSampleType_A,
             min_cis_contacts=min_cis_contacts,
         )
         samples_b = filter_group_samples(
-            AtlasCellLineage_B, AtlasCellType_B, AtlasOrgan_B,
+            AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
             DiseaseType_B, CancerType_B, AtlasSampleType_B,
             min_cis_contacts=min_cis_contacts,
         )
@@ -282,7 +282,7 @@ async def compare_rank(
             "group_a": {
                 "label": _rank_label(
                     lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
-                    organ=AtlasOrgan_A, disease=DiseaseType_A,
+                    tissue=AtlasTissue_A, disease=DiseaseType_A,
                     cancer=CancerType_A, sample_type=AtlasSampleType_A,
                 ),
                 "n_samples": len(samples_a),
@@ -292,7 +292,7 @@ async def compare_rank(
             "group_b": {
                 "label": _rank_label(
                     lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
-                    organ=AtlasOrgan_B, disease=DiseaseType_B,
+                    tissue=AtlasTissue_B, disease=DiseaseType_B,
                     cancer=CancerType_B, sample_type=AtlasSampleType_B,
                 ),
                 "n_samples": len(samples_b),

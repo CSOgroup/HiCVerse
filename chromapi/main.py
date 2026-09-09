@@ -5,6 +5,8 @@ chromAPI: A FastAPI application for querying cis contacts across hicVerse sample
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from core.retired_params import reject_retired_params
+
 from contextlib import asynccontextmanager
 from core.access_log import access_log_middleware, configure_access_log
 from state import state
@@ -61,6 +63,10 @@ API_PREFIX = "/api/v1"
 # so it wraps every one of them.
 configure_access_log()
 app.middleware("http")(access_log_middleware)
+
+# Refuse the query parameter names release 2 retired, rather than silently ignoring them
+# and answering over the whole atlas. See core/retired_params.py.
+app.middleware("http")(reject_retired_params)
 
 # Metadata, bin tables, and file downloads
 app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])

@@ -23,7 +23,7 @@ type MetadataRow = {
   DiseaseType: string;
   CancerType: string;
   AtlasSampleType: string;
-  AtlasOrgan: string;
+  AtlasTissue: string;
   total_cis_contacts: number | null;
   short_long_ratio: number | null;
   cis_qc: string;
@@ -125,7 +125,7 @@ export class VisualizationComponent implements OnInit {
     diseaseType = signal('');
     cancerType = signal('');
     atlasSampleType = signal('');
-    atlasOrgan = signal('');
+    atlasTissue = signal('');
 
     result = signal<any | null>(null);
     MAX_PROFILES = 5;
@@ -140,7 +140,7 @@ export class VisualizationComponent implements OnInit {
     diseaseTypes = signal<string[]>([]);
     cancerTypes = signal<string[]>([]);
     sampleTypes = signal<string[]>([]);
-    organTypes = signal<string[]>([]);
+    tissueTypes = signal<string[]>([]);
 
     l1Uid = signal('UID-107');
     l1Profiles = signal<any[]>([]);
@@ -160,7 +160,7 @@ export class VisualizationComponent implements OnInit {
     heatmapLoading = signal(false);
     heatmapError = signal('');
     heatmapOpen = signal(true);
-    heatmapSortBy = signal<'lineage' | 'cellType' | 'disease' | 'organ'>('lineage');
+    heatmapSortBy = signal<'lineage' | 'cellType' | 'disease' | 'tissue'>('lineage');
     geneSuggestions = signal<string[]>([]);
     geneSuggestLoading = signal(false);
 
@@ -339,7 +339,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasCellType() && row.AtlasCellType !== this.atlasCellType()) return false;
 	if (this.diseaseType() && row.DiseaseType !== this.diseaseType()) return false;
 	if (this.cancerType() && row.CancerType !== this.cancerType()) return false;
-	if (this.atlasOrgan() && row.AtlasOrgan !== this.atlasOrgan()) return false;
+	if (this.atlasTissue() && row.AtlasTissue !== this.atlasTissue()) return false;
 	return true;
     }
 
@@ -366,7 +366,7 @@ export class VisualizationComponent implements OnInit {
       if (this.atlasCellType()    && !o.cellTypes.includes(this.atlasCellType()))    this.atlasCellType.set('');
       if (this.diseaseType()      && !o.diseases.includes(this.diseaseType()))       this.diseaseType.set('');
       if (this.cancerType()       && !o.cancers.includes(this.cancerType()))         this.cancerType.set('');
-      if (this.atlasOrgan()       && !o.organs.includes(this.atlasOrgan()))          this.atlasOrgan.set('');
+      if (this.atlasTissue()       && !o.tissues.includes(this.atlasTissue()))          this.atlasTissue.set('');
     }, { allowSignalWrites: true });
 
     effect(() => {
@@ -376,7 +376,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupACellType()   && !o.cellTypes.includes(this.groupACellType()))      this.groupACellType.set('');
       if (this.groupADisease()    && !o.diseases.includes(this.groupADisease()))        this.groupADisease.set('');
       if (this.groupACancer()     && !o.cancers.includes(this.groupACancer()))          this.groupACancer.set('');
-      if (this.groupAOrgan()      && !o.organs.includes(this.groupAOrgan()))            this.groupAOrgan.set('');
+      if (this.groupATissue()      && !o.tissues.includes(this.groupATissue()))            this.groupATissue.set('');
     }, { allowSignalWrites: true });
 
     effect(() => {
@@ -386,7 +386,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCellType()   && !o.cellTypes.includes(this.groupBCellType()))      this.groupBCellType.set('');
       if (this.groupBDisease()    && !o.diseases.includes(this.groupBDisease()))        this.groupBDisease.set('');
       if (this.groupBCancer()     && !o.cancers.includes(this.groupBCancer()))          this.groupBCancer.set('');
-      if (this.groupBOrgan()      && !o.organs.includes(this.groupBOrgan()))            this.groupBOrgan.set('');
+      if (this.groupBTissue()      && !o.tissues.includes(this.groupBTissue()))            this.groupBTissue.set('');
     }, { allowSignalWrites: true });
 
     effect(() => {
@@ -396,7 +396,7 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCellType()   && !o.cellTypes.includes(this.rpCellType()))      this.rpCellType.set('');
       if (this.rpDisease()    && !o.diseases.includes(this.rpDisease()))        this.rpDisease.set('');
       if (this.rpCancer()     && !o.cancers.includes(this.rpCancer()))          this.rpCancer.set('');
-      if (this.rpOrgan()      && !o.organs.includes(this.rpOrgan()))            this.rpOrgan.set('');
+      if (this.rpTissue()      && !o.tissues.includes(this.rpTissue()))            this.rpTissue.set('');
     }, { allowSignalWrites: true });
   }
 
@@ -423,7 +423,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
 	if (this.cancerType()) params.CancerType = this.cancerType();
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
-	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
+	if (this.atlasTissue()) params.AtlasTissue = this.atlasTissue();
 
 	this.http.get('/api/v1/transposable/query_l1intact_profile', { params: this.withCis(params) })
 	    .subscribe({
@@ -460,7 +460,7 @@ export class VisualizationComponent implements OnInit {
 	    params.DiseaseType,
 	    params.CancerType,
 	    params.AtlasSampleType,
-	    params.AtlasOrgan,
+	    params.AtlasTissue,
 	].filter(Boolean).join(' · ');
     }
 
@@ -476,7 +476,7 @@ export class VisualizationComponent implements OnInit {
           DiseaseType: row.DiseaseType ?? '',
           CancerType: row.CancerType ?? '',
           AtlasSampleType: row.AtlasSampleType ?? '',
-          AtlasOrgan: row.AtlasOrgan ?? '',
+          AtlasTissue: row.AtlasTissue ?? '',
           total_cis_contacts: this.toNumber(row.total_cis_contacts),
           short_long_ratio: this.toNumber(row.short_long_ratio),
           cis_qc: row.cis_qc ?? '',
@@ -489,7 +489,7 @@ export class VisualizationComponent implements OnInit {
         this.diseaseTypes.set(this.uniqueValues('DiseaseType'));
         this.cancerTypes.set(this.uniqueValues('CancerType'));
         this.sampleTypes.set(this.uniqueValues('AtlasSampleType'));
-        this.organTypes.set(this.uniqueValues('AtlasOrgan'));
+        this.tissueTypes.set(this.uniqueValues('AtlasTissue'));
 
         this.metadataLoading.set(false);
       },
@@ -651,10 +651,10 @@ export class VisualizationComponent implements OnInit {
         groups: [
           { label: 'Colon adenocarcinoma', filters: {
               AtlasCellLineage: 'Epithelial', DiseaseType: 'Cancer',
-              AtlasOrgan: 'Colon', CancerType: 'Colon adenocarcinoma' } },
+              AtlasTissue: 'Colon', CancerType: 'Colon adenocarcinoma' } },
           { label: 'Healthy colon', filters: {
               AtlasCellLineage: 'Epithelial', DiseaseType: 'Healthy',
-              AtlasOrgan: 'Colon' } },
+              AtlasTissue: 'Colon' } },
         ],
       },
     ];
@@ -691,7 +691,7 @@ export class VisualizationComponent implements OnInit {
       this.promoterView.set('aggregate');
       this.atlasCellLineage.set('');
       this.diseaseType.set('');
-      this.atlasOrgan.set('');
+      this.atlasTissue.set('');
       this.cancerType.set('');
 
       const paramsFor = (g: { filters: Record<string, string> }) => ({
@@ -780,7 +780,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
 	if (this.cancerType()) params.CancerType = this.cancerType();
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
-	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
+	if (this.atlasTissue()) params.AtlasTissue = this.atlasTissue();
 
 	this.http.get('/api/v1/promoters/query_promoter_profile', { params: this.withCis(params) })
 	    .subscribe({
@@ -819,7 +819,7 @@ export class VisualizationComponent implements OnInit {
 	    params.DiseaseType,
 	    params.CancerType,
 	    params.AtlasSampleType,
-	    params.AtlasOrgan,
+	    params.AtlasTissue,
 	].filter(Boolean).join(' · ');
     }
     /** Autocomplete for the region-from-gene box.
@@ -899,7 +899,7 @@ export class VisualizationComponent implements OnInit {
 	if (this.diseaseType()) params.DiseaseType = this.diseaseType();
 	if (this.cancerType()) params.CancerType = this.cancerType();
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
-	if (this.atlasOrgan()) params.AtlasOrgan = this.atlasOrgan();
+	if (this.atlasTissue()) params.AtlasTissue = this.atlasTissue();
 
 	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
 	    .subscribe({
@@ -1090,8 +1090,8 @@ export class VisualizationComponent implements OnInit {
       label: string;
       note: string;
       chrom: string; start: number; end: number; resolution: '10kbp' | '50kbp' | '100kbp';
-      a: { lineage?: string; cellType?: string; disease?: string; organ?: string; cancerType?: string; label: string };
-      b: { lineage?: string; cellType?: string; disease?: string; organ?: string; cancerType?: string; label: string };
+      a: { lineage?: string; cellType?: string; disease?: string; tissue?: string; cancerType?: string; label: string };
+      b: { lineage?: string; cellType?: string; disease?: string; tissue?: string; cancerType?: string; label: string };
     }[] = [
       {
         label: 'MYC — colon adenocarcinoma vs healthy colon',
@@ -1104,9 +1104,9 @@ export class VisualizationComponent implements OnInit {
         // MYC is chr8:127,735,434-127,742,951; the window is the 8q24 neighbourhood
         // rather than the gene body, matching the existing MYC locus preset.
         chrom: 'chr8', start: 127_200_000, end: 128_000_000, resolution: '10kbp',
-        a: { lineage: 'Epithelial', disease: 'Cancer', organ: 'Colon',
+        a: { lineage: 'Epithelial', disease: 'Cancer', tissue: 'Colon',
              cancerType: 'Colon adenocarcinoma', label: 'Colon adenocarcinoma' },
-        b: { lineage: 'Epithelial', disease: 'Healthy', organ: 'Colon',
+        b: { lineage: 'Epithelial', disease: 'Healthy', tissue: 'Colon',
              label: 'Healthy colon' },
       },
       {
@@ -1132,7 +1132,7 @@ export class VisualizationComponent implements OnInit {
       {
         label: 'MMP cluster — cardiomyocyte vs fibroblast',
         note: 'The first preset to split on cell type rather than lineage: both sides are '
-            + 'cardiac tissue, so the contrast is cell identity within an organ. The MMP '
+            + 'cardiac tissue, so the contrast is cell identity within an tissue. The MMP '
             + 'cluster at 11q22 is fibroblast-associated, which is the side expected to '
             + 'differ. 52 cardiomyocyte against 12 fibroblast samples.',
         chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp',
@@ -1234,7 +1234,7 @@ export class VisualizationComponent implements OnInit {
     /** Apply a whole comparison: locus and both groups.
      *
      * Clears every group field it does not set, rather than layering onto whatever was
-     * there — a leftover cell type or organ from a previous query would silently narrow
+     * there — a leftover cell type or tissue from a previous query would silently narrow
      * the preset into something that is no longer the comparison named on the label.
      */
     applyComparisonPreset(label: string): void {
@@ -1250,14 +1250,14 @@ export class VisualizationComponent implements OnInit {
 
       this.groupALineage.set(c.a.lineage ?? '');
       this.groupADisease.set(c.a.disease ?? '');
-      this.groupAOrgan.set(c.a.organ ?? '');
+      this.groupATissue.set(c.a.tissue ?? '');
       this.groupACancer.set(c.a.cancerType ?? '');
       this.groupACellType.set(c.a.cellType ?? '');
       this.groupASampleType.set('');
 
       this.groupBLineage.set(c.b.lineage ?? '');
       this.groupBDisease.set(c.b.disease ?? '');
-      this.groupBOrgan.set(c.b.organ ?? '');
+      this.groupBTissue.set(c.b.tissue ?? '');
       this.groupBCancer.set(c.b.cancerType ?? '');
       this.groupBCellType.set(c.b.cellType ?? '');
       this.groupBSampleType.set('');
@@ -1291,14 +1291,14 @@ export class VisualizationComponent implements OnInit {
 
     groupALineage = signal('');
     groupACellType = signal('');
-    groupAOrgan = signal('');
+    groupATissue = signal('');
     groupADisease = signal('');
     groupACancer = signal('');
     groupASampleType = signal('');
 
     groupBLineage = signal('');
     groupBCellType = signal('');
-    groupBOrgan = signal('');
+    groupBTissue = signal('');
     groupBDisease = signal('');
     groupBCancer = signal('');
     groupBSampleType = signal('');
@@ -1320,16 +1320,16 @@ export class VisualizationComponent implements OnInit {
       this.groupACellType()   === this.groupBCellType() &&
       this.groupADisease()    === this.groupBDisease() &&
       this.groupACancer()     === this.groupBCancer() &&
-      this.groupAOrgan()      === this.groupBOrgan()
+      this.groupATissue()      === this.groupBTissue()
     );
 
     /** True when neither group is filtered at all — the identical case that is easiest to
      *  hit by accident, worth its own wording. */
     compareGroupsUnfiltered = computed(() =>
       !this.groupASampleType() && !this.groupALineage() && !this.groupACellType() &&
-      !this.groupADisease() && !this.groupACancer() && !this.groupAOrgan() &&
+      !this.groupADisease() && !this.groupACancer() && !this.groupATissue() &&
       !this.groupBSampleType() && !this.groupBLineage() && !this.groupBCellType() &&
-      !this.groupBDisease() && !this.groupBCancer() && !this.groupBOrgan()
+      !this.groupBDisease() && !this.groupBCancer() && !this.groupBTissue()
     );
 
     private matchesGroupA(row: MetadataRow): boolean {
@@ -1338,7 +1338,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupACellType() && row.AtlasCellType !== this.groupACellType()) return false;
       if (this.groupADisease() && row.DiseaseType !== this.groupADisease()) return false;
       if (this.groupACancer() && row.CancerType !== this.groupACancer()) return false;
-      if (this.groupAOrgan() && row.AtlasOrgan !== this.groupAOrgan()) return false;
+      if (this.groupATissue() && row.AtlasTissue !== this.groupATissue()) return false;
       return true;
     }
 
@@ -1354,7 +1354,7 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCellType() && row.AtlasCellType !== this.groupBCellType()) return false;
       if (this.groupBDisease() && row.DiseaseType !== this.groupBDisease()) return false;
       if (this.groupBCancer() && row.CancerType !== this.groupBCancer()) return false;
-      if (this.groupBOrgan() && row.AtlasOrgan !== this.groupBOrgan()) return false;
+      if (this.groupBTissue() && row.AtlasTissue !== this.groupBTissue()) return false;
       return true;
     }
 
@@ -1376,13 +1376,13 @@ export class VisualizationComponent implements OnInit {
       };
       if (this.groupALineage()) params.AtlasCellLineage_A = this.groupALineage();
       if (this.groupACellType()) params.AtlasCellType_A = this.groupACellType();
-      if (this.groupAOrgan()) params.AtlasOrgan_A = this.groupAOrgan();
+      if (this.groupATissue()) params.AtlasTissue_A = this.groupATissue();
       if (this.groupADisease()) params.DiseaseType_A = this.groupADisease();
       if (this.groupACancer()) params.CancerType_A = this.groupACancer();
       if (this.groupASampleType()) params.AtlasSampleType_A = this.groupASampleType();
       if (this.groupBLineage()) params.AtlasCellLineage_B = this.groupBLineage();
       if (this.groupBCellType()) params.AtlasCellType_B = this.groupBCellType();
-      if (this.groupBOrgan()) params.AtlasOrgan_B = this.groupBOrgan();
+      if (this.groupBTissue()) params.AtlasTissue_B = this.groupBTissue();
       if (this.groupBDisease()) params.DiseaseType_B = this.groupBDisease();
       if (this.groupBCancer()) params.CancerType_B = this.groupBCancer();
       if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
@@ -1439,14 +1439,14 @@ export class VisualizationComponent implements OnInit {
         if (g === 'A') {
           pick(this.groupALineage(),   'AtlasCellLineage');
           pick(this.groupACellType(),  'AtlasCellType');
-          pick(this.groupAOrgan(),     'AtlasOrgan');
+          pick(this.groupATissue(),     'AtlasTissue');
           pick(this.groupADisease(),   'DiseaseType');
           pick(this.groupACancer(),    'CancerType');
           pick(this.groupASampleType(),'AtlasSampleType');
         } else {
           pick(this.groupBLineage(),   'AtlasCellLineage');
           pick(this.groupBCellType(),  'AtlasCellType');
-          pick(this.groupBOrgan(),     'AtlasOrgan');
+          pick(this.groupBTissue(),     'AtlasTissue');
           pick(this.groupBDisease(),   'DiseaseType');
           pick(this.groupBCancer(),    'CancerType');
           pick(this.groupBSampleType(),'AtlasSampleType');
@@ -1534,7 +1534,7 @@ export class VisualizationComponent implements OnInit {
     rpCellType = signal('');
     rpDisease = signal('');
     rpCancer = signal('');
-    rpOrgan = signal('');
+    rpTissue = signal('');
 
     private matchesRp(row: MetadataRow): boolean {
       if (this.rpSampleType() && row.AtlasSampleType !== this.rpSampleType()) return false;
@@ -1542,7 +1542,7 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCellType() && row.AtlasCellType !== this.rpCellType()) return false;
       if (this.rpDisease() && row.DiseaseType !== this.rpDisease()) return false;
       if (this.rpCancer() && row.CancerType !== this.rpCancer()) return false;
-      if (this.rpOrgan() && row.AtlasOrgan !== this.rpOrgan()) return false;
+      if (this.rpTissue() && row.AtlasTissue !== this.rpTissue()) return false;
       return true;
     }
 
@@ -1555,56 +1555,56 @@ export class VisualizationComponent implements OnInit {
     mainOpts = computed(() => {
       const s = this.atlasSampleType(), ln = this.atlasCellLineage(),
             ct = this.atlasCellType(),   di = this.diseaseType(),
-            ca = this.cancerType(),      or = this.atlasOrgan();
+            ca = this.cancerType(),      or = this.atlasTissue();
       return {
-        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
-        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
-        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
-        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
-        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
-        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, tissue:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, tissue:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, tissue:or}),
+        tissues:      this.availFor('tissue',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
       };
     });
 
     groupAOpts = computed(() => {
       const s = this.groupASampleType(), ln = this.groupALineage(),
             ct = this.groupACellType(),   di = this.groupADisease(),
-            ca = this.groupACancer(),     or = this.groupAOrgan();
+            ca = this.groupACancer(),     or = this.groupATissue();
       return {
-        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
-        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
-        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
-        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
-        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
-        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, tissue:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, tissue:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, tissue:or}),
+        tissues:      this.availFor('tissue',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
       };
     });
 
     groupBOpts = computed(() => {
       const s = this.groupBSampleType(), ln = this.groupBLineage(),
             ct = this.groupBCellType(),   di = this.groupBDisease(),
-            ca = this.groupBCancer(),     or = this.groupBOrgan();
+            ca = this.groupBCancer(),     or = this.groupBTissue();
       return {
-        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
-        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
-        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
-        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
-        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
-        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, tissue:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, tissue:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, tissue:or}),
+        tissues:      this.availFor('tissue',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
       };
     });
 
     rpOpts = computed(() => {
       const s = this.rpSampleType(), ln = this.rpLineage(),
             ct = this.rpCellType(),   di = this.rpDisease(),
-            ca = this.rpCancer(),     or = this.rpOrgan();
+            ca = this.rpCancer(),     or = this.rpTissue();
       return {
-        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, organ:or}),
-        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, organ:or}),
-        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, organ:or}),
-        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, organ:or}),
-        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, organ:or}),
-        organs:      this.availFor('organ',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
+        sampleTypes: this.availFor('sampleType', {lineage:ln, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        lineages:    this.availFor('lineage',     {sampleType:s, cellType:ct, disease:di, cancer:ca, tissue:or}),
+        cellTypes:   this.availFor('cellType',    {sampleType:s, lineage:ln, disease:di, cancer:ca, tissue:or}),
+        diseases:    this.availFor('disease',     {sampleType:s, lineage:ln, cellType:ct, cancer:ca, tissue:or}),
+        cancers:     this.availFor('cancer',      {sampleType:s, lineage:ln, cellType:ct, disease:di, tissue:or}),
+        tissues:      this.availFor('tissue',       {sampleType:s, lineage:ln, cellType:ct, disease:di, cancer:ca}),
       };
     });
 
@@ -1659,7 +1659,7 @@ export class VisualizationComponent implements OnInit {
       if (this.rpCellType()) params.AtlasCellType = this.rpCellType();
       if (this.rpDisease()) params.DiseaseType = this.rpDisease();
       if (this.rpCancer()) params.CancerType = this.rpCancer();
-      if (this.rpOrgan()) params.AtlasOrgan = this.rpOrgan();
+      if (this.rpTissue()) params.AtlasTissue = this.rpTissue();
 
       this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
@@ -1686,13 +1686,13 @@ export class VisualizationComponent implements OnInit {
     resetCompareFilters() {
       this.groupALineage.set('');
       this.groupACellType.set('');
-      this.groupAOrgan.set('');
+      this.groupATissue.set('');
       this.groupADisease.set('');
       this.groupACancer.set('');
       this.groupASampleType.set('');
       this.groupBLineage.set('');
       this.groupBCellType.set('');
-      this.groupBOrgan.set('');
+      this.groupBTissue.set('');
       this.groupBDisease.set('');
       this.groupBCancer.set('');
       this.groupBSampleType.set('');
@@ -1701,12 +1701,12 @@ export class VisualizationComponent implements OnInit {
     private availFor(
       field: string,
       f: { sampleType?: string; lineage?: string; cellType?: string;
-           disease?: string; cancer?: string; organ?: string }
+           disease?: string; cancer?: string; tissue?: string }
     ): string[] {
       const COL: Record<string, string> = {
         sampleType: 'AtlasSampleType', lineage: 'AtlasCellLineage',
         cellType: 'AtlasCellType', disease: 'DiseaseType',
-        cancer: 'CancerType', organ: 'AtlasOrgan',
+        cancer: 'CancerType', tissue: 'AtlasTissue',
       };
       const rows = this.metadata().filter(row =>
         Object.entries(f).every(([k, v]) => !v || row[COL[k]] === v)

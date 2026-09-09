@@ -90,7 +90,7 @@ async def query_promoter_profile(
     AtlasCellType: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
-    AtlasOrgan: str | None = Query(None),
+    AtlasTissue: str | None = Query(None),
     min_cis_contacts: float | None = Query(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
     ),
@@ -100,7 +100,7 @@ async def query_promoter_profile(
         "gene_id": gene_id,
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
-                    DiseaseType, CancerType, AtlasOrgan],
+                    DiseaseType, CancerType, AtlasTissue],
         # Keyed as well as queried: otherwise a thresholded and an unthresholded
         # request hash alike and serve each other's cached result.
         "min_cis_contacts": min_cis_contacts,
@@ -111,7 +111,7 @@ async def query_promoter_profile(
             sample_list = filter_group_samples(
                 AtlasCellLineage=AtlasCellLineage,
                 AtlasCellType=AtlasCellType,
-                AtlasOrgan=AtlasOrgan,
+                AtlasTissue=AtlasTissue,
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
@@ -149,7 +149,7 @@ async def query_promoter_profile(
                     "AtlasCellType": AtlasCellType,
                     "DiseaseType": DiseaseType,
                     "CancerType": CancerType,
-                    "AtlasOrgan": AtlasOrgan,
+                    "AtlasTissue": AtlasTissue,
                 },
                 "n_samples": len(sample_list),
                 "samples": sample_list,
@@ -184,7 +184,7 @@ async def query_promoter_heatmap(
     AtlasCellType: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
-    AtlasOrgan: str | None = Query(None),
+    AtlasTissue: str | None = Query(None),
     min_cis_contacts: float | None = Query(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
     ),
@@ -194,7 +194,7 @@ async def query_promoter_heatmap(
         "gene_id": gene_id,
         "max_bin_distance": max_bin_distance,
         "filters": [AtlasSampleType, AtlasCellLineage, AtlasCellType,
-                    DiseaseType, CancerType, AtlasOrgan],
+                    DiseaseType, CancerType, AtlasTissue],
         # Keyed as well as queried: otherwise a thresholded and an unthresholded
         # request hash alike and serve each other's cached result.
         "min_cis_contacts": min_cis_contacts,
@@ -205,7 +205,7 @@ async def query_promoter_heatmap(
             sample_list = filter_group_samples(
                 AtlasCellLineage=AtlasCellLineage,
                 AtlasCellType=AtlasCellType,
-                AtlasOrgan=AtlasOrgan,
+                AtlasTissue=AtlasTissue,
                 DiseaseType=DiseaseType,
                 CancerType=CancerType,
                 AtlasSampleType=AtlasSampleType,
@@ -243,7 +243,7 @@ async def query_promoter_heatmap(
                 raise HTTPException(404, f"No contacts found for gene '{gene_id}' with the selected filters.")
 
             meta_cols = [c for c in ["AtlasID", "AtlasCellLineage", "AtlasCellType", "AtlasSampleType",
-                                      "DiseaseType", "CancerType", "AtlasOrgan"]
+                                      "DiseaseType", "CancerType", "AtlasTissue"]
                          if c in state.M_main.columns]
             meta = state.M_main.select(meta_cols).unique(subset=["AtlasID"])
             df = df.join(meta, on="AtlasID", how="left")
@@ -256,7 +256,7 @@ async def query_promoter_heatmap(
                     "AtlasCellType": AtlasCellType,
                     "DiseaseType": DiseaseType,
                     "CancerType": CancerType,
-                    "AtlasOrgan": AtlasOrgan,
+                    "AtlasTissue": AtlasTissue,
                 },
                 "n_samples": df["AtlasID"].n_unique(),
                 "max_bin_distance": max_bin_distance,
