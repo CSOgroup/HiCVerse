@@ -16,7 +16,7 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import PQ_DB, POLARS_S3_OPTIONS, USE_S3
+from config import PARQUET_GROUP_SIZE, PQ_DB, POLARS_S3_OPTIONS, USE_S3
 from services.common import (
     ensure_metadata_loaded,
     join_uri,
@@ -32,7 +32,6 @@ from state import state
 # --------------------------------------------------
 # CONFIG
 # --------------------------------------------------
-GROUP_SIZE = 50
 MAX_CONCURRENT_SCANS = 20
 # --------------------------------------------------
 # HELPERS
@@ -44,7 +43,9 @@ def group_path(chrom: str, chromapi_id: int) -> str:
         CIS_10KBP,
         chrom,
         chromapi_id,
-        group_size=GROUP_SIZE,
+        # This service is 10kbp-only (CIS_10KBP above), so it reads that one entry
+        # rather than keeping its own copy of the number.
+        group_size=PARQUET_GROUP_SIZE["10kbp"],
     )
 # --------------------------------------------------
 # MAIN QUERY FUNCTIONS

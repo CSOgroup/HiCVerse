@@ -252,6 +252,16 @@ EXPORT_ROW_GROUP_SIZE = {
     "10kbp": 500_000,
 }
 
+# How many samples share one shard: `{PQ_DB}/{res}/{chrom}/group_{ChromAPI_ID // n}.parquet`.
+#
+# The single source. It used to be copied into services/region.py (GROUP_SIZES) and
+# services/promoters.py (a bare `GROUP_SIZE = 50`), which agreed by luck rather than by
+# construction. A drift in any copy would not raise: grouped_parquet_path() would open a
+# *valid* shard for the wrong group, the ChromAPI_ID filter inside it would match nothing,
+# and the query would return an empty result. state._check_id_map_consistency() reads this
+# dict, so it could never have seen a drift in the other two.
+#
+# Changing a value here re-addresses the whole database and requires rebuilding it.
 PARQUET_GROUP_SIZE = {
     "100kbp": 200,
     "50kbp": 100,

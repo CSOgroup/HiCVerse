@@ -143,15 +143,17 @@ def normalize_loop_table(
     return loops_df.unique()
 
 
-def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int]:
+def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int, int]:
+    """first_bin, chrom_start, bin_size, last_bin for one chromosome."""
     bins = _bin_table(resolution).filter(pl.col("chrom") == chrom).sort("start")
     if bins.is_empty():
         raise HTTPException(404, f"No bins found for {chrom} at {resolution}")
 
     first_bin = int(bins[0, "BinID"])
     chrom_start = int(bins[0, "start"])
+    last_bin = int(bins["BinID"].max())
     bin_size = BIN_SIZE_BP[resolution]
-    return first_bin, chrom_start, bin_size
+    return first_bin, chrom_start, bin_size, last_bin
 
 
 def _resolve_intervals_to_bins_arithmetic(
@@ -159,7 +161,7 @@ def _resolve_intervals_to_bins_arithmetic(
     chrom: str,
     resolution: str,
 ) -> pl.DataFrame:
-    first_bin, chrom_start, bin_size = _get_chrom_bin_info(chrom, resolution)
+    first_bin, chrom_start, bin_size, last_bin = _get_chrom_bin_info(chrom, resolution)
 
     resolved = loops_df.with_columns(
         [
@@ -187,6 +189,28 @@ def _resolve_intervals_to_bins_arithmetic(
         raise HTTPException(
             400,
             f"Some loops span multiple bins at {resolution}. Example loopIDs: {bad_ids}"
+        )
+
+    # The arithmetic above is unbounded: it converts a coordinate to a BinID without
+    # checking the coordinate is on `chrom` at all. BinIDs run continuously across the
+    # genome, so a position past the end of a chromosome produces a real BinID belonging
+    # to the *next* one — chr22:60,000,000 at 10kbp resolves to 288427, which is
+    # chrX:9,180,000-9,190,000. The span check above does not catch it (both ends land in
+    # the same wrong bin), and the coordinate join later is a left join that happily
+    # returns chrX's coordinates. The export then reports a contact on a chromosome the
+    # caller never asked about, and nothing raises.
+    #
+    # A BEDPE from the wrong assembly, or one stray digit, is enough.
+    off = resolved.filter(
+        (pl.col("BinID1") < first_bin) | (pl.col("BinID1") > last_bin)
+        | (pl.col("BinID2") < first_bin) | (pl.col("BinID2") > last_bin)
+    )
+    if not off.is_empty():
+        raise HTTPException(
+            400,
+            f"{off.height} loop(s) have coordinates outside {chrom} "
+            f"(valid at {resolution}: {chrom_start}-{(last_bin - first_bin + 1) * bin_size}). "
+            f"Example loopIDs: {off['loopID'].head(10).to_list()}",
         )
 
     return resolved.select(

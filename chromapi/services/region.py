@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from state import state
 from config import (
     MAX_PIXEL_QUERY_SIZE,
+    PARQUET_GROUP_SIZE,
     MAX_REGION_SIZE,
     MAX_REGION_SIZE_BY_RESOLUTION,
     PQ_DB,
@@ -19,11 +20,6 @@ from config import (
 )
 from services.common import band_expressions, join_uri, grouped_parquet_path
 
-GROUP_SIZES = {
-    "10kbp": 50,
-    "50kbp": 100,
-    "100kbp": 200,
-}
 
 
 # --------------------------------------------------
@@ -84,7 +80,7 @@ def validate_resolution(resolution: str) -> None:
 
 
 def group_num_from_id(chromapi_id: int, resolution: str) -> int:
-    return chromapi_id // GROUP_SIZES[resolution]
+    return chromapi_id // PARQUET_GROUP_SIZE[resolution]
 
 
 def get_group_files(
@@ -94,7 +90,7 @@ def get_group_files(
 ) -> list[str]:
     validate_resolution(resolution)
 
-    group_size = GROUP_SIZES[resolution]
+    group_size = PARQUET_GROUP_SIZE[resolution]
 
     return sorted({
         grouped_parquet_path(join_uri(PQ_DB, resolution), chrom, cid, group_size)
