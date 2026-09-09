@@ -185,7 +185,13 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
 
             df = df.with_columns(cast_exprs)
 
-            ordered_cols = ["AtlasID", "ChromAPI_ID"]
+            # AtlasID only: ChromAPI_ID is how the backend addresses a shard, it is
+            # derived from lookup_tables/AtlasID_to_chromAPI.json, and it is reassigned
+            # whenever the database is rebuilt — so a downloaded export carrying it hands
+            # the reader a number that will silently mean a different sample next
+            # release. It is still scanned and filtered on (BASE_COLUMNS); it just does
+            # not leave the process.
+            ordered_cols = ["AtlasID"]
 
             if req.resolve_loci:
                 ordered_cols.extend([
