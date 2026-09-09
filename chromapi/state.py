@@ -165,10 +165,20 @@ class AppState:
 
     # Columns lifted verbatim from the mcool file-attribute table onto the master.
     # Deliberately short ones: /metadata/fetch_meta serialises the whole master on every
-    # page load (1.75 MB today), and these two add 133 KB. Chromosomes and ChromSizes
+    # page load (1.75 MB today), and these three add ~175 KB. Chromosomes and ChromSizes
     # would add another 675 KB — a 39% payload increase for reference data a list view
     # never renders — so they stay in FILE_ATT, in memory, for a per-sample lookup.
-    FILE_ATT_PASSTHROUGH = ("AvailableResolutions", "Normalizations")
+    #
+    # Both normalisation columns, because the difference is actionable: `Normalizations`
+    # is the union over a file's resolutions, and for 52 of 1040 samples that advertises
+    # something present at only one of them (usually KR/SCALE/VC at the finest bin).
+    # `NormalizationsAllRes` is the intersection — what a caller can ask for whatever
+    # resolution it picks.
+    FILE_ATT_PASSTHROUGH = (
+        "AvailableResolutions",
+        "Normalizations",
+        "NormalizationsAllRes",
+    )
 
     # Everything the master gains here, so the shape does not depend on which release's
     # table happens to be mounted. Absent inputs give nulls, never a missing key.
