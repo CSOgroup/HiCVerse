@@ -75,6 +75,13 @@ export class SampleRequestComponent implements OnChanges {
     // Provenance — Origin
     { key: 'LabOfOrigin', label: 'Lab of origin', group: 'origin' },
     { key: 'Hyperlink', label: 'Hyperlink (to publication)', group: 'origin' },
+    {
+      key: 'PaperDOI',
+      label: 'Paper DOI',
+      hint: 'Just the DOI, e.g. 10.1093/nar/gkae271 — not the full doi.org URL. '
+          + 'It makes every sample from one paper findable together.',
+      group: 'origin',
+    },
 
     {
       key: 'FileLink',

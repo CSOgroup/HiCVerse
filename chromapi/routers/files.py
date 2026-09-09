@@ -50,6 +50,12 @@ S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 # 1's cold/mcool/{4DN,ENCODE,NCBI,other}/ stays until release 1 retires; nothing reads it.
 MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX", "cold/v2/mcool/")
 
+# Calder subcompartment calls, one bgzipped BED per sample, addressed the same way.
+# These are what the compartment endpoints serve as parquet — the .bed.gz is the same
+# calls in the form a genome browser or bedtools will take.
+SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX", "cold/v2/subcomp/")
+SUBCOMP_SUFFIX = ".bed.gz"
+
 # Bounded fan-out for the per-sample HEADs a manifest needs. Manifests are capped at
 # MAX_MANIFEST_FILES, and these are metadata round trips, so a small pool covers it.
 MCOOL_HEAD_WORKERS = int(os.environ.get("MCOOL_HEAD_WORKERS", "16"))
@@ -96,20 +102,29 @@ def mcool_key(atlas_id: str) -> str:
     return f"{MCOOL_PREFIX}{atlas_id}.mcool"
 
 
-def mcool_exists(s3, atlas_id: str) -> bool:
+def subcomp_key(atlas_id: str) -> str:
+    """The S3 key for a sample's Calder subcompartment BED."""
+    return f"{SUBCOMP_PREFIX}{atlas_id}{SUBCOMP_SUFFIX}"
+
+
+def object_exists(s3, key: str) -> bool:
     """True if the object is really there.
 
-    Worth the round trip: presigning never fails, so without this a manifest would hand
-    back URLs that 404 hours later, and the "NOT AVAILABLE" list — the whole reason a
-    short manifest is not silently short — would always be empty.
+    Worth the round trip: presigning never fails, so without this a caller gets URLs
+    that 404 hours later, and the "NOT AVAILABLE" list — the whole reason a short
+    manifest is not silently short — would always be empty.
     """
     try:
-        s3.head_object(Bucket=S3_BUCKET, Key=mcool_key(atlas_id))
+        s3.head_object(Bucket=S3_BUCKET, Key=key)
         return True
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
             return False
         raise
+
+
+def mcool_exists(s3, atlas_id: str) -> bool:
+    return object_exists(s3, mcool_key(atlas_id))
 
 
 def available_mcools(s3, atlas_ids: list[str]) -> set[str]:
@@ -122,6 +137,24 @@ def available_mcools(s3, atlas_ids: list[str]) -> set[str]:
         return {atlas_id for atlas_id, ok in results if ok}
 
 
+def presign_object(s3, key: str, filename: str, expires_in: int) -> str:
+    """Presigned GET whose Content-Disposition names the file for a reader.
+
+    Objects are stored under the AtlasID, which is stable but says nothing.
+    ResponseContentDisposition is signed alongside the rest of the request, so the
+    server returns the descriptive name and `curl -OJ` or a browser saves that.
+    """
+    return s3.generate_presigned_url(
+        ClientMethod="get_object",
+        Params={
+            "Bucket": S3_BUCKET,
+            "Key": key,
+            "ResponseContentDisposition": f'attachment; filename="{filename}"',
+        },
+        ExpiresIn=expires_in,
+    )
+
+
 def presign_mcool(s3, atlas_id: str, atlas_entry: str, expires_in: int) -> str:
     """Presigned GET whose Content-Disposition names the file after the AtlasEntry.
 
@@ -131,15 +164,7 @@ def presign_mcool(s3, atlas_id: str, atlas_entry: str, expires_in: int) -> str:
     "GSE...-mega_Primary_Healthy.mcool" rather than "SCA00001.mcool".
     """
     filename = f"{_safe_filename(atlas_entry) or atlas_id}.mcool"
-    return s3.generate_presigned_url(
-        ClientMethod="get_object",
-        Params={
-            "Bucket": S3_BUCKET,
-            "Key": mcool_key(atlas_id),
-            "ResponseContentDisposition": f'attachment; filename="{filename}"',
-        },
-        ExpiresIn=expires_in,
-    )
+    return presign_object(s3, mcool_key(atlas_id), filename, expires_in)
 
 
 def _safe_filename(value: str) -> str:
@@ -296,3 +321,35 @@ async def download_mcool(atlas_id: str):
 
     return RedirectResponse(url=url, status_code=302)
 
+
+
+@router.get(
+    "/{atlas_id}/subcomp",
+    summary="Download Calder subcompartment calls for a given Atlas ID",
+    description=(
+        "Redirect to a 1-hour presigned URL for the sample's Calder subcompartment "
+        "calls as a bgzipped BED. Same calls the /compartments endpoints serve as "
+        "parquet, in the form a genome browser or bedtools will take. Returns 404 if "
+        "the Atlas ID is unknown or the file has not been published."
+    ),
+)
+async def download_subcomp(atlas_id: str):
+    if not S3_BUCKET or not S3_ENDPOINT:
+        raise HTTPException(503, "S3 file access is not configured on this instance")
+    if not ATLAS_ID_RE.fullmatch(atlas_id):
+        raise HTTPException(400, "Invalid AtlasID")
+
+    s3 = get_s3_client()
+
+    # Same shape as the .mcool route: the AtlasEntry is the download name, the AtlasID
+    # is the key. Resolving the entry first also validates the sample against the master,
+    # so an unknown ID 404s before any S3 call.
+    atlas_entry = await run_in_threadpool(atlas_id_to_entry, atlas_id)
+    key = subcomp_key(atlas_id)
+    if not await run_in_threadpool(object_exists, s3, key):
+        raise HTTPException(404, f"Subcompartment calls not available for {atlas_id}")
+
+    filename = f"{_safe_filename(atlas_entry) or atlas_id}_calder{SUBCOMP_SUFFIX}"
+    return RedirectResponse(
+        url=presign_object(s3, key, filename, 3600), status_code=302
+    )

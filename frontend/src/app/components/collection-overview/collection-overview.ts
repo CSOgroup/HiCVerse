@@ -4,6 +4,7 @@ import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } 
 import { escapeHtml } from '../shared/escape-html';
 import { chartColors, ChartColors, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
+import { countPureCategories } from '../shared/taxonomy';
 
 type MapRow = {
   [key: string]: any;
@@ -128,7 +129,8 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
 
     this.totalSamples = data.length;
     this.nTissues = this.distinctCount(data, 'AtlasTissue');
-    this.nLineages = this.distinctCount(data, 'AtlasCellLineage');
+    // Mixtures like "Glial+Neural" are not a lineage of their own — see taxonomy.ts.
+    this.nLineages = countPureCategories(data, 'AtlasCellLineage' as keyof MapRow);
     this.nAssays = this.distinctCount(data, 'Assay');
 
     if (data.length === 0) return;

@@ -879,3 +879,29 @@ select option {
   color: var(--accent-indigo);
   font-size: 0.7rem;
 }
+
+
+/* ── Column-selection panel: grouped ─────────────────────────────────────── */
+.column-group { margin-bottom: 14px; }
+.column-group:last-child { margin-bottom: 0; }
+
+.column-group-name {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted, rgba(var(--fg-rgb), 0.55));
+}
+
+/* Announced but not available yet — greyed, with the reason in a title tooltip. */
+.column-toggle--pending { opacity: 0.55; }
+
+.dl-link--pending {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.dl-sep { opacity: 0.4; margin: 0 4px; }

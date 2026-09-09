@@ -210,16 +210,21 @@
   <div class="panel filter-panel" *ngIf="showColumnPanel()">
     <label class="field-label">Metadata to show</label>
 
-    <div class="filter-actions column-toggle-grid">
-      <label *ngFor="let col of columns()" class="column-toggle">
-        <input
-          type="checkbox"
-          [ngModel]="col.visible"
-          (ngModelChange)="updateColumnVisibility(col, $event)"
-          [disabled]="col.always"
-        />
-        {{ col.label }}
-      </label>
+    <div class="column-group" *ngFor="let group of groupedColumns()">
+      <span class="column-group-name">{{ group.name }}</span>
+      <div class="filter-actions column-toggle-grid">
+        <label *ngFor="let col of group.columns" class="column-toggle"
+               [class.column-toggle--pending]="col.pending"
+               [title]="col.hint || ''">
+          <input
+            type="checkbox"
+            [ngModel]="col.visible"
+            (ngModelChange)="updateColumnVisibility(col, $event)"
+            [disabled]="col.always"
+          />
+          {{ col.label }}
+        </label>
+      </div>
     </div>
   </div>
 
@@ -240,7 +245,7 @@
               </span>
             </th>
             <th>Source Link</th>
-            <th>Download File</th>
+            <th>Hi-C file download</th>
           </tr>
         </thead>
 
@@ -276,6 +281,18 @@
                 </span>
 
                 <a
+                  *ngSwitchCase="'subcompDownload'"
+                  [href]="subcompDownloadLink(row)"
+                  class="dl-link"
+                >bed.gz</a>
+
+                <span
+                  *ngSwitchCase="'tadDownload'"
+                  class="dl-link dl-link--pending"
+                  title="Work in progress"
+                >TADs</span>
+
+                <a
                   *ngSwitchCase="'PaperDOI'"
                   [href]="'https://doi.org/' + row.PaperDOI"
                   target="_blank" rel="noopener"
@@ -292,6 +309,19 @@
 
             <td class="download-cell">
               <a [href]="mcoolDownloadLink(row)" download>mcool</a>
+              <span class="dl-sep">/</span>
+              <!-- hicVerse republishes every map as .mcool and does not host .hic. 4DN
+                   and ENCODE serve their own, so those link out; the rest have nowhere
+                   to point, and say so rather than looking broken. -->
+              <a
+                *ngIf="hicSourceLink(row); else hicUnavailable"
+                [href]="hicSourceLink(row)"
+                target="_blank" rel="noopener"
+                title="Hosted by {{ row.Source }} — opens their page"
+              >hic ↗</a>
+              <ng-template #hicUnavailable>
+                <span class="dl-link--pending" title="Not served by hicVerse">hic</span>
+              </ng-template>
             </td>
           </tr>
         </tbody>

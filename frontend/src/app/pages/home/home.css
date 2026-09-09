@@ -1055,3 +1055,25 @@
   color: var(--text-2);
   border: 1px dashed rgba(var(--fg-rgb), 0.28);
 }
+
+
+/* ── CALDER sub-compartment tree (Compartment features card) ─────────────── */
+/* Sits where the emoji icon would, so the card keeps its rhythm in the grid. */
+.calder-tree {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto 10px;
+  color: var(--text-primary, rgb(var(--fg-rgb)));
+}
+
+/* The four fills are CALDER's own and are set inline; only the text follows the theme. */
+.calder-tree text {
+  fill: currentColor;
+  text-anchor: middle;
+  font-family: inherit;
+}
+.calder-root { font-size: 8px; opacity: 0.55; letter-spacing: 0.06em; }
+.calder-arm  { font-size: 10px; font-weight: 600; opacity: 0.8; }
+.calder-leaf { font-size: 9px; font-weight: 600; }
+.calder-note { font-size: 7px; opacity: 0.55; }

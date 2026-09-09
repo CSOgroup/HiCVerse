@@ -97,6 +97,36 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
     }
   }
 
+  /** Release the WebGL context this viewer holds, and drop its canvas.
+   *
+   * HiGlass 1.13's destroy() unmounts React and tears down pixi, but does not release
+   * the WebGL context — pixi 5 leaves that to garbage collection, which may never come
+   * while a listener still references the canvas. Browsers cap live contexts (Chrome at
+   * about 16), and past the cap pixi's renderer constructor throws
+   * "This browser does not support WebGL. Try using the canvas renderer".
+   *
+   * That is why the error looks like a browser problem and appears only after using the
+   * page for a while: every remount — navigating away and back, or clearing and
+   * reselecting a sample — took one more context and never gave it back. Nothing about
+   * the browser changed; the tab simply ran out.
+   *
+   * WEBGL_lose_context is the only way to hand one back on demand.
+   */
+  private releaseWebGL(host: HTMLElement | undefined) {
+    if (!host) return;
+    host.querySelectorAll('canvas').forEach((canvas) => {
+      for (const kind of ['webgl2', 'webgl', 'experimental-webgl']) {
+        const gl = canvas.getContext(kind) as WebGLRenderingContext | null;
+        if (!gl) continue;
+        (gl.getExtension('WEBGL_lose_context') as any)?.loseContext();
+        break;
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas.remove();
+    });
+  }
+
   private mount() {
     if (typeof hglib === 'undefined') {
       this.fail('The HiGlass library did not load. If an ad or script blocker is ' +
@@ -121,14 +151,26 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
       this.error.set(null);
     } catch (err) {
       this.api = null;
+      // A failed construction can still have created a context before throwing, and a
+      // half-built viewer is exactly the case someone retries — so give it back here
+      // too, or each retry costs one more.
+      this.releaseWebGL(this.containerRef?.nativeElement);
       this.fail(err);
     }
   }
 
   private fail(err: unknown) {
-    const msg = typeof err === 'string'
+    let msg = typeof err === 'string'
       ? err
       : (err instanceof Error ? err.message : 'Unknown error.');
+    // pixi reports an exhausted context pool with the same words it uses for a browser
+    // that genuinely has no WebGL, which sends people to their graphics settings for a
+    // problem that a reload fixes.
+    if (/does not support WebGL/i.test(msg)) {
+      msg = 'The viewer could not get a WebGL context. If the map worked earlier in ' +
+            'this tab, reloading the page will free one. If it has never worked, ' +
+            'WebGL is disabled or unavailable in this browser.';
+    }
     console.error('HiGlass viewer failed to mount:', err);
     this.error.set(msg);
   }
@@ -143,6 +185,10 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
     } catch (err) {
       console.error('HiGlass teardown failed (navigation continues):', err);
     }
+    // After destroy(), not instead of it: destroy() is what detaches the listeners still
+    // holding the canvas. Outside the try because it must run even when destroy throws,
+    // which is the case that leaks.
+    this.releaseWebGL(this.containerRef?.nativeElement);
     this.api = null;
   }
 }

@@ -37,6 +37,7 @@ FREE_TEXT_FIELDS: list[str] = [
     "LabOfOrigin",
     "GeneticMod",
     "Hyperlink",
+    "PaperDOI",
 ]
 
 # Everything the AI attempts to complete, in display order: the accession-bearing
@@ -44,7 +45,7 @@ FREE_TEXT_FIELDS: list[str] = [
 SUBMISSION_FIELDS: list[str] = (
     ["AtlasEntry"]
     + CATEGORICAL_FIELDS
-    + ["Treatment", "LabOfOrigin", "GeneticMod", "Hyperlink"]
+    + ["Treatment", "LabOfOrigin", "GeneticMod", "Hyperlink", "PaperDOI"]
 )
 
 # Submitter-provided data-file pointer. Not AI-completed and not part of the atlas
@@ -56,8 +57,18 @@ FILE_FORMATS: list[str] = ["mcool", "hic", "pairs", "other"]
 # Full submission record = AtlasID + completable fields + the data-file pointer.
 ALL_SUBMISSION_FIELDS: list[str] = ["AtlasID"] + SUBMISSION_FIELDS + SUBMISSION_EXTRA_FIELDS
 
-# Exact column order of MasterTable_curation_r2_revPending.csv (26 cols). Approved
-# rows are appended with this header; columns a submitter doesn't provide are blank.
+# Exact column order of MasterTable_curation_r2_revPending.csv (28 cols). Approved rows
+# are appended positionally with this header, so this list is not documentation — it is
+# the row layout, and it has to match the file byte for byte.
+#
+# It had drifted. The file gained PaperDOI at position 22 and NewAtlasID at 28 while this
+# list still described 26 columns, so an approval would have written Assay into the
+# PaperDOI column and shifted every technical field one place left, with the last two
+# dropped. Nothing would have raised: csv.writer is happy to append a short row.
+#
+# Columns a submitter does not provide (CalderRunType, Proc_Start_Data, balanced_group,
+# ChromAPI_ID, NewAtlasID — all assigned during processing) stay blank, which is why they
+# belong here but not in SUBMISSION_FIELDS.
 CURATION_COLUMNS: list[str] = [
     "AtlasID",
     "AtlasEntry",
@@ -80,11 +91,13 @@ CURATION_COLUMNS: list[str] = [
     "Genome",
     "Included_Trans_Contacts",
     "Hyperlink",
+    "PaperDOI",
     "Assay",
     "RE_type",
     "Proc_Start_Data",
     "balanced_group",
     "ChromAPI_ID",
+    "NewAtlasID",
 ]
 
 
