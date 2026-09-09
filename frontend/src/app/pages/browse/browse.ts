@@ -357,7 +357,9 @@ export class Browse implements OnInit {
         row.AtlasTissue.toLowerCase().includes(q) ||
         // Searchable so a reader can paste a DOI straight from a paper and get every
         // sample it published.
-        row.PaperDOI.toLowerCase().includes(q) ||
+        // Only real DOIs are searchable here; otherwise "Reviewed" behaves like a DOI
+        // shared by 194 samples.
+        this.doiOf(row).toLowerCase().includes(q) ||
         row.AtlasCellLineName.toLowerCase().includes(q) ||
         row.AtlasCellLineage.toLowerCase().includes(q) ||
         row.AtlasCellType.toLowerCase().includes(q) ||
@@ -462,6 +464,25 @@ export class Browse implements OnInit {
   }
   mcoolDownloadLink(row: BrowseRow): string {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;
+  }
+
+  /** A DOI, or '' when the column holds something else.
+   *
+   * PaperDOI is not only DOIs: 224 of the 1040 samples carry a curation status in it
+   * instead — "Reviewed" for the 194 ENCODE and 4DN samples where the repository is the
+   * citable record, plus "Unpublished" and "Review_pending". Building
+   * `https://doi.org/<value>` from those produced 194 links that resolve to nothing, and
+   * a search for "Reviewed" matched all 194 as if it were a DOI.
+   *
+   * So the value is treated as a DOI only when it looks like one, and the source link
+   * stands in otherwise — for an ENCODE or 4DN sample that repository page *is* the
+   * reference a reader wants.
+   */
+  private readonly DOI_RE = /^10\.\d{4,9}\/\S+$/;
+
+  doiOf(row: BrowseRow): string {
+    const v = (row.PaperDOI || '').trim();
+    return this.DOI_RE.test(v) ? v : '';
   }
 
   subcompDownloadLink(row: BrowseRow): string {

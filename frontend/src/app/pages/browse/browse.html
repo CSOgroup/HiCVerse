@@ -317,11 +317,21 @@
                   title="Work in progress"
                 >TADs</span>
 
-                <a
-                  *ngSwitchCase="'PaperDOI'"
-                  [href]="'https://doi.org/' + row.PaperDOI"
-                  target="_blank" rel="noopener"
-                >{{ row.PaperDOI || 'NA' }}</a>
+                <span *ngSwitchCase="'PaperDOI'">
+                  <!-- A DOI links to doi.org. Anything else in this column is a curation
+                       status ("Reviewed" for ENCODE/4DN, "Unpublished", "Review_pending"),
+                       so the repository page stands in as the citable reference. -->
+                  <a *ngIf="doiOf(row); else noDoi"
+                     [href]="'https://doi.org/' + doiOf(row)"
+                     target="_blank" rel="noopener"
+                  >{{ doiOf(row) }}</a>
+                  <ng-template #noDoi>
+                    <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank"
+                       rel="noopener" [title]="row.PaperDOI || 'No DOI'"
+                    >Source ↗</a>
+                    <span *ngIf="!row.Hyperlink">{{ row.PaperDOI || 'NA' }}</span>
+                  </ng-template>
+                </span>
 
                 <span *ngSwitchDefault>{{ row[col.key] || 'NA' }}</span>
               </ng-container>

@@ -25,7 +25,6 @@ CATEGORICAL_FIELDS: list[str] = [
     "CancerType",
     "TCGAcode",
     "Source",
-    "Genome",
     "Included_Trans_Contacts",
     "Assay",
     "RE_type",
@@ -88,6 +87,11 @@ CURATION_COLUMNS: list[str] = [
     "LabOfOrigin",
     "GeneticMod",
     "Source",
+    # Retired from collection: everything served is hg38, so a submitter has nothing to
+    # choose, and InputHicData already records the source assembly. The column stays in
+    # this list because the list is a POSITIONAL row layout for the curation CSV —
+    # removing it here would shift every column after it. It is written blank now, and
+    # goes for real when the master is next regenerated.
     "Genome",
     "Included_Trans_Contacts",
     "Hyperlink",

@@ -63,9 +63,12 @@ export class SampleRequestComponent implements OnChanges {
     { key: 'TCGAcode', label: 'TCGA code', group: 'disease' },
 
     // Technical — Hi-C
+    //
+    // No Genome field: everything hicVerse serves is hg38, so a submitter has nothing to
+    // choose. The source assembly is not lost — InputHicData records it (hg19_map,
+    // hg38_hic, fastq, ...) and is filled during processing, not by the submitter.
     { key: 'Assay', label: 'Assay', group: 'hic' },
     { key: 'RE_type', label: 'RE type', group: 'hic' },
-    { key: 'Genome', label: 'Genome', group: 'hic' },
     { key: 'Included_Trans_Contacts', label: 'Trans contacts included', group: 'hic' },
 
     // Provenance — Context
@@ -104,7 +107,7 @@ export class SampleRequestComponent implements OnChanges {
   /** Fields that must be filled for the form to read as "complete" (Submit lights up). */
   private readonly requiredKeys = [
     'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasTissue',
-    'AtlasCellLineage', 'DiseaseType', 'Assay', 'Genome',
+    'AtlasCellLineage', 'DiseaseType', 'Assay',
     'FileLink', 'FileFormat',
   ];
   /** Disease fields that only make sense for cancer samples. */
