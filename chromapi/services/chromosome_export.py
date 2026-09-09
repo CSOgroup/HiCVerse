@@ -251,4 +251,9 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
         "path": str(out_path),
         "n_rows": total_rows,
         "n_samples": len(atlas_ids),
+        # Echoed so the file is self-describing: someone holding a parquet of BinIDs and
+        # no coordinates can tell from the job record that it was asked for, and which
+        # bin table resolves it.
+        "resolve_loci": req.resolve_loci,
+        "resolution": str(req.resolution),
     }
