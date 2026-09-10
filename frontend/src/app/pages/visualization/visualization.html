@@ -289,6 +289,10 @@
     {{ error() }}
   </p>
 
+  <app-loading-spiral
+    *ngIf="promoterView() === 'aggregate' && loading()"
+    label="Building promoter profile…" />
+
   <section *ngIf="promoterView() === 'aggregate' && profiles().length > 0" class="result-card">
     <div class="result-summary">
       <strong>Promoter profiles: {{ profiles().length }}</strong>
@@ -326,6 +330,10 @@
   </section>
 
   <p *ngIf="promoterView() === 'heatmap' && heatmapError()" class="error-message">{{ heatmapError() }}</p>
+
+  <app-loading-spiral
+    *ngIf="promoterView() === 'heatmap' && heatmapLoading()"
+    label="Building sample heatmap…" />
 
   <section *ngIf="promoterView() === 'heatmap' && heatmapData()" class="result-card">
     <div class="result-summary">
@@ -700,6 +708,8 @@
 
       <p *ngIf="compareError()" class="error-message">{{ compareError() }}</p>
 
+      <app-loading-spiral *ngIf="compareLoading()" label="Comparing regions…" />
+
       <div *ngIf="compareResult()" class="compare-result-bar">
         <!-- Sample counts moved onto the plot itself (title + per-triangle labels), so
              only the locus is repeated here. -->
@@ -856,6 +866,8 @@
   <ng-container *ngTemplateOutlet="cisStrip"></ng-container>
 
   <p *ngIf="rpError()" class="error-message">{{ rpError() }}</p>
+
+  <app-loading-spiral *ngIf="rpLoading()" label="Building rank profile…" />
 
   <section *ngIf="rpProfiles().length > 0" class="result-card">
     <div class="result-summary">

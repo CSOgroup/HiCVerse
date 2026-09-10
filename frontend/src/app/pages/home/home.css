@@ -1077,3 +1077,10 @@
 .calder-arm  { font-size: 10px; font-weight: 600; opacity: 0.8; }
 .calder-leaf { font-size: 9px; font-weight: 600; }
 .calder-note { font-size: 7px; opacity: 0.55; }
+
+
+/* One card should not stretch to the full grid width and look like a banner. */
+.features-grid--lab {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 320px));
+  justify-content: center;
+}

@@ -158,13 +158,6 @@ export class Home implements OnInit, OnDestroy {
 	    ],
 	},
 	{
-	    title: 'Consensus TADs',
-	    logos: ['assets/logos/TADshop-white.png'],
-	    links: [
-		{ label: 'Open TADshop ↗', href: 'https://tadshop.unil.ch' },
-	    ],
-	},
-	{
 	    title: 'Unified metadata',
 	    text: 'One annotation schema.',
 	    icon: '🗂️',
@@ -180,6 +173,24 @@ export class Home implements OnInit, OnDestroy {
 	    // disabled:false and add href: '<repo URL>'.
 	    links: [
 		{ label: 'Go to pipeline', disabled: true },
+	    ],
+	},
+    ];
+
+    /** Sibling tools from the same lab, not hicVerse features.
+     *
+     * TADshop used to sit in the highlights grid, which read as a hicVerse capability
+     * — "Consensus TADs" beside "Unified metadata" and "Standardization pipeline".
+     * It is a separate tool from the same group, and saying so is both more honest and
+     * more useful: it points people at work they would otherwise not know exists.
+     */
+    labWork: Feature[] = [
+	{
+	    title: 'TADshop',
+	    text: 'Consensus TAD calling across callers and resolutions.',
+	    logos: ['assets/logos/TADshop-white.png'],
+	    links: [
+		{ label: 'Open TADshop ↗', href: 'https://tadshop.unil.ch' },
 	    ],
 	},
     ];

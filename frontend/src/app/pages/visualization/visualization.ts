@@ -13,6 +13,7 @@ import { PromoterProfileChartComponent } from '../../components/promoter-profile
 import { PromoterHeatmapComponent } from '../../components/promoter-heatmap/promoter-heatmap';
 import { RegionCompareComponent } from '../../components/region-compare/region-compare';
 import { RankProfileComponent } from '../../components/rank-profile/rank-profile';
+import { LoadingSpiralComponent } from '../../components/loading-spiral/loading-spiral';
 
 
 type MetadataRow = {
@@ -39,6 +40,7 @@ type MetadataRow = {
 	      PromoterHeatmapComponent,
 	      RegionCompareComponent,
 	      RankProfileComponent,
+	      LoadingSpiralComponent,
 	     ],
   templateUrl: './visualization.html',
   styleUrl: './visualization.css'

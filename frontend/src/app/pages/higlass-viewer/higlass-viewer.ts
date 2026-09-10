@@ -1,10 +1,9 @@
-import { Component, OnInit, ViewChild, signal, computed, effect, inject } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgFor, NgIf } from '@angular/common';
 import { HiglassEmbedComponent } from '../../components/higlass-embed/higlass-embed';
-import { ThemeService } from '../../services/theme.service';
 
 interface SampleMeta {
   AtlasID: string;
@@ -94,7 +93,6 @@ const GENOME_DOMAIN: [number, number] = [0, 3_088_269_832];
 })
 export class HiglassViewer implements OnInit {
     private metadataService = inject(MetadataService);
-  private readonly themeSvc = inject(ThemeService);
   private route = inject(ActivatedRoute);
 
   // Manual UUID entry
@@ -106,27 +104,8 @@ export class HiglassViewer implements OnInit {
   viewconf = signal<object | null>(null);
   activeSampleId = signal<string | null>(null);
 
-  /** The tileset pair the current viewconf was built from, so a theme change can
-   *  rebuild it without re-selecting the sample. */
+  /** The tileset pair the current viewconf was built from. */
   private shown: { mcool: string; calder: string } | null = null;
-
-  constructor() {
-    // HiGlass paints into a canvas from a viewconf, so the CSS token swap that
-    // re-themes the rest of the site does not reach it: every colour it uses was
-    // baked into the object at build time. Rebuilding on toggle is what carries
-    // day/night into the viewer.
-    //
-    // setViewConfig regenerates track uids and drops any colour-scale or track
-    // tweak the user made, which is the price of a theme change and not of a pan
-    // or zoom — those go through zoomTo() and leave the viewconf alone.
-    effect(() => {
-      this.themeSvc.theme();
-      const shown = this.shown;
-      if (shown) {
-        this.viewconf.set(this.buildViewconf(shown.mcool, shown.calder));
-      }
-    });
-  }
 
   @ViewChild(HiglassEmbedComponent) private embed?: HiglassEmbedComponent;
 
@@ -258,11 +237,18 @@ export class HiglassViewer implements OnInit {
 
   private buildViewconf(mcoolUuid: string, calderUuid: string): object {
     const srv = this.hgServer;
-    const day = this.themeSvc.isDay();
-    // One background for the whole viewer, reused by every track that needs to sit
-    // invisibly on top of it — see labelBackgroundColor below.
-    const bg = this.themeSvc.bgColor();
-    const ink = day ? '#111827' : '#e5e7eb';
+    // The viewer is light in both site themes, deliberately.
+    //
+    // Carrying night mode into HiGlass meant re-ramping the heatmap, and the map is the
+    // data: a contact matrix read against white with the familiar white-orange-red ramp
+    // is what people compare against every other Hi-C figure they have seen. Re-colouring
+    // it to match the page trades legibility for consistency, the wrong way round. The
+    // dark chrome around the viewer stays dark; only its own window is light.
+    //
+    // `bg` is also what every label background is painted with, so those boxes stay
+    // invisible instead of showing up as white blocks — see labelBackgroundColor below.
+    const bg = '#ffffff';
+    const ink = '#111827';
     const chromServer = 'https://higlass.io/api/v1';
     const hg38chromsizes = 'NyITQvZsS_mOFNlz5C2LJg';
     const hg38genes = 'OHJakQICQD6gTD7skx4EWA';
@@ -347,9 +333,7 @@ export class HiglassViewer implements OnInit {
       tilesetUid: mcoolUuid,
       uid: shortUid(),
       options: {
-        // themeSvc.colorRamp() is the counterpart of the CSS tokens; HiGlass wants
-        // colour strings, so the [r,g,b] stops become rgb().
-        colorRange: this.themeSvc.colorRamp().map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`),
+        colorRange: ['white', 'rgba(245,166,35,1)', 'rgba(208,2,27,1)', '#111827'],
         heatmapValueScaling: 'log',
         showMousePosition: true,
         mousePositionColor: '#a78bfa',
