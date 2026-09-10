@@ -41,33 +41,34 @@
   <div class="section-header">
     <h2>See other work from our lab</h2>
   </div>
-  <div class="features-grid features-grid--lab">
-    @for (f of labWork; track f.title) {
-      <div class="feature-card">
-        @if (f.icon) {
-          <div class="feature-icon">{{ f.icon }}</div>
-        }
-        @if (f.logos?.length) {
-          <div class="feature-logos">
-            @for (logo of f.logos; track logo) {
-              <img [src]="logoFor(logo)" [alt]="f.title + ' logo'">
-            }
-          </div>
-        }
+  <!-- A strip, not a card in the feature grid: these are other people's tools, and a
+       card the same size and shape as "Compartment features" reads as one of ours. -->
+  @for (f of labWork; track f.title) {
+    <div class="lab-strip">
+      @if (f.logos?.length) {
+        <div class="lab-strip__logo">
+          @for (logo of f.logos; track logo) {
+            <img [src]="logoFor(logo)" [alt]="f.title + ' logo'">
+          }
+        </div>
+      } @else if (f.icon) {
+        <div class="lab-strip__logo lab-strip__logo--icon">{{ f.icon }}</div>
+      }
+      <div class="lab-strip__body">
         <h3>{{ f.title }}</h3>
         @if (f.text) {
           <p>{{ f.text }}</p>
         }
-        @if (f.links?.length) {
-          <div class="feature-actions">
-            @for (lnk of f.links; track lnk.label) {
-              <a class="feature-btn" [href]="lnk.href" target="_blank" rel="noopener noreferrer">{{ lnk.label }}</a>
-            }
-          </div>
-        }
       </div>
-    }
-  </div>
+      @if (f.links?.length) {
+        <div class="lab-strip__actions">
+          @for (lnk of f.links; track lnk.label) {
+            <a class="feature-btn" [href]="lnk.href" target="_blank" rel="noopener noreferrer">{{ lnk.label }}</a>
+          }
+        </div>
+      }
+    </div>
+  }
 </section>
 
 <!-- ── What makes hicVerse (feature highlights) ── -->

@@ -47,12 +47,12 @@ import { ThemeService } from '../../services/theme.service';
       font-size: 0.85rem;
     }
     .spiral__mark {
-      width: 48px;
-      height: 48px;
+      width: 88px;
+      height: 88px;
       object-fit: contain;
       animation: spiral-spin 1.6s linear infinite;
     }
-    .spiral--inline .spiral__mark { width: 20px; height: 20px; }
+    .spiral--inline .spiral__mark { width: 26px; height: 26px; }
 
     .spiral__label { letter-spacing: 0.02em; }
 
