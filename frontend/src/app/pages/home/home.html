@@ -39,11 +39,14 @@
 <!-- ── Other work from the CSO lab ── -->
 <section class="section" *ngIf="labWork.length">
   <div class="section-header">
-    <h2>Check out other work from the CSO lab</h2>
+    <h2>See other work from our lab</h2>
   </div>
   <div class="features-grid features-grid--lab">
     @for (f of labWork; track f.title) {
       <div class="feature-card">
+        @if (f.icon) {
+          <div class="feature-icon">{{ f.icon }}</div>
+        }
         @if (f.logos?.length) {
           <div class="feature-logos">
             @for (logo of f.logos; track logo) {

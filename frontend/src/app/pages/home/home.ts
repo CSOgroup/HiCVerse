@@ -175,6 +175,17 @@ export class Home implements OnInit, OnDestroy {
 		{ label: 'Go to pipeline', disabled: true },
 	    ],
 	},
+	{
+	    title: 'ChromAPI',
+	    text: 'Query anywhere you are, query everywhere you want. '
+		+ 'A FastAPI over the whole cohort — filter by metadata, pull contacts '
+		+ 'for a locus or a chromosome, straight into your own analysis.',
+	    icon: '⚡',
+	    links: [
+		{ label: 'API docs ↗', href: '/api/docs' },
+		{ label: 'Query & export', routerLink: '/query-export' },
+	    ],
+	},
     ];
 
     /** Sibling tools from the same lab, not hicVerse features.
@@ -187,10 +198,11 @@ export class Home implements OnInit, OnDestroy {
     labWork: Feature[] = [
 	{
 	    title: 'TADshop',
-	    text: 'Consensus TAD calling across callers and resolutions.',
+	    text: 'Get topologically-associating domain annotations for your own maps, '
+		+ 'and a consensus across callers rather than one caller\'s opinion.',
 	    logos: ['assets/logos/TADshop-white.png'],
 	    links: [
-		{ label: 'Open TADshop ↗', href: 'https://tadshop.unil.ch' },
+		{ label: 'See TADshop ↗', href: 'https://tadshop.unil.ch' },
 	    ],
 	},
     ];
