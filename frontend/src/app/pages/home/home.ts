@@ -159,10 +159,11 @@ export class Home implements OnInit, OnDestroy {
 	},
 	{
 	    title: 'Unified metadata',
-	    text: 'One annotation schema.',
+	    text: 'One annotation schema across every sample - and the curation decisions '
+		+ 'behind it written down, including the ones that were judgement calls.',
 	    icon: '🗂️',
 	    links: [
-		{ label: 'See the schema', routerLink: '/about', fragment: 'metadata-roadmap' },
+		{ label: 'See the schema', routerLink: '/collection' },
 	    ],
 	},
 	{

@@ -88,9 +88,15 @@ export interface ChartColors {
   groupB: string;
 }
 
-export function chartColors(): ChartColors {
+/** True when the palette root is in light theme. Reads the class the exporter also sets,
+ *  so an off-screen .theme-day container resolves as day the way a real toggle does. */
+function isDayTheme(): boolean {
   const el = root();
-  const day = !!el && el.classList.contains('theme-day');
+  return !!el && el.classList.contains('theme-day');
+}
+
+export function chartColors(): ChartColors {
+  const day = isDayTheme();
   return {
     text:      cssVar('--text-1', '#f5f7ff'),
     textMuted: cssVar('--text-3', '#94a3b8'),
@@ -109,4 +115,30 @@ export function chartColors(): ChartColors {
     groupA:  day ? '#6d28d9' : '#a78bfa',
     groupB:  day ? '#be185d' : '#f9a8d4',
   };
+}
+
+/**
+ * Qualitative palette for categories that have no natural order.
+ *
+ * There was none, so every chart invented its own — PROFILE_COLORS in rank-profile,
+ * schemeTableau10 in promoter-heatmap, a pair of hardcoded pastel maps in the metadata
+ * roadmap. The result is that the same lineage is a different colour depending on which
+ * chart you are looking at, and two of those sets are fixed for a light background and
+ * wash out on the dark theme.
+ *
+ * Tuned per theme for the same reason groupA/groupB above are: a hue that reads on
+ * near-black is not the hue that reads on white. Eight entries, then it wraps — beyond
+ * eight, colour stops distinguishing anything and a label is the honest answer.
+ */
+export function categoricalColors(): string[] {
+  const day = isDayTheme();
+  return day
+    ? ['#2563eb', '#ea580c', '#7c3aed', '#0f766e', '#be185d', '#a16207', '#4338ca', '#15803d']
+    : ['#60a5fa', '#fb923c', '#c084fc', '#2dd4bf', '#f472b6', '#fbbf24', '#818cf8', '#4ade80'];
+}
+
+/** Stable colour for a value: same input, same colour, across every chart. */
+export function categoricalColor(index: number): string {
+  const palette = categoricalColors();
+  return palette[((index % palette.length) + palette.length) % palette.length];
 }

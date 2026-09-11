@@ -26,6 +26,18 @@
           <line x1="8" y1="70" x2="132" y2="70" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></line>
         </svg>
 
+        <!-- Metadata schema: a small field tree -->
+        <svg *ngSwitchCase="'schema'" viewBox="0 0 140 80">
+          <path d="M70,24 L70,32 M34,32 L106,32 M34,32 L34,40 M70,32 L70,40 M106,32 L106,40"
+            fill="none" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></path>
+          <rect x="52" y="8" width="36" height="16" rx="4" fill="#9333ea"></rect>
+          <rect x="16" y="40" width="36" height="16" rx="4" fill="#d946ef"></rect>
+          <rect x="52" y="40" width="36" height="16" rx="4" fill="#ff8f6b"></rect>
+          <rect x="88" y="40" width="36" height="16" rx="4" fill="#d946ef"></rect>
+          <path d="M34,56 L34,64" fill="none" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></path>
+          <rect x="16" y="64" width="36" height="12" rx="3" style="fill: rgba(var(--fg-rgb), 0.18)"></rect>
+        </svg>
+
         <!-- Explore & download: table rows with a download arrow -->
         <svg *ngSwitchCase="'explore'" viewBox="0 0 140 80">
           <rect x="10" y="10" width="120" height="10" rx="2" fill="rgba(168,85,247,0.45)"></rect>
@@ -78,6 +90,12 @@
   <div class="overview-section" *ngIf="activeTab() === 'numbers' && !loading() && !error() && allData().length > 0">
     <h2 class="overview-title">Hi-C Verse at a glance</h2>
     <app-collection-overview [data]="allData()"></app-collection-overview>
+  </div>
+
+  <!-- ── Metadata schema ── -->
+  <div class="overview-section" *ngIf="activeTab() === 'schema' && !loading() && !error() && allData().length > 0">
+    <h2 class="overview-title">What the atlas records</h2>
+    <app-metadata-schema [data]="allData()"></app-metadata-schema>
   </div>
 
   <!-- ── Explore & download ── -->

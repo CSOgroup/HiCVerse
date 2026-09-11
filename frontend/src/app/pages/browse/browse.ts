@@ -13,6 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import { CollectionOverviewComponent } from '../../components/collection-overview/collection-overview';
+import { MetadataSchemaComponent } from '../../components/metadata-schema/metadata-schema';
 import { SampleRequestComponent } from '../../components/sample-request/sample-request';
 
 type BrowseRow = {
@@ -105,6 +106,7 @@ type ColumnDef = {
     NgSwitchCase,
     NgSwitchDefault,
     CollectionOverviewComponent,
+    MetadataSchemaComponent,
     SampleRequestComponent
   ],
   templateUrl: './browse.html',
@@ -135,11 +137,13 @@ export class Browse implements OnInit {
   showColumnPanel = signal(false);
 
   // Which section of the Collection page is open. null = show the gallery.
-  activeTab = signal<'numbers' | 'explore' | 'request' | null>(null);
+  activeTab = signal<'numbers' | 'schema' | 'explore' | 'request' | null>(null);
 
-  readonly SECTIONS: { key: 'numbers' | 'explore' | 'request'; title: string; description: string }[] = [
+  readonly SECTIONS: { key: 'numbers' | 'schema' | 'explore' | 'request'; title: string; description: string }[] = [
     { key: 'numbers', title: 'Collection in numbers',
       description: 'Sample counts across biological, disease and technical metadata.' },
+    { key: 'schema', title: 'Metadata schema',
+      description: 'What we record, how the categories relate, and the curation decisions behind them.' },
     { key: 'explore', title: 'Explore & download',
       description: 'Filter and sort the full metadata table; download maps and the metadata CSV.' },
     { key: 'request', title: 'Request addition',
