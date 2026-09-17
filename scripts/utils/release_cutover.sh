@@ -85,8 +85,8 @@ echo
 echo "switched to $RELEASE."
 echo "Now move the env to match, or chromapi will refuse to start:"
 if [[ "$RELEASE" == "r2" ]]; then
-    echo "  PQ_DB=s3://\${S3HV_BUCKET}/hot/db_parquet_v2"
-    echo "  SUB_PQ=s3://\${S3HV_BUCKET}/hot/db_calder_v2   (or /data/release2/db_calder locally)"
+    echo "  PQ_DB and SUB_PQ: unset (config.py defaults to hot/db_parquet_v2 and hot/db_calder_v2)"
+    echo "  or explicitly PQ_DB=s3://\${S3HV_BUCKET}/hot/db_parquet_v2, SUB_PQ=s3://\${S3HV_BUCKET}/hot/db_calder_v2"
 else
     echo "  PQ_DB=s3://\${S3HV_BUCKET}/hot/db_parquet"
     echo "  SUB_PQ=/data/release1/db_pq_local/pq_subcomp"

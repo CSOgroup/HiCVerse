@@ -40,7 +40,13 @@ if USE_S3:
     # the VM — and this one needed a code edit and a redeploy. That asymmetry is what
     # would have made a partial swap the path of least resistance. Now all three move
     # from .env, and revert together.
-    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet"
+    #
+    # The default is the release this code is built for. The band columns, the loci
+    # convention and the id-map check above all assume release-2 shards, and SUB_PQ below
+    # already defaults to the release-2 Calder set — so an unset PQ_DB used to pair
+    # release-2 code with release-1 contacts. Set PQ_DB only to run against something
+    # else; the startup probe will say whether the map and the shards agree.
+    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet_v2"
     POLARS_S3_OPTIONS = {
         "endpoint_url": S3HV_ENDPOINT,
         "profile": AWS_HV_PROFILE_R,
