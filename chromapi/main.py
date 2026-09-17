@@ -3,6 +3,7 @@ chromAPI: A FastAPI application for querying cis contacts across hicVerse sample
 
 """
 from fastapi import FastAPI
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from core.retired_params import reject_retired_params
@@ -41,8 +42,12 @@ app = FastAPI(
     # Swagger/ReDoc are intentionally public — the API is a resource meant to be
     # discovered and used programmatically. (Legacy prod hid these behind APP_MODE;
     # that gating was removed deliberately.)
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+    # The two doc pages are mounted below by hand, not here: FastAPI's built-in pages
+    # load Swagger UI and ReDoc from cdn.jsdelivr.net, and the production CSP
+    # (traefik/dynamic/headers.yml) allows scripts from 'self' and unpkg.com only. The
+    # page was served, its bundle was blocked, and /api/docs rendered blank.
+    docs_url=None,
+    redoc_url=None,
     openapi_url="/api/openapi.json",
     openapi_tags=[
         {"name": "metadata", "description": "Dataset metadata and filtering"},
@@ -62,6 +67,33 @@ app = FastAPI(
     ],
 )
 API_PREFIX = "/api/v1"
+
+# Same pages FastAPI would mount, with the assets fetched from unpkg.com — the one
+# third-party origin the CSP already trusts (the frontend loads HiGlass from it). Pinned
+# to the majors FastAPI itself targets; unpkg resolves them to the latest patch.
+_DOCS_CDN = "https://unpkg.com"
+
+
+@app.get("/api/docs", include_in_schema=False)
+async def swagger_ui():
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} — Swagger UI",
+        swagger_js_url=f"{_DOCS_CDN}/swagger-ui-dist@5/swagger-ui-bundle.js",
+        swagger_css_url=f"{_DOCS_CDN}/swagger-ui-dist@5/swagger-ui.css",
+        swagger_favicon_url="/favicon.ico",
+    )
+
+
+@app.get("/api/redoc", include_in_schema=False)
+async def redoc():
+    return get_redoc_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} — ReDoc",
+        redoc_js_url=f"{_DOCS_CDN}/redoc@2/bundles/redoc.standalone.js",
+        redoc_favicon_url="/favicon.ico",
+        with_google_fonts=False,
+    )
 
 # One JSON line per request (see core/access_log.py). Registered before the routers
 # so it wraps every one of them.
