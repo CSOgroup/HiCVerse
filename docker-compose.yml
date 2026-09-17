@@ -423,7 +423,10 @@ services:
     restart: unless-stopped
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.retention.time=15d"
+      # Two years, not the 15-day ops default: the per-endpoint counters are also the
+      # usage record for reporting, and a series that was not kept cannot be back-filled.
+      # Aggregated series only — this stack stays well under a GB at that horizon.
+      - "--storage.tsdb.retention.time=2y"
     volumes:
       - "./monitoring/prometheus:/etc/prometheus:ro"
       - "prometheus_data:/prometheus"

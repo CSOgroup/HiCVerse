@@ -141,6 +141,52 @@ app.include_router(updates.router, prefix=f"{API_PREFIX}/updates", tags=["update
 # on the internal network — Traefik routes /api, so this is not publicly exposed.
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
+
+# ---------------------------------------------------------------------------------
+# What the public docs show. Everything below still serves — the frontend calls most
+# of it — but it is not part of the programmatic-access story yet: either UI plumbing
+# (submissions form, home-page feed), a feature still under review (transposable
+# elements), or a heavy/legacy route nobody outside has been pointed at. Hidden means
+# absent from /api/openapi.json and both doc pages; the route answers as before.
+#
+# Central rather than include_in_schema=False scattered over the routers, so the
+# public surface is one list to read and one commit to change.
+# ---------------------------------------------------------------------------------
+DOCS_HIDDEN_TAGS = {"transposable", "submissions", "updates"}
+DOCS_HIDDEN_PATHS = {
+    f"{API_PREFIX}/metadata/fetch_meta",             # legacy whole-table dump; /metadata is the one
+    f"{API_PREFIX}/compartments/chrom",              # whole-chromosome matrix, heavy, UI does not use it
+    f"{API_PREFIX}/regions/pixels/neighborhood",     # not yet documented for external use
+    f"{API_PREFIX}/bins/annotations/{{res}}",        # annotation tables: internal to the UI tracks
+    f"{API_PREFIX}/bins/annotations/{{res}}/columns",
+    f"{API_PREFIX}/bins/annotations/{{res}}/region",
+}
+
+
+def _public_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    from fastapi.openapi.utils import get_openapi
+    schema = get_openapi(
+        title=app.title, version=app.version, description=app.description,
+        routes=app.routes, tags=app.openapi_tags,
+    )
+    for path in list(schema["paths"]):
+        if path in DOCS_HIDDEN_PATHS:
+            del schema["paths"][path]
+            continue
+        for method in list(schema["paths"][path]):
+            if DOCS_HIDDEN_TAGS & set(schema["paths"][path][method].get("tags", [])):
+                del schema["paths"][path][method]
+        if not schema["paths"][path]:
+            del schema["paths"][path]
+    schema["tags"] = [t for t in schema.get("tags", []) if t["name"] not in DOCS_HIDDEN_TAGS]
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = _public_openapi
+
 @app.get(
     "/api/v1",
     response_model=HealthResponse,
