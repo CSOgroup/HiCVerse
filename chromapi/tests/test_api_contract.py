@@ -77,3 +77,18 @@ def test_chry_is_a_400_on_bin_annotations(client):
                    params={"chrom": "chrY", "start": 0, "end": 1_000_000})
     assert r.status_code == 400
     assert "chrY" in r.json()["detail"]
+
+
+def test_docs_pages_load_assets_from_an_origin_the_csp_allows(client):
+    """Regression: FastAPI's default pages fetch Swagger UI / ReDoc from cdn.jsdelivr.net,
+    which traefik/dynamic/headers.yml's CSP does not list — /api/docs rendered blank in
+    production. The pages must reference unpkg.com (allowed) and nothing else external."""
+    import re
+    for path in ("/api/docs", "/api/redoc"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        origins = set(re.findall(r'https?://([^/"\']+)', r.text))
+        assert "unpkg.com" in origins, path
+        assert "cdn.jsdelivr.net" not in origins, path
+        assert origins <= {"unpkg.com"}, (path, origins)
+    assert client.get("/api/openapi.json").status_code == 200

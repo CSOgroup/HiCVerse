@@ -21,7 +21,8 @@ USE_S3 = _use_s3_raw in ("true", "1", "yes")
 
 S3HV_BUCKET = os.environ.get("S3HV_BUCKET")
 S3HV_ENDPOINT = os.environ.get("S3HV_ENDPOINT")
-AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
+# `or`, not a get() default: compose passes an unset var as "", which get() returns.
+AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 
 if USE_S3:
     # Overridable, and that matters more than convenience here.
