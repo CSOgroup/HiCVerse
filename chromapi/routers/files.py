@@ -48,17 +48,22 @@ S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 # cold/v2/ holds release 2: 1040 .mcool under mcool/ and 1040 subcompartment .bed.gz
 # under subcomp/, every one byte-size-identical to the NAS copy HiGlass serves. Release
 # 1's cold/mcool/{4DN,ENCODE,NCBI,other}/ stays until release 1 retires; nothing reads it.
-MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX", "cold/v2/mcool/")
+# `or`, not a get() default: docker-compose passes every declared variable, and an
+# unset one arrives as the empty string — which get() happily returns instead of the
+# default. That made the container look for "SCA00801.mcool" at the bucket root while
+# every in-process test, with the variable simply absent, got the right prefix. Same
+# trap config.py already sidesteps for SUB_PQ, for the same reason.
+MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX") or "cold/v2/mcool/"
 
 # Calder subcompartment calls, one bgzipped BED per sample, addressed the same way.
 # These are what the compartment endpoints serve as parquet — the .bed.gz is the same
 # calls in the form a genome browser or bedtools will take.
-SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX", "cold/v2/subcomp/")
+SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX") or "cold/v2/subcomp/"
 SUBCOMP_SUFFIX = ".bed.gz"
 
 # Bounded fan-out for the per-sample HEADs a manifest needs. Manifests are capped at
 # MAX_MANIFEST_FILES, and these are metadata round trips, so a small pool covers it.
-MCOOL_HEAD_WORKERS = int(os.environ.get("MCOOL_HEAD_WORKERS", "16"))
+MCOOL_HEAD_WORKERS = int(os.environ.get("MCOOL_HEAD_WORKERS") or "16")
 
 
 # Reuse a single S3 client across requests instead of building one per call.
