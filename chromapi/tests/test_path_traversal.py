@@ -91,3 +91,48 @@ def test_download_export_rejects_wildcard(client):
     """End to end: the wildcard that used to return someone else's export now 400s."""
     r = client.get("/api/v1/exports/*/download")
     assert r.status_code == 400
+
+
+# --- validate_query_chrom ---------------------------------------------------------
+# validate_chrom is path safety; validate_query_chrom is "does the database have it".
+# chrY and chrM pass the first and must fail the second: before this check a chrY
+# request was answered — 404 "No data found" on regions, 200 with data=[] on every
+# /compartments endpoint — instead of being told the chromosome is not queryable.
+
+from config import EXCLUDED_CHROMOSOMES, QUERY_CHROMOSOMES
+from services.common import validate_query_chrom
+
+
+def test_query_chromosome_set_is_the_autosomes_plus_x():
+    assert QUERY_CHROMOSOMES == tuple(f"chr{i}" for i in range(1, 23)) + ("chrX",)
+    assert set(EXCLUDED_CHROMOSOMES).isdisjoint(QUERY_CHROMOSOMES)
+
+
+@pytest.mark.parametrize("good", QUERY_CHROMOSOMES)
+def test_validate_query_chrom_accepts_every_query_chromosome(good):
+    assert validate_query_chrom(good) == good
+
+
+@pytest.mark.parametrize("excluded", EXCLUDED_CHROMOSOMES)
+def test_validate_query_chrom_rejects_excluded_chromosomes_and_says_why(excluded):
+    with pytest.raises(HTTPException) as exc:
+        validate_query_chrom(excluded)
+    assert exc.value.status_code == 400
+    assert excluded in exc.value.detail
+    assert "not part of the query database" in exc.value.detail
+    assert "/bins/chromosomes" in exc.value.detail
+
+
+@pytest.mark.parametrize("unknown", ["chr23", "chrMT", "chr0", "chrUn"])
+def test_validate_query_chrom_rejects_unknown_but_well_formed_names(unknown):
+    with pytest.raises(HTTPException) as exc:
+        validate_query_chrom(unknown)
+    assert exc.value.status_code == 400
+    assert "chr1–chr22, chrX" in exc.value.detail
+
+
+@pytest.mark.parametrize("bad", TRAVERSAL)
+def test_validate_query_chrom_still_rejects_traversal(bad):
+    with pytest.raises(HTTPException) as exc:
+        validate_query_chrom(bad)
+    assert exc.value.status_code == 400

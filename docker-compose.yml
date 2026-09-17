@@ -93,7 +93,7 @@ services:
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       # The contact database. Empty = DATA_ROOT/parquet_database locally, or
-      # s3://$S3HV_BUCKET/hot/db_parquet (release 1) when USE_S3 is on.
+      # s3://$S3HV_BUCKET/hot/db_parquet_v2 (release 2) when USE_S3 is on.
       #
       # config.py made this env-overridable so a release swap would not need a code edit,
       # but it was never plumbed through here — so PQ_DB in .env did nothing and the

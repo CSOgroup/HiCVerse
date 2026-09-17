@@ -6,6 +6,7 @@ from typing import Any, Iterable
 import polars as pl
 from fastapi import HTTPException
 
+from config import EXCLUDED_CHROMOSOMES, QUERY_CHROMOSOMES
 from state import state
 
 MAX_GROUP_SAMPLES = 600
@@ -226,10 +227,25 @@ CHROM_RE = re.compile(r"^chr[0-9A-Za-z]{1,5}$")
 def validate_chrom(chrom: str) -> str:
     """Return `chrom` unchanged, or raise 400 if it is not a plain chromosome name.
 
-    Call this before any path is built from a caller-supplied chromosome.
+    Call this before any path is built from a caller-supplied chromosome. This is the
+    path-safety check only; whether the chromosome is *queryable* is validate_query_chrom.
     """
     if not isinstance(chrom, str) or not CHROM_RE.fullmatch(chrom):
         raise HTTPException(400, f"Invalid chromosome name: {chrom!r}")
+    return chrom
+
+
+def validate_query_chrom(chrom: str) -> str:
+    """validate_chrom, then 400 unless the chromosome is one the query database holds."""
+    validate_chrom(chrom)
+    if chrom not in QUERY_CHROMOSOMES:
+        why = (" — it is not part of the query database"
+               if chrom in EXCLUDED_CHROMOSOMES else "")
+        raise HTTPException(
+            400,
+            f"Chromosome {chrom!r} is not queryable{why}. "
+            f"Supported: chr1–chr22, chrX (see /bins/chromosomes).",
+        )
     return chrom
 
 

@@ -16,7 +16,7 @@ from services.common import (
     ensure_state_loaded,
     grouped_parquet_path,
     join_uri,
-    validate_chrom,
+    validate_query_chrom,
 )
 from config import (
     PQ_DB,
@@ -41,7 +41,7 @@ def get_chrom_parquet_files(resolution: str, chrom: str, chromapi_ids: List[int]
     # lookup first, unlike the region/promoter paths. Read impact is nil today (only files
     # literally named group_NNN.parquet with the contact schema are opened), but the export
     # also builds an output filename from `chrom` — one refactor away from a write primitive.
-    chrom = validate_chrom(chrom)
+    chrom = validate_query_chrom(chrom)
     group_size = PARQUET_GROUP_SIZE[resolution]
     base = join_uri(PQ_DB, resolution)   # layout is {PQ_DB}/{resolution}/{chrom}/group_NNN.parquet
     return sorted({

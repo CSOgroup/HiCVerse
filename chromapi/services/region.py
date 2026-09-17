@@ -18,7 +18,7 @@ from config import (
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import band_expressions, join_uri, grouped_parquet_path
+from services.common import band_expressions, join_uri, grouped_parquet_path, validate_query_chrom
 
 
 
@@ -149,6 +149,7 @@ def _validate_region(
     max_samples: int | None = None,
 ) -> tuple[list[str], list[int]]:
     validate_resolution(resolution)
+    validate_query_chrom(chrom)
 
     sample_to_id = get_sample_to_id()
     sample_list = parse_samples(samples)

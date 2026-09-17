@@ -16,6 +16,7 @@ from config import META_DIR
 from core.cache import cached_json, make_key
 from core.limits import light_semaphore, run_guarded
 from models.common import TableFormat, Resolution
+from services.common import EXCLUDED_CHROMOSOMES, QUERY_CHROMOSOMES, validate_query_chrom
 
 # These tables change only when a release is rebuilt, so they can be cached hard. Cache
 # keys are namespaced with DATA_VERSION by make_key(), which is what invalidates them on
@@ -137,6 +138,23 @@ def _return_table(
 
 
 @router.get(
+    "/chromosomes",
+    summary="The chromosomes the query database holds",
+    description=(
+        "Every chromosome a query endpoint accepts — contact regions, pixels, "
+        "compartments, exports and bin annotations alike. Anything else is a 400 naming "
+        "this list.\n\n"
+        "`excluded` are chromosomes present in the source mcools (see the per-sample "
+        "`hasChrY`/`hasChrM` metadata) but left out of every derived store: chrY is "
+        "empty for the female half of the collection and chrM is a 16 kb circle no bin "
+        "table represents. The HiGlass viewer still shows them; the query API does not."
+    ),
+)
+async def list_chromosomes():
+    return {"chromosomes": list(QUERY_CHROMOSOMES), "excluded": list(EXCLUDED_CHROMOSOMES)}
+
+
+@router.get(
     "/tables/{res}",
     summary="Download or stream the canonical bin table",
     description=(
@@ -229,6 +247,7 @@ async def fetch_annotation_region(
     end:    int,
     column: str = Query(..., description="Annotation column name (see /columns endpoint)"),
 ):
+    validate_query_chrom(chrom)
 
     if column not in ANN_TRACK_COLUMNS:
         raise HTTPException(
@@ -309,6 +328,7 @@ async def fetch_promoter_bins(
     start: int,
     end:   int,
 ):
+    validate_query_chrom(chrom)
     path = ANN_BINS_ROOT / f"ann_bins_{res}.parquet"
     if not path.is_file():
         raise HTTPException(404, f"Annotation table not found for resolution {res}")

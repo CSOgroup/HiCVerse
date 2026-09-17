@@ -19,6 +19,14 @@ import state as state_module
 from state import state
 
 
+
+def _bin_table_text(extra_chroms=()):
+    from config import QUERY_CHROMOSOMES
+    rows = ["0\tchr1\t0\t10000", "1\tchr1\t10000\t20000"]
+    for i, c in enumerate(list(QUERY_CHROMOSOMES[1:]) + list(extra_chroms), start=2):
+        rows.append(f"{i}\t{c}\t0\t10000")
+    return "\n".join(rows) + "\n"
+
 def _write_fixture_root(root, *, with_mcool_table: bool):
     """Lay out the minimum tree `state.load()` reads. Returns a kwargs dict of paths."""
     lookups = root / "lookup_tables"
@@ -33,8 +41,10 @@ def _write_fixture_root(root, *, with_mcool_table: bool):
     bin_paths = {}
     for res in ("10kbp", "50kbp", "100kbp"):
         p = root / f"bins_{res}.tsv"
-        # No header, 4 columns: BinID / chrom / start / end.
-        p.write_text("0\tchr1\t0\t10000\n1\tchr1\t10000\t20000\n")
+        # No header, 4 columns: BinID / chrom / start / end. Two bins on chr1, then one
+        # per remaining query chromosome: load() refuses a table whose chromosome set is
+        # not exactly QUERY_CHROMOSOMES.
+        p.write_text(_bin_table_text())
         bin_paths[res] = str(p)
 
     (lookups / "chr_to_prom.json").write_text(json.dumps({"chr1": ["GENE1"]}))
@@ -405,3 +415,37 @@ def test_a_master_whose_ids_already_agree_reports_no_drift(tmp_path, monkeypatch
 
     assert state.M_main["ChromAPI_ID"].to_list() == [0, 1]
     assert state._stale_chromapi_ids == 0
+
+
+# --- the query chromosome set -----------------------------------------------------
+# config.QUERY_CHROMOSOMES is what validate_query_chrom() turns into a 400 on every
+# request, so load() checks it against the bin tables it actually serves.
+
+def test_load_refuses_a_bin_table_with_an_unlisted_chromosome(tmp_path, monkeypatch, restored_state):
+    """A bin table carrying chrY means the exclusion was never applied to that release —
+    the API would then 400 a chromosome its own tables hold. Boot must fail, naming it."""
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=False)
+    Path(paths["BIN_TABLES_PATHS"]["50kbp"]).write_text(_bin_table_text(extra_chroms=("chrY",)))
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    with pytest.raises(RuntimeError) as exc:
+        state.load()
+    message = str(exc.value)
+    assert "50kbp" in message
+    assert "chrY" in message
+
+
+def test_load_refuses_a_bin_table_missing_a_listed_chromosome(tmp_path, monkeypatch, restored_state):
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=False)
+    text = _bin_table_text()
+    Path(paths["BIN_TABLES_PATHS"]["10kbp"]).write_text(
+        "\n".join(l for l in text.splitlines() if "\tchrX\t" not in l) + "\n"
+    )
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+
+    with pytest.raises(RuntimeError) as exc:
+        state.load()
+    assert "10kbp" in str(exc.value)
+    assert "chrX" in str(exc.value)

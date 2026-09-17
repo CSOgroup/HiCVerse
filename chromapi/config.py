@@ -40,7 +40,13 @@ if USE_S3:
     # the VM — and this one needed a code edit and a redeploy. That asymmetry is what
     # would have made a partial swap the path of least resistance. Now all three move
     # from .env, and revert together.
-    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet"
+    #
+    # The default is the release this code is built for. The band columns, the loci
+    # convention and the id-map check above all assume release-2 shards, and SUB_PQ below
+    # already defaults to the release-2 Calder set — so an unset PQ_DB used to pair
+    # release-2 code with release-1 contacts. Set PQ_DB only to run against something
+    # else; the startup probe will say whether the map and the shards agree.
+    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet_v2"
     POLARS_S3_OPTIONS = {
         "endpoint_url": S3HV_ENDPOINT,
         "profile": AWS_HV_PROFILE_R,
@@ -267,6 +273,19 @@ PARQUET_GROUP_SIZE = {
     "50kbp": 100,
     "10kbp": 50,
 }
+
+# The chromosomes the query database holds — contact shards, Calder parquets and bin
+# tables alike. chrY and chrM are in the mcools (state.py records hasChrY/hasChrM per
+# sample) but were excluded from every derived store: chrY is empty for the female half
+# of the collection, chrM is a 16 kb circle no bin table represents. state.load() asserts
+# each bin table's chromosome set equals QUERY_CHROMOSOMES, so this cannot drift from the
+# data it describes; services.common.validate_query_chrom() enforces it on every request.
+#
+# Before that check existed a request for chrY did not fail — it was answered. Region
+# queries came back "No data found" (true, for the wrong reason) and every /compartments
+# endpoint returned 200 with an empty data list: a blank chart, no explanation.
+QUERY_CHROMOSOMES: tuple[str, ...] = tuple(f"chr{i}" for i in range(1, 23)) + ("chrX",)
+EXCLUDED_CHROMOSOMES: tuple[str, ...] = ("chrY", "chrM")
 
 EXPORT_COMPRESSION = "zstd"
 

@@ -11,7 +11,7 @@ from core.errors import internal_error
 from core.security import require_read_key
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
-from services.common import filter_group_samples
+from services.common import filter_group_samples, validate_query_chrom
 from services import pixel_interactions as pixel_service
 from models.pixels import PixelNeighborhoodRequest, PixelNeighborhoodRecord
 from models.responses import RegionCompareResponse, RegionContactRecord
@@ -123,6 +123,7 @@ async def compare_groups(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap, so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
     ),
 ):
+    validate_query_chrom(chrom)
     try:
         key = make_key("compare_groups", {
             "chrom": chrom, "start": start, "end": end,
