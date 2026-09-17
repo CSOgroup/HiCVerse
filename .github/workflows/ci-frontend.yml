@@ -14,6 +14,13 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/ci-frontend.yml'
+  # Same path filter on pull requests, so a PR is checked before it lands rather than
+  # after. Until this, the first run of these jobs was the merge to main itself.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci-frontend.yml'
   workflow_dispatch:
 
 concurrency:
