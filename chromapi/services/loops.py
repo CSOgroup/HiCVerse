@@ -441,6 +441,11 @@ def query_loops_bedpe_chr_to_chunks(
                 .join(bin2_coords, on="BinID2", how="left")
                 .select(
                     [
+                        # The caller's own loop identifier, carried through the join on
+                        # loop_keys. Without it the output could not be matched back to
+                        # the BEDPE, and a loop with no contacts in a sample simply had
+                        # no row — indistinguishable from a loop that was never asked for.
+                        "loopID",
                         # BinIDs kept, not dropped: this export was joining them to
                         # coordinates and then discarding the keys, so its output could
                         # not be joined back to a chromosome export or a BinID-keyed

@@ -138,7 +138,7 @@
               <label for="pix-file">BEDPE / TSV loop file (10kbp)</label>
               <input id="pix-file" type="file" (change)="onFileSelected($event)" />
               <p class="hint">
-                Required columns: chrom1, start1, end1, chrom2, start2, end2. loopID is optional.
+                A standard headerless BEDPE (column 7, <code>name</code>, becomes the loop id), or a TSV with a header naming chrom1, start1, end1, chrom2, start2, end2 and optionally loopID. The export carries loopID so rows join back to your file.
               </p>
               <p *ngIf="selectedFile">Selected file: {{ selectedFile.name }}</p>
             </div>
