@@ -92,3 +92,23 @@ def test_docs_pages_load_assets_from_an_origin_the_csp_allows(client):
         assert "cdn.jsdelivr.net" not in origins, path
         assert origins <= {"unpkg.com"}, (path, origins)
     assert client.get("/api/openapi.json").status_code == 200
+
+
+def test_openapi_hides_the_unreleased_surface_but_the_routes_still_serve(client):
+    """The public schema is curated in main.py (DOCS_HIDDEN_TAGS / DOCS_HIDDEN_PATHS).
+    Hidden must mean hidden from the docs only — the frontend calls several of these."""
+    import main
+    schema = client.get("/api/openapi.json").json()
+    paths = schema["paths"]
+    tags_used = {t for ops in paths.values() for o in ops.values() for t in o.get("tags", [])}
+    assert not (tags_used & main.DOCS_HIDDEN_TAGS), tags_used & main.DOCS_HIDDEN_TAGS
+    assert not (set(paths) & main.DOCS_HIDDEN_PATHS), set(paths) & main.DOCS_HIDDEN_PATHS
+    assert {t["name"] for t in schema["tags"]}.isdisjoint(main.DOCS_HIDDEN_TAGS)
+    # the public core is still documented
+    for p in ("/api/v1/metadata", "/api/v1/regions/regionSlice", "/api/v1/compartments/rank_profile",
+              "/api/v1/exports/chromosome", "/api/v1/files/{atlas_id}/mcool", "/api/v1/bins/chromosomes"):
+        assert p in paths, p
+    # and a hidden route still answers (autocomplete needs no state beyond the fixture)
+    r = client.get("/api/v1/transposable/l1_ids/autocomplete", params={"q": "L1"})
+    assert r.status_code == 200
+    assert client.get("/api/v1/updates").status_code == 200
