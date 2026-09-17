@@ -261,9 +261,14 @@ class AppState:
                 ", ".join(missing),
             )
 
-        out = master.join(small.select(["AtlasID", *self.FILE_ATT_COLUMNS]),
+        # A join indicator rather than a passthrough column: with a release-1 table that
+        # lacks Normalizations, every row of that column is null and the count would
+        # claim the whole master is missing from a table that matched all of it.
+        small = small.with_columns(pl.lit(True).alias("_in_file_att"))
+        out = master.join(small.select(["AtlasID", "_in_file_att", *self.FILE_ATT_COLUMNS]),
                           on="AtlasID", how="left")
-        unmatched = out.filter(pl.col("Normalizations").is_null()).height
+        unmatched = out.filter(pl.col("_in_file_att").is_null()).height
+        out = out.drop("_in_file_att")
         if unmatched:
             logger.warning(
                 "%d of %d samples have no row in the mcool file-attribute table (%s).",

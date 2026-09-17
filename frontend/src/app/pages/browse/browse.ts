@@ -116,6 +116,14 @@ export class Browse implements OnInit {
     private metadataService = inject(MetadataService);
     private http = inject(HttpClient);
   allData = signal<BrowseRow[]>([]);
+  /** The rows exactly as the API returned them, every field.
+   *
+   * `allData` is the table's shape - the subset of fields Browse shows as columns. The
+   * schema section describes the whole master, and handing it the table's subset made 9
+   * of its 29 fields (all of Processing, most of QC) read as "0 values, 1040 blank".
+   * Widening BrowseRow instead would put columns on the table type that are not table
+   * columns. */
+  rawData = signal<Record<string, unknown>[]>([]);
   filteredData = signal<BrowseRow[]>([]);
 
   searchText = '';
@@ -303,6 +311,7 @@ export class Browse implements OnInit {
           subcomp_UUID: row.subcomp_UUID || undefined,
         }));
 
+        this.rawData.set(data as unknown as Record<string, unknown>[]);
         this.allData.set(mappedData);
         this.filteredData.set([...mappedData]);
 

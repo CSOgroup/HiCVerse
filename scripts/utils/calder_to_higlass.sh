@@ -190,7 +190,16 @@ export SHELL=/bin/bash
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 # .bed.gz as well as .bed: release-2 CALDER output ships gzipped.
-mapfile -t files < <(find "$INPUT_DIR" -maxdepth 1 \( -name '*.bed' -o -name '*.bed.gz' \) | sort)
+# One job per stem. An X.bed beside an X.bed.gz (a manual decompress left behind) used
+# to schedule both, and they raced on the same X.bed / X.bb / X_calder.beddb. The bare
+# .bed wins — it is what a decompress produces and needs no temp file.
+mapfile -t files < <(
+  find "$INPUT_DIR" -maxdepth 1 \( -name '*.bed' -o -name '*.bed.gz' \) \
+    | awk '{ f=$0; sub(/\.gz$/, "", f); sub(/\.bed$/, "", f);
+             if (!(f in seen) || $0 !~ /\.gz$/) { seen[f]=$0 } }
+           END { for (f in seen) print seen[f] }' \
+    | sort
+)
 (( ${#files[@]} )) || { echo "Error: no .bed or .bed.gz files found in $INPUT_DIR" >&2; exit 1; }
 
 echo "Found ${#files[@]} .bed/.bed.gz file(s) in ${INPUT_DIR}"

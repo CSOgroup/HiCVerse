@@ -327,20 +327,25 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
       return m;
     });
 
+    // Keys join two values with a separator no value can contain. It has to be
+    // something a category name cannot hold — tissues like "Adipose tissue" and
+    // lineages like "Neural crest" contain spaces — and it has to be visible in the
+    // source: this was a raw NUL byte, which worked but made grep treat the file as
+    // binary and two reviewers read it as a space.
+    const SEP = '\u0000';
     const edges: FlowEdge[][] = [];
     for (let i = 0; i < FLOW_FIELDS.length - 1; i++) {
-      const m = new Map<string, number>();
+      const m = new Map<string, FlowEdge>();
       for (const r of rows) {
-        const a = String(r[FLOW_FIELDS[i]] ?? '').trim();
-        const b = String(r[FLOW_FIELDS[i + 1]] ?? '').trim();
-        if (!a || !b) continue;
-        const k = `${a} ${b}`;
-        m.set(k, (m.get(k) ?? 0) + 1);
+        const from = String(r[FLOW_FIELDS[i]] ?? '').trim();
+        const to = String(r[FLOW_FIELDS[i + 1]] ?? '').trim();
+        if (!from || !to) continue;
+        const k = from + SEP + to;
+        const e = m.get(k);
+        if (e) e.value++;
+        else m.set(k, { from, to, value: 1 });
       }
-      edges.push([...m.entries()].map(([k, value]) => {
-        const parts = k.split(' ');
-        return { from: parts[0], to: parts[1], value };
-      }));
+      edges.push([...m.values()]);
     }
 
     // Lay each stage out proportionally, largest first, with a fixed gap.
@@ -355,7 +360,7 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
       entries.forEach((e, i) => {
         const h = Math.max(2, (e[1] / sum) * usable);
         const n: FlowNode = {
-          key: `${stage} ${e[0]}`, label: e[0], stage, value: e[1], y, h,
+          key: stage + SEP + e[0], label: e[0], stage, value: e[1], y, h,
           color: categoricalColor(stage === 0 ? i : i + stage),
         };
         nodes.push(n);
@@ -377,8 +382,8 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
       const sorted = [...list].sort((a, b) => b.value - a.value);
       const g = svg.append('g');
       for (const e of sorted) {
-        const a = pos.get(`${stage} ${e.from}`);
-        const b = pos.get(`${stage + 1} ${e.to}`);
+        const a = pos.get(stage + SEP + e.from);
+        const b = pos.get((stage + 1) + SEP + e.to);
         if (!a || !b) continue;
         const ka = `a:${a.key}`;
         const kb = `b:${b.key}`;

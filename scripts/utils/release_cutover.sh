@@ -27,11 +27,13 @@ case "$RELEASE" in
     MASTER="../release1/metadata/MasterTable_full_metadata.csv"
     UUIDS="../release1/metadata/MasterTable_HiGlassUUIDs.tsv"
     IDMAP="../../release1/metadata/lookup_tables/AtlasID_to_chromAPI.json"
+    FILEATT="../release1/metadata/master_file_attr/master_mcool_fileInfo_20260127.tsv"
     ;;
   r2)
     MASTER="../release2/metadata/master/MasterTable_full_metadata.csv"
     UUIDS="../release2/metadata/MasterTable_HiGlassUUIDs.tsv"
     IDMAP="../../release2/metadata/lookup_tables/AtlasID_to_chromAPI.json"
+    FILEATT="../release2/metadata/master/file_info/MasterTable_mcool_fileAttr.tsv"
     ;;
   *)
     echo "usage: $0 {r1|r2} [--dry-run]" >&2; exit 2 ;;
@@ -54,9 +56,13 @@ echo "hv_metadata: $META"
 echo "release:     $RELEASE"
 echo
 missing=0
+# Four links, not three. The mcool file-attribute table lives in META_DIR and
+# state.load() joins it onto the master, so leaving it behind gives release 1's master
+# release 2's resolutions and normalisations — 437 of the 773 shared samples differ.
 for pair in "MasterTable_full_metadata.csv|$MASTER" \
             "MasterTable_HiGlassUUIDs.tsv|$UUIDS" \
-            "lookup_tables/AtlasID_to_chromAPI.json|$IDMAP"; do
+            "lookup_tables/AtlasID_to_chromAPI.json|$IDMAP" \
+            "MasterTable_mcool_fileAttr.tsv|$FILEATT"; do
     link="${pair%%|*}"; target="${pair##*|}"
     printf "  %-42s\n      now: %s\n      new: %s\n" \
         "$link" "$(readlink "$META/$link" 2>/dev/null || echo '(real file)')" "$target"
@@ -73,6 +79,7 @@ fi
 ln -sfn "$MASTER" "$META/MasterTable_full_metadata.csv"
 ln -sfn "$UUIDS"  "$META/MasterTable_HiGlassUUIDs.tsv"
 ln -sfn "$IDMAP"  "$META/lookup_tables/AtlasID_to_chromAPI.json"
+ln -sfn "$FILEATT" "$META/MasterTable_mcool_fileAttr.tsv"
 
 echo
 echo "switched to $RELEASE."

@@ -66,11 +66,17 @@ API_PREFIX = "/api/v1"
 # One JSON line per request (see core/access_log.py). Registered before the routers
 # so it wraps every one of them.
 configure_access_log()
-app.middleware("http")(access_log_middleware)
 
 # Refuse the query parameter names release 2 retired, rather than silently ignoring them
 # and answering over the whole atlas. See core/retired_params.py.
+#
+# Registered BEFORE the access log on purpose. Starlette wraps middleware so the last
+# one added is outermost; registering this after the log made it outer, and its 400s
+# returned before the log ever saw the request — so the exact client it exists to
+# catch, a saved notebook still sending AtlasOrgan, left no trace. Added first, it sits
+# inside the log and those 400s are recorded like any other response.
 app.middleware("http")(reject_retired_params)
+app.middleware("http")(access_log_middleware)
 
 # Metadata, bin tables, and file downloads
 app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])

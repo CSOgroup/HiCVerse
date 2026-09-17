@@ -133,7 +133,9 @@ export function classifyField(name: string, raw: unknown[]): FieldSummary {
 
   let klass: FieldClass;
   if (sawNonString && !NUMERIC_CATEGORICAL.has(name)) klass = 'numeric';
-  else if (filled > 0 && distinct === filled && ratio === 1) klass = 'identifier';
+  // >= 2: a single filled row trivially has distinct === filled, and a nearly-empty
+  // note is not an identifier.
+  else if (filled >= 2 && distinct === filled) klass = 'identifier';
   else if (ratio > 0.5) klass = 'free text';
   else if (distinct > 120) klass = 'free text';
   else klass = 'categorical';

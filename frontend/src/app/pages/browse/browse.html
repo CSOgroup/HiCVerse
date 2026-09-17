@@ -95,7 +95,7 @@
   <!-- ── Metadata schema ── -->
   <div class="overview-section" *ngIf="activeTab() === 'schema' && !loading() && !error() && allData().length > 0">
     <h2 class="overview-title">What the atlas records</h2>
-    <app-metadata-schema [data]="allData()"></app-metadata-schema>
+    <app-metadata-schema [data]="rawData()"></app-metadata-schema>
   </div>
 
   <!-- ── Explore & download ── -->

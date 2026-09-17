@@ -144,6 +144,8 @@ services:
       # receives when this is unset in .env — compose substitutes "", it does not omit the
       # variable — so the reader treats "" as unset rather than as a prefix.
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
+      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
+      - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -303,6 +305,8 @@ services:
       # receives when this is unset in .env — compose substitutes "", it does not omit the
       # variable — so the reader treats "" as unset rather than as a prefix.
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
+      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
+      - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
       # S3 access for chromosome/pixel export tasks — must match chromapi, or the
       # worker falls back to the (empty) local /data/parquet_database.
