@@ -26,14 +26,14 @@ type HeatmapRow = {
   AtlasCellLineage: string | null;
   AtlasCellType: string | null;
   DiseaseType: string | null;
-  AtlasOrgan: string | null;
+  AtlasTissue: string | null;
 };
 
 type SampleMeta = {
   lineage: string;
   cellType: string;
   disease: string;
-  organ: string;
+  tissue: string;
 };
 
 @Component({
@@ -59,7 +59,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
   @Input() data: HeatmapRow[] = [];
   @Input() anchorName: string = 'anchor';
-  @Input() sortBy: 'lineage' | 'cellType' | 'disease' | 'organ' = 'lineage';
+  @Input() sortBy: 'lineage' | 'cellType' | 'disease' | 'tissue' = 'lineage';
 
   @ViewChild('chart', { static: true })
   chartRef!: ElementRef<HTMLDivElement>;
@@ -128,17 +128,17 @@ export class PromoterHeatmapComponent implements OnChanges {
           lineage: row.AtlasCellLineage ?? 'Unknown',
           cellType: row.AtlasCellType ?? 'Unknown',
           disease: row.DiseaseType ?? 'Unknown',
-          organ: row.AtlasOrgan ?? 'Unknown',
+          tissue: row.AtlasTissue ?? 'Unknown',
         });
       }
     }
 
-    // Sort samples with the chosen primary key, always breaking ties with lineage → cellType → organ
+    // Sort samples with the chosen primary key, always breaking ties with lineage → cellType → tissue
     const sortKeys: Record<string, (keyof SampleMeta)[]> = {
-      lineage:  ['lineage', 'cellType', 'organ', 'disease'],
-      cellType: ['cellType', 'lineage', 'organ', 'disease'],
-      disease:  ['disease', 'lineage', 'cellType', 'organ'],
-      organ:    ['organ', 'lineage', 'cellType', 'disease'],
+      lineage:  ['lineage', 'cellType', 'tissue', 'disease'],
+      cellType: ['cellType', 'lineage', 'tissue', 'disease'],
+      disease:  ['disease', 'lineage', 'cellType', 'tissue'],
+      tissue:    ['tissue', 'lineage', 'cellType', 'disease'],
     };
     const keyOrder = sortKeys[this.sortBy] ?? sortKeys['lineage'];
 
@@ -166,7 +166,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     const lineages  = [...new Set([...sampleMeta.values()].map(m => m.lineage))].sort();
     const cellTypes = [...new Set([...sampleMeta.values()].map(m => m.cellType))].sort();
     const diseases  = [...new Set([...sampleMeta.values()].map(m => m.disease))].sort();
-    const organs    = [...new Set([...sampleMeta.values()].map(m => m.organ))].sort();
+    const tissues    = [...new Set([...sampleMeta.values()].map(m => m.tissue))].sort();
 
     // ---- Layout — 4 annotation bars ----
     const CELL_H = Math.max(8, Math.min(16, Math.floor(600 / samples.length)));
@@ -178,7 +178,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     const ANNO_TOTAL = N_BARS * BAR_W + (N_BARS - 1) * INTER_BAR + ANNO_PAD;
 
     const barX = (i: number) => -((i + 1) * BAR_W + i * INTER_BAR + ANNO_PAD);
-    // i=0: organ (rightmost), i=1: disease, i=2: cellType, i=3: lineage (leftmost)
+    // i=0: tissue (rightmost), i=1: disease, i=2: cellType, i=3: lineage (leftmost)
     const ORGAN_X   = barX(0);
     const DISEASE_X = barX(1);
     const CTYPE_X   = barX(2);
@@ -193,7 +193,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       legendBlockH(lineages) +
       legendBlockH(cellTypes) +
       legendBlockH(diseases) +
-      legendBlockH(organs) +
+      legendBlockH(tissues) +
       24;                        // final padding
 
     const containerW = el.clientWidth || 1000;
@@ -250,8 +250,8 @@ export class PromoterHeatmapComponent implements OnChanges {
       return color;
     };
 
-    const organColor = scaleOrdinal<string>()
-      .domain(organs)
+    const tissueColor = scaleOrdinal<string>()
+      .domain(tissues)
       .range(['#c4b5fd','#93c5fd','#6ee7b7','#fca5a5','#fde68a','#f9a8d4',
               '#a5b4fc','#86efac','#fdba74','#67e8f9','#d1d5db','#cbd5e1']);
 
@@ -289,7 +289,7 @@ export class PromoterHeatmapComponent implements OnChanges {
         tooltip.style('display', 'block').html(`
           <strong>${escapeHtml(d.s)}</strong><br>
           ${escapeHtml(meta.lineage)} · ${escapeHtml(meta.cellType)}<br>
-          ${escapeHtml(meta.organ)} · ${escapeHtml(meta.disease)}<br>
+          ${escapeHtml(meta.tissue)} · ${escapeHtml(meta.disease)}<br>
           bin: ${d.b}<br>
           log₂ KR OE: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
         `);
@@ -316,7 +316,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       g.append('rect').attr('x', LINEAGE_X).attr('y', y).attr('width', BAR_W).attr('height', h).attr('fill', lineageColor(meta.lineage));
       g.append('rect').attr('x', CTYPE_X).attr('y', y).attr('width', BAR_W).attr('height', h).attr('fill', cellTypeColor(meta.cellType));
       g.append('rect').attr('x', DISEASE_X).attr('y', y).attr('width', BAR_W).attr('height', h).attr('fill', diseaseColor(meta.disease));
-      g.append('rect').attr('x', ORGAN_X).attr('y', y).attr('width', BAR_W).attr('height', h).attr('fill', organColor(meta.organ));
+      g.append('rect').attr('x', ORGAN_X).attr('y', y).attr('width', BAR_W).attr('height', h).attr('fill', tissueColor(meta.tissue));
     });
 
     // Bar type labels (rotated, above the bars in the top margin)
@@ -324,7 +324,7 @@ export class PromoterHeatmapComponent implements OnChanges {
       [LINEAGE_X, 'Lineage'],
       [CTYPE_X,   'Cell type'],
       [DISEASE_X, 'Disease'],
-      [ORGAN_X,   'Organ'],
+      [ORGAN_X,   'Tissue'],
     ];
     barLabels.forEach(([x, label]) => {
       g.append('text')
@@ -444,6 +444,6 @@ export class PromoterHeatmapComponent implements OnChanges {
     addLegend('Cell Lineage', lineages, lineageColor);
     addLegend('Cell Type',    cellTypes, cellTypeColor);
     addLegend('Disease Type', diseases,  diseaseColor);
-    addLegend('Organ',        organs,    organColor);
+    addLegend('Tissue',        tissues,    tissueColor);
   }
 }

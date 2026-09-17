@@ -92,6 +92,16 @@ services:
       - "PYTHONPATH=/app"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      # The contact database. Empty = DATA_ROOT/parquet_database locally, or
+      # s3://$S3HV_BUCKET/hot/db_parquet (release 1) when USE_S3 is on.
+      #
+      # config.py made this env-overridable so a release swap would not need a code edit,
+      # but it was never plumbed through here — so PQ_DB in .env did nothing and the
+      # container quietly used release 1 with whatever master was mounted. That is the
+      # exact mismatch state.load() now refuses to boot on: PQ_DB, META_MASTER and
+      # lookup_tables/AtlasID_to_chromAPI.json address samples by the same ChromAPI_ID
+      # and have to name one release between them.
+      - "PQ_DB=${PQ_DB:-}"
       # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
       - "SUB_PQ=${SUB_PQ:-}"
       # Live metadata root; empty = DATA_ROOT/hv_metadata. Set it to pin the pre-reorg
@@ -129,6 +139,13 @@ services:
       # VM to silence the "FILE_ATT stays None" startup warning — advice that did nothing
       # until now, because the variable never reached the container.
       - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
+      # Prefix the .mcool objects live under, keyed by AtlasID.
+      # Empty = cold/v2/mcool/ (routers/files.py). "Empty" is exactly what the container
+      # receives when this is unset in .env — compose substitutes "", it does not omit the
+      # variable — so the reader treats "" as unset rather than as a prefix.
+      - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
+      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
+      - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -269,6 +286,9 @@ services:
       - "REDIS_URL=redis://redis:6379/0"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
+      # Must match chromapi: the worker builds its own shard paths from PQ_DB, so a
+      # divergence here exports one release while the API serves another.
+      - "PQ_DB=${PQ_DB:-}"
       - "SUB_PQ=${SUB_PQ:-}"
       # Export retention, applied by the hourly sweep. Age reclaims ordinary finished
       # exports; the size cap is what bounds deliberate abuse, since the TTL window is
@@ -280,6 +300,13 @@ services:
       # the worker disagree about which atlas they are serving.
       - "META_DIR=${META_DIR:-}"
       - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
+      # Prefix the .mcool objects live under, keyed by AtlasID.
+      # Empty = cold/v2/mcool/ (routers/files.py). "Empty" is exactly what the container
+      # receives when this is unset in .env — compose substitutes "", it does not omit the
+      # variable — so the reader treats "" as unset rather than as a prefix.
+      - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
+      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
+      - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
       # S3 access for chromosome/pixel export tasks — must match chromapi, or the
       # worker falls back to the (empty) local /data/parquet_database.

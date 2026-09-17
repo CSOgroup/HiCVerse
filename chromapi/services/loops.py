@@ -11,13 +11,13 @@ from fastapi import HTTPException
 from typing import Literal
 
 from config import (
-    META_MASTER,
+    LOOKUP_DIR,
     PQ_DB,
     BIN_TABLES_PATHS,
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import join_uri
+from services.common import band_expressions, join_uri
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
 
@@ -66,22 +66,28 @@ def _bin_table(resolution: str) -> pl.DataFrame:
 
 
 def _id_to_atlas() -> dict[int, str]:
-    """ChromAPI_ID -> AtlasID, read once from the master table and cached."""
+    """ChromAPI_ID -> AtlasID, read once from the id map and cached.
+
+    From lookup_tables/AtlasID_to_chromAPI.json, not from the master: the master used to
+    carry a ChromAPI_ID column of its own and it was stale, disagreeing with the map for
+    all 1040 release-2 samples. The map is the addressing scheme — the same file
+    state.SAMPLE_TO_ID and tasks._resolve_chromapi_ids() use for the forward direction of
+    this very job — so the two directions cannot disagree. The master's copy is gone.
+
+    Read here rather than taken from state.BIN_TABLES-style app state for the reason at
+    the top of this module: this runs in the Celery worker, where reading the small file
+    directly is simpler than depending on app startup order.
+    """
     global _ID_TO_ATLAS
     if _ID_TO_ATLAS is None:
-        path = Path(META_MASTER)
+        path = Path(LOOKUP_DIR) / "AtlasID_to_chromAPI.json"
         if not path.exists():
             raise RuntimeError(
-                f"Master metadata table missing: {path}. "
+                f"AtlasID -> ChromAPI_ID map missing: {path}. "
                 "Set META_DIR to the tree that holds it."
             )
-        m_df = pl.read_csv(path, has_header=True)
-        _ID_TO_ATLAS = dict(
-            zip(
-                m_df["ChromAPI_ID"].cast(pl.Int64).to_list(),
-                m_df["AtlasID"].to_list(),
-            )
-        )
+        with open(path, encoding="utf-8") as f:
+            _ID_TO_ATLAS = {int(v): k for k, v in json.load(f).items()}
     return _ID_TO_ATLAS
 
 
@@ -137,15 +143,17 @@ def normalize_loop_table(
     return loops_df.unique()
 
 
-def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int]:
+def _get_chrom_bin_info(chrom: str, resolution: str) -> tuple[int, int, int, int]:
+    """first_bin, chrom_start, bin_size, last_bin for one chromosome."""
     bins = _bin_table(resolution).filter(pl.col("chrom") == chrom).sort("start")
     if bins.is_empty():
         raise HTTPException(404, f"No bins found for {chrom} at {resolution}")
 
     first_bin = int(bins[0, "BinID"])
     chrom_start = int(bins[0, "start"])
+    last_bin = int(bins["BinID"].max())
     bin_size = BIN_SIZE_BP[resolution]
-    return first_bin, chrom_start, bin_size
+    return first_bin, chrom_start, bin_size, last_bin
 
 
 def _resolve_intervals_to_bins_arithmetic(
@@ -153,7 +161,7 @@ def _resolve_intervals_to_bins_arithmetic(
     chrom: str,
     resolution: str,
 ) -> pl.DataFrame:
-    first_bin, chrom_start, bin_size = _get_chrom_bin_info(chrom, resolution)
+    first_bin, chrom_start, bin_size, last_bin = _get_chrom_bin_info(chrom, resolution)
 
     resolved = loops_df.with_columns(
         [
@@ -181,6 +189,28 @@ def _resolve_intervals_to_bins_arithmetic(
         raise HTTPException(
             400,
             f"Some loops span multiple bins at {resolution}. Example loopIDs: {bad_ids}"
+        )
+
+    # The arithmetic above is unbounded: it converts a coordinate to a BinID without
+    # checking the coordinate is on `chrom` at all. BinIDs run continuously across the
+    # genome, so a position past the end of a chromosome produces a real BinID belonging
+    # to the *next* one — chr22:60,000,000 at 10kbp resolves to 288427, which is
+    # chrX:9,180,000-9,190,000. The span check above does not catch it (both ends land in
+    # the same wrong bin), and the coordinate join later is a left join that happily
+    # returns chrX's coordinates. The export then reports a contact on a chromosome the
+    # caller never asked about, and nothing raises.
+    #
+    # A BEDPE from the wrong assembly, or one stray digit, is enough.
+    off = resolved.filter(
+        (pl.col("BinID1") < first_bin) | (pl.col("BinID1") > last_bin)
+        | (pl.col("BinID2") < first_bin) | (pl.col("BinID2") > last_bin)
+    )
+    if not off.is_empty():
+        raise HTTPException(
+            400,
+            f"{off.height} loop(s) have coordinates outside {chrom} "
+            f"(valid at {resolution}: {chrom_start}-{(last_bin - first_bin + 1) * bin_size}). "
+            f"Example loopIDs: {off['loopID'].head(10).to_list()}",
         )
 
     return resolved.select(
@@ -218,12 +248,9 @@ def _prepare_loop_keys(
                 (pl.col("BinID2n") - pl.col("BinID1n")).cast(pl.Int32).alias("dist"),
             ]
         )
-        .with_columns(
-            [
-                (pl.col("dist") // 10).cast(pl.Int32).alias("band_id"),
-                (pl.col("dist") // 100).cast(pl.Int32).alias("band_bucket"),
-            ]
-        )
+        # The same expressions the shard side uses, so the join below is on like for
+        # like — a divisor that drifted between the two would silently match nothing.
+        .with_columns(band_expressions())
         .select(
             [
                 "loopID",
@@ -371,14 +398,18 @@ def query_loops_bedpe_chr_to_chunks(
                         pl.col("BinID1").cast(pl.Int32),
                         pl.col("BinID2").cast(pl.Int32),
                         pl.col("dist").cast(pl.Int32),
-                        pl.col("band_id").cast(pl.Int32),
-                        pl.col("band_bucket").cast(pl.Int32),
                         pl.col("RawCount"),
                         pl.col("BalancedCount"),
                         pl.col("KR_OE"),
                         pl.col("ChromAPI_ID").cast(pl.Int32),
                     ]
                 )
+                # Derived rather than read: release 2's shards carry neither column, and
+                # the loop keys above were built with the same divisors (dist // 10 and
+                # dist // 100), so the join below still matches. Unlike the band clauses
+                # in promoters/pixel_interactions, this predicate is not redundant — it
+                # is what makes one band's chunk a fraction of the shard.
+                .with_columns(band_expressions())
                 .filter(pl.col("band_id") == int(band_id_value))
             )
             # Restrict to the selected sample group (metadata-chosen). None = all samples.
@@ -410,6 +441,13 @@ def query_loops_bedpe_chr_to_chunks(
                 .join(bin2_coords, on="BinID2", how="left")
                 .select(
                     [
+                        # BinIDs kept, not dropped: this export was joining them to
+                        # coordinates and then discarding the keys, so its output could
+                        # not be joined back to a chromosome export or a BinID-keyed
+                        # analysis — and re-deriving them is the unsafe operation
+                        # (services/common.attach_bin_loci).
+                        "BinID1",
+                        "BinID2",
                         "chrom1",
                         "start1",
                         "end1",

@@ -1,0 +1,145 @@
+<div class="schema">
+
+  <!-- 1. Which fields exist, and the order curation fills them. -->
+  <section class="schema-block">
+    <h3>The fields</h3>
+    <p class="schema-lede">
+      Every sample carries the same annotation schema. The biological fields are filled in
+      order, each one narrowing the last; the technical and clinical branches are
+      independent of it. Counts below each field are live — they come from the
+      {{ totalSamples() }} samples currently in the collection, not from this page.
+    </p>
+    <div #treeChart class="schema-chart"></div>
+  </section>
+
+  <!-- 2. How the values relate. Deliberately not a tree. -->
+  <section class="schema-block">
+    <h3>How the values relate</h3>
+    <p class="schema-lede">
+      The fields form a tree; their <em>values</em> do not. Reading left to right: germ
+      layer, tissue, cell lineage, with ribbon width showing how many samples take each
+      path. Where a lineage fans back out across several tissues, that is biology rather
+      than a curation slip — epithelium derives from all three germ layers.
+    </p>
+    <p class="schema-stat" *ngIf="crossings().pairs">
+      <strong>{{ crossings().pairs }}</strong> tissue–lineage combinations occur, out of
+      <strong>{{ crossings().possible }}</strong> that could.
+      <strong>{{ crossings().multiParent }}</strong> of {{ crossings().lineages }} lineages
+      appear in more than one tissue<span *ngIf="crossings().worst.length">
+      — most of all
+      <span *ngFor="let w of crossings().worst; let last = last">{{ w.label }} ({{ w.n }})<span *ngIf="!last">, </span></span></span>.
+    </p>
+    <div #flowChart class="schema-chart"></div>
+  </section>
+
+  <!-- 3. The decisions. This is the part nobody else publishes. -->
+  <section class="schema-block">
+    <h3>Decisions we made, and why</h3>
+
+    <div class="schema-note">
+      <h4>Mixtures are labelled as mixtures</h4>
+      <p>
+        Where material could not be resolved to one category, the two are joined with a
+        <code>+</code> rather than one being chosen. They are honest labels, not
+        placeholders — but they are not categories in their own right, so they are
+        excluded wherever the site counts "how many are represented".
+      </p>
+      <ul class="schema-list">
+        <li *ngFor="let m of mixtures()">
+          <code>{{ m.field }}</code> —
+          <strong>{{ m.values.length }}</strong> of {{ m.distinct }} values are mixtures,
+          covering <strong>{{ m.rows }}</strong> samples, leaving
+          <strong>{{ m.pure }}</strong> distinct categories.
+          <span class="schema-values">
+            <span class="schema-chip schema-chip--mixed" *ngFor="let v of m.values">{{ v }}</span>
+          </span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="schema-note" *ngIf="heterogeneous().count">
+      <h4>Tissue samples name the lineage we expect to dominate</h4>
+      <p>
+        A piece of tissue is a mixture of cell types. We did not deconvolve it. Where the
+        subtype could not be resolved it is recorded as
+        <code>Heterogeneous</code> — <strong>{{ heterogeneous().count }}</strong> samples,
+        {{ heterogeneous().pct }}% of the collection<span *ngIf="heterogeneous().allTissue">,
+        every one of them a tissue sample</span> — while the lineage names the contributor
+        we expected to dominate the contact signal.
+      </p>
+      <p class="schema-caveat">
+        This is a consolidation, not a deconvolution. It makes tissue samples comparable
+        with each other and with cell lines; it does not claim the tissue contained only
+        that lineage.
+      </p>
+      <ul class="schema-list">
+        <li *ngFor="let l of heterogeneous().topLineages">
+          {{ l.label }} — <strong>{{ l.count }}</strong> samples
+        </li>
+      </ul>
+    </div>
+
+    <div class="schema-note" *ngIf="publication().length">
+      <h4>Not every sample has a DOI</h4>
+      <p>
+        <code>PaperDOI</code> carries a DOI where one exists. For repository depositions —
+        chiefly ENCODE and 4DN — the repository record is the citable one, and the field
+        carries that status instead. Downloads and links fall back to the source
+        repository for those.
+      </p>
+      <ul class="schema-list">
+        <li *ngFor="let p of publication()">
+          {{ p.label }} — <strong>{{ p.count }}</strong> samples
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4. The reference. Generated, so it cannot go stale. -->
+  <section class="schema-block">
+    <h3>Field reference</h3>
+    <p class="schema-lede">
+      Every field, what kind of value it holds, and how many distinct values appear across
+      the collection. Click a field to see its values. Only fields whose values repeat
+      across samples get a breakdown — an identifier, a free-text note or a measurement
+      has nothing to count.
+    </p>
+
+    <div class="schema-group" *ngFor="let g of groups()">
+      <h4>{{ g.name }}</h4>
+      <p class="schema-group-blurb">{{ g.blurb }}</p>
+
+      <div class="schema-field" *ngFor="let f of g.summaries">
+        <button
+          type="button"
+          class="schema-field-head"
+          [class.is-open]="openField() === f.name"
+          [disabled]="f.klass !== 'categorical'"
+          (click)="toggleField(f.name)"
+        >
+          <code class="schema-field-name">{{ f.name }}</code>
+          <span class="schema-tag schema-tag--{{ f.klass.replace(' ', '-') }}">{{ f.klass }}</span>
+          <span class="schema-field-meta" *ngIf="f.klass === 'categorical'">
+            {{ f.distinct }} values
+          </span>
+          <span class="schema-field-meta" *ngIf="f.blank">
+            {{ f.blank }} blank
+          </span>
+          <span class="schema-caret" *ngIf="f.klass === 'categorical'">
+            {{ openField() === f.name ? '−' : '+' }}
+          </span>
+        </button>
+
+        <div class="schema-field-body" *ngIf="openField() === f.name">
+          <span
+            class="schema-chip"
+            [class.schema-chip--mixed]="isMixed(v.value)"
+            *ngFor="let v of f.values"
+            [title]="v.count + ' samples'"
+          >{{ v.value }} <span class="schema-chip-n">{{ v.count }}</span></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>

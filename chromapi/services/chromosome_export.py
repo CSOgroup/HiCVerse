@@ -11,7 +11,13 @@ from state import state
 from models.chrom import ChromosomeExportRequest
 from constants.hic import VALUE_COLUMN_DTYPES
 
-from services.common import ensure_state_loaded, grouped_parquet_path, join_uri, validate_chrom
+from services.common import (
+    band_expressions,
+    ensure_state_loaded,
+    grouped_parquet_path,
+    join_uri,
+    validate_chrom,
+)
 from config import (
     PQ_DB,
     JOBS_DIR,
@@ -82,6 +88,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     chromapi_ids = found["ChromAPI_ID"].to_list()
 
     value_cols = list(req.values)
+    # Scan only what the shard has; band_id / band_bucket are derived below.
     columns = BASE_COLUMNS + value_cols
 
     files = get_chrom_parquet_files(resolution, chrom, chromapi_ids)
@@ -132,6 +139,7 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
                                 )
                 .select(columns)
                 .filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
+                .with_columns(band_expressions())
                 .collect(engine="streaming")
             )
 
@@ -177,7 +185,13 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
 
             df = df.with_columns(cast_exprs)
 
-            ordered_cols = ["AtlasID", "ChromAPI_ID"]
+            # AtlasID only: ChromAPI_ID is how the backend addresses a shard, it is
+            # derived from lookup_tables/AtlasID_to_chromAPI.json, and it is reassigned
+            # whenever the database is rebuilt — so a downloaded export carrying it hands
+            # the reader a number that will silently mean a different sample next
+            # release. It is still scanned and filtered on (BASE_COLUMNS); it just does
+            # not leave the process.
+            ordered_cols = ["AtlasID"]
 
             if req.resolve_loci:
                 ordered_cols.extend([
@@ -237,4 +251,9 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
         "path": str(out_path),
         "n_rows": total_rows,
         "n_samples": len(atlas_ids),
+        # Echoed so the file is self-describing: someone holding a parquet of BinIDs and
+        # no coordinates can tell from the job record that it was asked for, and which
+        # bin table resolves it.
+        "resolve_loci": req.resolve_loci,
+        "resolution": str(req.resolution),
     }

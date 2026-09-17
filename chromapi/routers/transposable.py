@@ -31,6 +31,11 @@ async def query_l1intact_profile(
     AtlasSampleType: str | None = Query(None),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
+    # Was missing while every sibling profile endpoint accepted it, and the frontend has
+    # always sent it here (visualization.ts:426) and put it in the chart legend
+    # (:463). FastAPI drops an undeclared query parameter, so a profile labelled
+    # "L1 ... · Blood" was computed over every tissue in the atlas, with nothing to say so.
+    AtlasTissue: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     min_cis_contacts: float | None = Query(
@@ -46,6 +51,7 @@ async def query_l1intact_profile(
     sample_list = filter_group_samples(
         AtlasCellLineage=AtlasCellLineage,
         AtlasCellType=AtlasCellType,
+        AtlasTissue=AtlasTissue,
         DiseaseType=DiseaseType,
         CancerType=CancerType,
         AtlasSampleType=AtlasSampleType,
@@ -87,6 +93,7 @@ async def query_l1intact_profile(
                 "AtlasSampleType": AtlasSampleType,
                 "AtlasCellLineage": AtlasCellLineage,
                 "AtlasCellType": AtlasCellType,
+                "AtlasTissue": AtlasTissue,
                 "DiseaseType": DiseaseType,
                 "CancerType": CancerType,
             },

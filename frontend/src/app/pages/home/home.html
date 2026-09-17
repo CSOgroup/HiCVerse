@@ -36,6 +36,41 @@
   }
 </section>
 
+<!-- ── Other work from the CSO lab ── -->
+<section class="section" *ngIf="labWork.length">
+  <div class="section-header">
+    <h2>See other work from our lab</h2>
+  </div>
+  <!-- A strip, not a card in the feature grid: these are other people's tools, and a
+       card the same size and shape as "Compartment features" reads as one of ours. -->
+  @for (f of labWork; track f.title) {
+    <div class="lab-strip">
+      @if (f.logos?.length) {
+        <div class="lab-strip__logo">
+          @for (logo of f.logos; track logo) {
+            <img [src]="logoFor(logo)" [alt]="f.title + ' logo'">
+          }
+        </div>
+      } @else if (f.icon) {
+        <div class="lab-strip__logo lab-strip__logo--icon">{{ f.icon }}</div>
+      }
+      <div class="lab-strip__body">
+        <h3>{{ f.title }}</h3>
+        @if (f.text) {
+          <p>{{ f.text }}</p>
+        }
+      </div>
+      @if (f.links?.length) {
+        <div class="lab-strip__actions">
+          @for (lnk of f.links; track lnk.label) {
+            <a class="feature-btn" [href]="lnk.href" target="_blank" rel="noopener noreferrer">{{ lnk.label }}</a>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
+
 <!-- ── What makes hicVerse (feature highlights) ── -->
 <section class="section">
   <div class="features-grid">
@@ -43,6 +78,30 @@
       <div class="feature-card">
         @if (f.icon) {
           <div class="feature-icon">{{ f.icon }}</div>
+        }
+        @if (f.diagram === 'calder') {
+          <!-- The genome splits A/B, then each arm splits again — the four leaves are
+               drawn in the colours CALDER writes into its own BED tracks, so the card
+               and the tracks read the same. -->
+          <svg class="calder-tree" viewBox="0 0 260 108" role="img"
+               aria-label="CALDER sub-compartment tree: A splits into A.1 and A.2, B into B.1 and B.2">
+            <g fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.45">
+              <path d="M130 10 V22 M62 22 H198 M62 22 V34 M198 22 V34"/>
+              <path d="M30 46 H94 M30 46 V58 M94 46 V58 M62 34 V46"/>
+              <path d="M166 46 H230 M166 46 V58 M230 46 V58 M198 34 V46"/>
+            </g>
+            <text x="130" y="8" class="calder-root">genome</text>
+            <text x="62"  y="43" class="calder-arm">A</text>
+            <text x="198" y="43" class="calder-arm">B</text>
+            @for (n of calderTree; track n.label; let i = $index) {
+              <rect [attr.x]="14 + i * 68" y="60" width="32" height="14" rx="3"
+                    [attr.fill]="n.color"/>
+              <text [attr.x]="30 + i * 68" y="86" class="calder-leaf">{{ n.label }}</text>
+              @if (n.note) {
+                <text [attr.x]="30 + i * 68" y="99" class="calder-note">{{ n.note }}</text>
+              }
+            }
+          </svg>
         }
         @if (f.logos?.length) {
           <div class="feature-logos">

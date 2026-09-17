@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
 import { ThemeService } from '../../services/theme.service';
+import { isMixedCategory } from '../../components/shared/taxonomy';
 
 type UpdateEntry = { date: string; title: string; text: string };
 
@@ -27,6 +28,8 @@ type Feature = {
     title: string;
     text?: string;
     icon?: string;
+    /** Renders an inline diagram in place of the icon. Only 'calder' so far. */
+    diagram?: 'calder';
     logos?: string[];
     links?: FeatureLink[];
 };
@@ -102,6 +105,24 @@ export class Home implements OnInit, OnDestroy {
 	this.universeTimer = null;
     }
 
+    /** The CALDER sub-compartment tree, one level below A/B.
+     *
+     * Colours are the ones CALDER itself writes into column 9 of its BED output, read
+     * back from data (subcomp_8RGB): the eight leaves run 255,0,0 at A.1.1 to 0,0,255 at
+     * B.2.2, a red-to-blue ramp with activity. Each node here is the midpoint of the two
+     * leaves beneath it, so the four keep that ordering rather than being four colours
+     * that merely look distinct.
+     *
+     * Matching the tracks exactly is the point — someone reading this card and then
+     * opening a subcompartment track should not have to learn a second colour language.
+     */
+    readonly calderTree = [
+	{ label: 'A.1', color: 'rgb(255, 36, 36)',   arm: 'A', note: 'most active' },
+	{ label: 'A.2', color: 'rgb(255, 181, 181)', arm: 'A', note: '' },
+	{ label: 'B.1', color: 'rgb(181, 181, 255)', arm: 'B', note: '' },
+	{ label: 'B.2', color: 'rgb(36, 36, 255)',   arm: 'B', note: 'most repressed' },
+    ];
+
     features: Feature[] = [
 	{
 	    title: 'ChromAPI',
@@ -128,26 +149,21 @@ export class Home implements OnInit, OnDestroy {
     highlights: Feature[] = [
 	{
 	    title: 'Compartment features',
-	    text: 'A/B & Calder sub-compartments.',
-	    icon: '🧬',
+	    text: 'CALDER resolves the A/B split one level further, into four '
+		+ 'sub-compartments ordered from most to least active.',
+	    diagram: 'calder',
 	    links: [
 		{ label: 'CALDER paper ↗', href: 'https://www.nature.com/articles/s41467-021-22666-3' },
 		{ label: 'View in hicVerse', routerLink: '/visualize' },
 	    ],
 	},
 	{
-	    title: 'Consensus TADs',
-	    logos: ['assets/logos/TADshop-white.png'],
-	    links: [
-		{ label: 'Open TADshop ↗', href: 'https://tadshop.unil.ch' },
-	    ],
-	},
-	{
 	    title: 'Unified metadata',
-	    text: 'One annotation schema.',
+	    text: 'One annotation schema across every sample - and the curation decisions '
+		+ 'behind it written down, including the ones that were judgement calls.',
 	    icon: '🗂️',
 	    links: [
-		{ label: 'See the schema', routerLink: '/about', fragment: 'metadata-roadmap' },
+		{ label: 'See the schema', routerLink: '/collection' },
 	    ],
 	},
 	{
@@ -158,6 +174,36 @@ export class Home implements OnInit, OnDestroy {
 	    // disabled:false and add href: '<repo URL>'.
 	    links: [
 		{ label: 'Go to pipeline', disabled: true },
+	    ],
+	},
+	{
+	    title: 'ChromAPI',
+	    text: 'Query anywhere you are, query everywhere you want. '
+		+ 'A FastAPI over the whole cohort — filter by metadata, pull contacts '
+		+ 'for a locus or a chromosome, straight into your own analysis.',
+	    icon: '⚡',
+	    links: [
+		{ label: 'API docs ↗', href: '/api/docs' },
+		{ label: 'Query & export', routerLink: '/query-export' },
+	    ],
+	},
+    ];
+
+    /** Sibling tools from the same lab, not hicVerse features.
+     *
+     * TADshop used to sit in the highlights grid, which read as a hicVerse capability
+     * — "Consensus TADs" beside "Unified metadata" and "Standardization pipeline".
+     * It is a separate tool from the same group, and saying so is both more honest and
+     * more useful: it points people at work they would otherwise not know exists.
+     */
+    labWork: Feature[] = [
+	{
+	    title: 'TADshop',
+	    text: 'Get topologically-associating domain annotations for your own maps, '
+		+ 'and a consensus across callers rather than one caller\'s opinion.',
+	    logos: ['assets/logos/TADshop-white.png'],
+	    links: [
+		{ label: 'See TADshop ↗', href: 'https://tadshop.unil.ch' },
 	    ],
 	},
     ];
@@ -219,11 +265,15 @@ export class Home implements OnInit, OnDestroy {
 		.map(s => s.trim())
 	);
 
+	// Mixtures — "Glia+Neurons", "Spermatogenic+Sertoli" — are real labels for samples
+	// whose material is genuinely mixed, but they are not cell types of their own, and
+	// counting them overstates the figure by 7. See components/shared/taxonomy.ts.
 	const uniqueCellTypes = new Set(
 	    data
 		.map(row => row.AtlasCellType ?? '')
 		.filter((ct: unknown): ct is string => typeof ct === 'string' && ct.trim() !== '')
 		.map(ct => ct.trim())
+		.filter(ct => !isMixedCategory(ct))
 	);
 
 	let cancerCount = 0;

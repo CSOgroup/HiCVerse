@@ -19,11 +19,24 @@ Files named after the source accession are raw provenance artefacts. Files named
 `SCA#####.*` are the canonical ID-keyed view, and are normally symlinks into the
 accession-named originals rather than copies or renames.
 
-**ChromAPI_ID** is a dense integer alias of AtlasID (`SCA00001 → 0`,
-`SCA00002 → 1`, …). It exists because it is compact enough to be a column in
-every contact row and because it drives shard assignment (§3). The mapping is
-`lookup_tables/AtlasID_to_chromAPI.json`, and it must be regenerated whenever the
-cohort changes — a new assignment invalidates the existing shard layout.
+**ChromAPI_ID** is an integer alias of AtlasID. It exists because it is compact
+enough to be a column in every contact row and because it drives shard assignment
+(§3). Release 1 assigned it densely in AtlasID order; release 2 assigns it by
+lineage so a cohort query opens few shards, which leaves gaps (0–4400 for 1040
+samples).
+
+Its one authority is `lookup_tables/AtlasID_to_chromAPI.json`. It is **not**
+metadata and appears in no metadata file: release 2's master carried a copy that
+disagreed with the map for all 1040 samples, and because the two numberings
+overlapped in range the metadata join matched the wrong row instead of failing —
+samples came back under other samples' names. chromapi derives the column from the
+map at load (`state._derive_chromapi_ids`), and it is stripped from `/metadata/*`
+responses and from exports: it is reassigned whenever the database is rebuilt, so
+a stored one silently means a different sample next release. **AtlasID is the
+stable public identifier.**
+
+A new assignment invalidates the existing shard layout, so the map and the
+contact database are regenerated together.
 
 **FullAtlasEntry** is the verbose human-readable name:
 
@@ -99,16 +112,22 @@ warns and continues), `updates.json` (feed renders empty), and the curation sink
   `AtlasSampleType`, `AtlasSampleSubtype`, `AtlasOrgan`, `AtlasGermline`,
   `AtlasCellLineage`, `AtlasCellType`, `AtlasCellSubtype`, `DiseaseType`,
   `CancerType`, `TCGAcode`, `Treatment`, `LabOfOrigin`, `GeneticMod`
-- **Provenance / assay** — `Source`, `Genome`, `Hyperlink`, `Assay`, `RE_type`,
+- **Provenance / assay** — `Source`, `Hyperlink`, `PaperDOI`, `Assay`, `RE_type`,
   `Proc_Start_Data`, `CalderRunType`, `Included_Trans_Contacts`,
-  `balanced_group`, `ChromAPI_ID`
+  `balanced_group`
+  (`Genome` is retired from collection — everything served is hg38 and
+  `InputHicData` records the source assembly. `ChromAPI_ID` is not metadata; see
+  §1.)
 - **QC** — `total_cis_contacts`, `total_long_range_gt20kb`, `short_long_ratio`,
   `cis_qc`, `trans_total`, `best_ref`, `best_corr`, `failed_chr_list`,
   `chrom_ref_qc`, `calder_qc`, `clusters`, `Resolutions_MCOOL`,
   `Normalizations_MCOOL`
 
-The release-2 curation table carries only the first 26 (curation + provenance);
-the QC block is added by the release build.
+The release-2 curation table carries the curation and provenance blocks (27
+columns); the QC block is added by the release build. That column list is a
+*positional* row layout — `models/submission.CURATION_COLUMNS` must match the
+file's header exactly, because approved submissions are appended by position and a
+short row is written without complaint.
 
 ---
 
@@ -189,7 +208,8 @@ erroring. Verify them per host.
 
 1. Land originals under an accession-named directory grouped by source
    (`4DN` / `ENCODE` / `NCBI` / `other`).
-2. Assign an AtlasID in the curation table; `ChromAPI_ID` follows from it.
+2. Assign an AtlasID in the curation table. `ChromAPI_ID` is not set by hand — the
+   release build assigns it and writes `lookup_tables/AtlasID_to_chromAPI.json`.
 3. Create the `SCA#####.*` symlink view rather than renaming originals — the view is
    regenerated idempotently, so rebuilding it is always safe. The `Symlink_*.sh` helpers
    that used to produce it were retired from the repo; recover them from git history if

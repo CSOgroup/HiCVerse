@@ -16,13 +16,14 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import PQ_DB, POLARS_S3_OPTIONS, USE_S3
+from config import PARQUET_GROUP_SIZE, PQ_DB, POLARS_S3_OPTIONS, USE_S3
 from services.common import (
     ensure_metadata_loaded,
     join_uri,
     parse_samples,
     parse_allowed_columns,
-    get_band_ids_for_distance,
+    band_expressions,
+    validate_max_bin_distance,
     grouped_parquet_path,
 )
 from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
@@ -31,7 +32,6 @@ from state import state
 # --------------------------------------------------
 # CONFIG
 # --------------------------------------------------
-GROUP_SIZE = 50
 MAX_CONCURRENT_SCANS = 20
 # --------------------------------------------------
 # HELPERS
@@ -43,7 +43,9 @@ def group_path(chrom: str, chromapi_id: int) -> str:
         CIS_10KBP,
         chrom,
         chromapi_id,
-        group_size=GROUP_SIZE,
+        # This service is 10kbp-only (CIS_10KBP above), so it reads that one entry
+        # rather than keeping its own copy of the number.
+        group_size=PARQUET_GROUP_SIZE["10kbp"],
     )
 # --------------------------------------------------
 # MAIN QUERY FUNCTIONS
@@ -86,7 +88,7 @@ def query_promoter_contacts(
         raise HTTPException(404, f"Unknown samples: {', '.join(missing[:10])}")
 
     chromapi_ids = [int(sample_to_id[s]) for s in sample_list]
-    allowed_band_ids = get_band_ids_for_distance(max_bin_distance)
+    validate_max_bin_distance(max_bin_distance)
 
     
     # Local filesystem: keep only existing parquet groups.
@@ -156,14 +158,18 @@ def query_promoter_contacts(
             storage_options=POLARS_S3_OPTIONS if USE_S3 else None,
         )
         .filter(
+            # No band_id predicate: `band_id` is `dist // 10`, so `dist <= max_bin_distance`
+            # already implies `band_id <= max_bin_distance` — the band clause that used to
+            # sit here selected nothing extra. It also read a stored column that release 2
+            # does not have, which made this query fail outright against db_parquet_v2.
             pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & pl.col("band_id").is_in(allowed_band_ids)
             & (pl.col("dist") <= max_bin_distance)
             & (
                 pl.col("BinID1").is_in(prom_bins)
                 | pl.col("BinID2").is_in(prom_bins)
             )
         )
+        .with_columns(band_expressions())
         .select(scan_cols)  # column pruning happens here
         .join(meta_lf, on="ChromAPI_ID", how="left")
         .join(bins1_lf, on="BinID1", how="left")
@@ -235,11 +241,20 @@ def query_promoter_contact_profile(
             .then(pl.col("end2"))
             .otherwise(pl.col("end1"))
             .alias("target_end"),
+
+            # The chromosome came along with start/end in the same join and was simply
+            # not selected, which left the response giving an interval without saying
+            # which chromosome it was on — resolvable only by re-deriving it from the
+            # gene. Free to carry: same pick, same row.
+            pl.when(pl.col("BinID1").is_in(prom_bins))
+            .then(pl.col("chrom2"))
+            .otherwise(pl.col("chrom1"))
+            .alias("target_chrom"),
         ])
         .with_columns([
             (pl.col("target_bin") - prom_bin).alias("relative_bin"),
         ])
-        .group_by(["target_bin", "target_start", "target_end", "relative_bin"])
+        .group_by(["target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
         .agg([
             pl.col("KR_OE").median().alias("median_KR_OE"),
             pl.col("KR_OE").count().alias("n_contacts"),
@@ -308,11 +323,18 @@ def query_promoter_sample_heatmap(
             .then(pl.col("end2"))
             .otherwise(pl.col("end1"))
             .alias("target_end"),
+
+            # Same as the profile above: chrom rides along in the join already, and
+            # without it the response gives an interval with no chromosome.
+            pl.when(pl.col("BinID1").is_in(prom_bins))
+            .then(pl.col("chrom2"))
+            .otherwise(pl.col("chrom1"))
+            .alias("target_chrom"),
         ])
         .with_columns([
             (pl.col("target_bin") - prom_bin).alias("relative_bin"),
         ])
-        .group_by(["AtlasID", "target_bin", "target_start", "target_end", "relative_bin"])
+        .group_by(["AtlasID", "target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
         .agg([
             pl.col(value_col).median().alias(value_col),
         ])

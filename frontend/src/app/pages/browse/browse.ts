@@ -13,6 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import { CollectionOverviewComponent } from '../../components/collection-overview/collection-overview';
+import { MetadataSchemaComponent } from '../../components/metadata-schema/metadata-schema';
 import { SampleRequestComponent } from '../../components/sample-request/sample-request';
 
 type BrowseRow = {
@@ -23,7 +24,11 @@ type BrowseRow = {
   AtlasSampleGroup: string;
   AtlasSampleType: string;
   AtlasSampleSubtype: string;
-  AtlasOrgan: string;
+  // Release 2 renamed AtlasOrgan to AtlasTissue. The old name survives in the master as
+  // an alias — identical in all 1040 rows — but nothing reads it: an alias that is still
+  // used is an alias that never gets dropped.
+  AtlasTissue: string;
+  AtlasCellLineName: string;
   AtlasGermline: string;
   AtlasCellLineage: string;
   AtlasCellType: string;
@@ -43,20 +48,50 @@ type BrowseRow = {
   short_long_ratio: number | null;
   cis_qc: string;
   trans_total: number | null;
-  Resolutions_MCOOL: string;
-  Normalizations_MCOOL: string;
+  PaperDOI: string;
+  InputHicData: string;
+  n_failed_chroms: number | null;
+  best_ref: string;
+  // From the mcool file-attribute table, joined onto the master by chromapi. NOT the
+  // master's own Resolutions_MCOOL / Normalizations_MCOOL, which were generated before
+  // the 73 reharmonised samples were rebuilt and still describe their .hic inputs.
+  AvailableResolutions: string;
+  Normalizations: string;
+  NormalizationsAllRes: string;
+  ChromNaming: string;
+  nChromosomes: number | null;
   HiGlassUID: string;
+  // Not metadata — column keys for the Downloads group, so a download can be toggled
+  // and ordered through the same panel as everything else. Never read as a value; the
+  // template switches on the key and renders a link.
+  subcompDownload?: never;
+  tadDownload?: never;
+  hicDownload?: never;
+  sourceLink?: never;
   mcool_UUID?: string;
   subcomp_UUID?: string;
 };
+
+/** Sections of the "Select metadata to show" panel.
+ *
+ * The table has 30-odd columns and a flat checkbox grid gives no hint which are
+ * curation, which are QC and which describe the file — so people scan the whole list
+ * every time. The order here is the order they appear.
+ */
+const COLUMN_GROUPS = ['Main curation', 'QC', 'File attributes', 'Downloads'] as const;
+type ColumnGroup = (typeof COLUMN_GROUPS)[number];
 
 type ColumnDef = {
   key: keyof BrowseRow;
   label: string;
   visible: boolean;
   always: boolean;
+  group: ColumnGroup;
   numeric?: boolean;
   link?: boolean;
+  /** Rendered greyed out with `hint` as its tooltip, instead of as data. */
+  pending?: boolean;
+  hint?: string;
 };
 
 @Component({
@@ -71,6 +106,7 @@ type ColumnDef = {
     NgSwitchCase,
     NgSwitchDefault,
     CollectionOverviewComponent,
+    MetadataSchemaComponent,
     SampleRequestComponent
   ],
   templateUrl: './browse.html',
@@ -80,17 +116,25 @@ export class Browse implements OnInit {
     private metadataService = inject(MetadataService);
     private http = inject(HttpClient);
   allData = signal<BrowseRow[]>([]);
+  /** The rows exactly as the API returned them, every field.
+   *
+   * `allData` is the table's shape - the subset of fields Browse shows as columns. The
+   * schema section describes the whole master, and handing it the table's subset made 9
+   * of its 29 fields (all of Processing, most of QC) read as "0 values, 1040 blank".
+   * Widening BrowseRow instead would put columns on the table type that are not table
+   * columns. */
+  rawData = signal<Record<string, unknown>[]>([]);
   filteredData = signal<BrowseRow[]>([]);
 
   searchText = '';
 
-  selectedOrgan = '';
+  selectedTissue = '';
   selectedCellLineage = '';
   selectedCellType = '';
   selectedDiseaseType = '';
   selectedCancerType = '';
 
-  organs = signal<string[]>([]);
+  tissues = signal<string[]>([]);
   cellLineages = signal<string[]>([]);
   cellTypes = signal<string[]>([]);
   diseaseTypes = signal<string[]>([]);
@@ -101,11 +145,13 @@ export class Browse implements OnInit {
   showColumnPanel = signal(false);
 
   // Which section of the Collection page is open. null = show the gallery.
-  activeTab = signal<'numbers' | 'explore' | 'request' | null>(null);
+  activeTab = signal<'numbers' | 'schema' | 'explore' | 'request' | null>(null);
 
-  readonly SECTIONS: { key: 'numbers' | 'explore' | 'request'; title: string; description: string }[] = [
+  readonly SECTIONS: { key: 'numbers' | 'schema' | 'explore' | 'request'; title: string; description: string }[] = [
     { key: 'numbers', title: 'Collection in numbers',
       description: 'Sample counts across biological, disease and technical metadata.' },
+    { key: 'schema', title: 'Metadata schema',
+      description: 'What we record, how the categories relate, and the curation decisions behind them.' },
     { key: 'explore', title: 'Explore & download',
       description: 'Filter and sort the full metadata table; download maps and the metadata CSV.' },
     { key: 'request', title: 'Request addition',
@@ -116,43 +162,80 @@ export class Browse implements OnInit {
   pageSize = signal(20);
   pageSizeOptions = [10, 20, 25, 50, 100, 250];
 
+  /** Columns that render a link rather than a value; clicking their header sorts
+   *  nothing, so sortBy() ignores them. */
+  private readonly UNSORTABLE = new Set<string>([
+    'hicDownload', 'sourceLink', 'subcompDownload', 'tadDownload',
+  ]);
+
   sortField = signal<keyof BrowseRow>('AtlasID');
   sortDirection = signal<'asc' | 'desc'>('asc');
 
   columns = signal<ColumnDef[]>([
-    { key: 'AtlasID', label: 'AtlasID', visible: true, always: true },
-    { key: 'AtlasEntry', label: 'AtlasEntry', visible: false, always: false },
-    { key: 'AtlasCellLineage', label: 'Cell line', visible: true, always: false },
-    { key: 'DiseaseType', label: 'Disease type', visible: true, always: false },
+    // ---- Main curation ----------------------------------------------------------
+    { key: 'AtlasID', label: 'AtlasID', visible: true, always: true, group: 'Main curation' },
+    { key: 'AtlasEntry', label: 'AtlasEntry', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasCellLineage', label: 'Cell lineage', visible: true, always: false, group: 'Main curation' },
+    { key: 'DiseaseType', label: 'Disease type', visible: true, always: false, group: 'Main curation' },
+    { key: 'AtlasTissue', label: 'Tissue', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasCellType', label: 'Cell type', visible: true, always: false, group: 'Main curation' },
+    { key: 'AtlasSampleGroup', label: 'Sample group', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasSampleType', label: 'Sample type', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasSampleSubtype', label: 'Sample subtype', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasGermline', label: 'Germline', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasCellSubtype', label: 'Cell subtype', visible: false, always: false, group: 'Main curation' },
+    { key: 'AtlasCellLineName', label: 'Cell line name', visible: false, always: false, group: 'Main curation' },
+    { key: 'CancerType', label: 'Cancer type', visible: false, always: false, group: 'Main curation' },
+    { key: 'TCGAcode', label: 'TCGA code', visible: false, always: false, group: 'Main curation' },
+    { key: 'LabOfOrigin', label: 'Lab of origin', visible: false, always: false, group: 'Main curation' },
+    { key: 'GeneticMod', label: 'Genetic mod.', visible: false, always: false, group: 'Main curation' },
+    { key: 'Source', label: 'Source', visible: false, always: false, group: 'Main curation' },
+    { key: 'PaperDOI', label: 'Paper DOI', visible: false, link: true, always: false, group: 'Main curation' },
+    { key: 'Assay', label: 'Assay', visible: false, always: false, group: 'Main curation' },
+    { key: 'RE_type', label: 'RE type', visible: false, always: false, group: 'Main curation' },
 
-    { key: 'AtlasOrgan', label: 'Organ', visible: false, always: false },
-    { key: 'AtlasCellType', label: 'Cell type', visible: true, always: false },
-    { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false },
+    // ---- QC ---------------------------------------------------------------------
+    { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false, group: 'QC' },
+    { key: 'total_long_range_gt20kb', label: 'Long range >20kb', visible: false, numeric: true, always: false, group: 'QC' },
+    { key: 'short_long_ratio', label: 'Short/long ratio', visible: false, numeric: true, always: false, group: 'QC' },
+    { key: 'cis_qc', label: 'cis QC', visible: false, always: false, group: 'QC' },
+    { key: 'trans_total', label: 'Total trans contacts', visible: false, numeric: true, always: false, group: 'QC' },
+    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', visible: false, always: false, group: 'QC' },
 
-    { key: 'AtlasSampleGroup', label: 'Sample group', visible: false, always: false },
-    { key: 'AtlasSampleType', label: 'Sample type', visible: false, always: false },
-    { key: 'AtlasSampleSubtype', label: 'Sample subtype', visible: false, always: false },
-    { key: 'AtlasGermline', label: 'Germline', visible: false, always: false },
-    { key: 'AtlasCellSubtype', label: 'Cell subtype', visible: false, always: false },
-    { key: 'CancerType', label: 'Cancer type', visible: false, always: false },
-    { key: 'TCGAcode', label: 'TCGA code', visible: false, always: false },
-    { key: 'LabOfOrigin', label: 'Lab of origin', visible: false, always: false },
-    { key: 'GeneticMod', label: 'Genetic mod.', visible: false, always: false },
-    { key: 'Source', label: 'Source', visible: false, always: false },
-    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', visible: false, always: false },
-    { key: 'Assay', label: 'Assay', visible: false, always: false },
-    { key: 'RE_type', label: 'RE type', visible: false, always: false },
-    { key: 'total_long_range_gt20kb', label: 'Long range >20kb', visible: false, numeric: true, always: false },
-    { key: 'short_long_ratio', label: 'Short/long ratio', visible: false, numeric: true, always: false },
-    { key: 'cis_qc', label: 'cis QC', visible: false, always: false },
-    { key: 'trans_total', label: 'Total trans contacts', visible: false, numeric: true, always: false },
-    { key: 'Resolutions_MCOOL', label: 'MCOOL resolutions', visible: false, always: false },
-    { key: 'Normalizations_MCOOL', label: 'MCOOL normalizations', visible: false, always: false },
+    // ---- File attributes --------------------------------------------------------
+    // Read from the mcool file table, which is rebuilt from the files themselves
+    // (scripts/utils/build_mcool_fileattr.py) — not the master's Resolutions_MCOOL /
+    // Normalizations_MCOOL, which are stale for the 73 reharmonised samples.
+    { key: 'AvailableResolutions', label: 'MCOOL resolutions', visible: false, always: false, group: 'File attributes' },
+    { key: 'Normalizations', label: 'MCOOL normalizations', visible: false, always: false, group: 'File attributes' },
+    { key: 'ChromNaming', label: 'Chrom. naming', visible: false, always: false, group: 'File attributes' },
+    { key: 'nChromosomes', label: 'Chromosomes', visible: false, numeric: true, always: false, group: 'File attributes' },
+
+    // ---- Downloads --------------------------------------------------------------
+    // Rendered as links rather than values; `pending` ones are announced, not offered.
+    // The Hi-C download and the source link used to be fixed trailing columns outside
+    // the column system, which made them the only two the panel could not turn off —
+    // and put them beyond reach of reordering. Visible by default, so the table looks
+    // the same until someone changes it.
+    { key: 'hicDownload', label: 'Hi-C file download', visible: true, always: false, group: 'Downloads' },
+    { key: 'sourceLink', label: 'Source link', visible: true, always: false, group: 'Downloads' },
+    { key: 'subcompDownload', label: 'Subcompartments [Calder]', visible: false, always: false, group: 'Downloads' },
+    { key: 'tadDownload', label: 'Consensus TADs', visible: false, always: false, group: 'Downloads',
+      pending: true, hint: 'Work in progress' },
   ]);
 
   visibleColumns = computed(() => {
     return this.columns().filter(c => c.visible);
   });
+
+  readonly COLUMN_GROUPS = COLUMN_GROUPS;
+
+  /** The column list split into panel sections, empty groups dropped. */
+  groupedColumns = computed(() =>
+    COLUMN_GROUPS
+      .map(name => ({ name, columns: this.columns().filter(c => c.group === name) }))
+      .filter(g => g.columns.length > 0)
+  );
 
   totalPages = computed(() => {
     return Math.max(1, Math.ceil(this.filteredData().length / this.pageSize()));
@@ -193,7 +276,8 @@ export class Browse implements OnInit {
           AtlasSampleGroup: row.AtlasSampleGroup ?? '',
           AtlasSampleType: row.AtlasSampleType ?? '',
           AtlasSampleSubtype: row.AtlasSampleSubtype ?? '',
-          AtlasOrgan: row.AtlasOrgan ?? '',
+          AtlasTissue: row.AtlasTissue ?? '',
+          AtlasCellLineName: row.AtlasCellLineName ?? '',
           AtlasGermline: row.AtlasGermline ?? '',
           AtlasCellLineage: row.AtlasCellLineage ?? '',
           AtlasCellType: row.AtlasCellType ?? '',
@@ -212,18 +296,26 @@ export class Browse implements OnInit {
           total_long_range_gt20kb: this.toNumber(row.total_long_range_gt20kb),
           short_long_ratio: this.toNumber(row.short_long_ratio),
           cis_qc: row.cis_qc ?? '',
-          trans_total: this.toNumber(row.trans_total),
-          Resolutions_MCOOL: row.Resolutions_MCOOL ?? '',
-          Normalizations_MCOOL: row.Normalizations_MCOOL ?? '',
+          trans_total: this.toNumber(row.trans_total ?? row.total_trans_contacts),
+          PaperDOI: row.PaperDOI ?? '',
+          InputHicData: row.InputHicData ?? '',
+          n_failed_chroms: this.toNumber(row.n_failed_chroms),
+          best_ref: row.best_ref ?? '',
+          AvailableResolutions: row.AvailableResolutions ?? row.Resolutions_MCOOL ?? '',
+          Normalizations: row.Normalizations ?? row.Normalizations_MCOOL ?? '',
+          NormalizationsAllRes: row.NormalizationsAllRes ?? '',
+          ChromNaming: row.ChromNaming ?? '',
+          nChromosomes: this.toNumber(row.nChromosomes),
           HiGlassUID: row.HiGlassUID ?? '',
           mcool_UUID: row.mcool_UUID || undefined,
           subcomp_UUID: row.subcomp_UUID || undefined,
         }));
 
+        this.rawData.set(data as unknown as Record<string, unknown>[]);
         this.allData.set(mappedData);
         this.filteredData.set([...mappedData]);
 
-        this.organs.set(this.uniqueValues('AtlasOrgan'));
+        this.tissues.set(this.uniqueValues('AtlasTissue'));
         this.cellLineages.set(this.uniqueValues('AtlasCellLineage'));
         this.cellTypes.set(this.uniqueValues('AtlasCellType'));
         this.diseaseTypes.set(this.uniqueValues('DiseaseType'));
@@ -275,7 +367,13 @@ export class Browse implements OnInit {
         !q ||
         row.AtlasID.toLowerCase().includes(q) ||
         row.AtlasEntry.toLowerCase().includes(q) ||
-        row.AtlasOrgan.toLowerCase().includes(q) ||
+        row.AtlasTissue.toLowerCase().includes(q) ||
+        // Searchable so a reader can paste a DOI straight from a paper and get every
+        // sample it published.
+        // Only real DOIs are searchable here; otherwise "Reviewed" behaves like a DOI
+        // shared by 194 samples.
+        this.doiOf(row).toLowerCase().includes(q) ||
+        row.AtlasCellLineName.toLowerCase().includes(q) ||
         row.AtlasCellLineage.toLowerCase().includes(q) ||
         row.AtlasCellType.toLowerCase().includes(q) ||
         row.LabOfOrigin.toLowerCase().includes(q) ||
@@ -285,7 +383,7 @@ export class Browse implements OnInit {
 
       return (
         matchesSearch &&
-        (!this.selectedOrgan || row.AtlasOrgan === this.selectedOrgan) &&
+        (!this.selectedTissue || row.AtlasTissue === this.selectedTissue) &&
         (!this.selectedCellLineage || row.AtlasCellLineage === this.selectedCellLineage) &&
         (!this.selectedCellType || row.AtlasCellType === this.selectedCellType) &&
         (!this.selectedDiseaseType || row.DiseaseType === this.selectedDiseaseType) &&
@@ -300,7 +398,7 @@ export class Browse implements OnInit {
 
   resetFilters() {
     this.searchText = '';
-    this.selectedOrgan = '';
+    this.selectedTissue = '';
     this.selectedCellLineage = '';
     this.selectedCellType = '';
     this.selectedDiseaseType = '';
@@ -314,7 +412,16 @@ export class Browse implements OnInit {
     this.currentPage.set(1);
   }
 
+  /** Template guard: link columns get no sort affordance in the header. */
+  isUnsortable(field: keyof BrowseRow): boolean {
+    return this.UNSORTABLE.has(field as string);
+  }
+
   sortBy(field: keyof BrowseRow) {
+    // Link columns hold no value to order by; sorting on one silently shuffled the
+    // table into an arbitrary order, since every cell compared as undefined.
+    if (this.UNSORTABLE.has(field as string)) return;
+
     if (this.sortField() === field) {
       this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
     } else {
@@ -370,6 +477,43 @@ export class Browse implements OnInit {
   }
   mcoolDownloadLink(row: BrowseRow): string {
     return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/mcool`;
+  }
+
+  /** A DOI, or '' when the column holds something else.
+   *
+   * PaperDOI is not only DOIs: 224 of the 1040 samples carry a curation status in it
+   * instead — "Reviewed" for the 194 ENCODE and 4DN samples where the repository is the
+   * citable record, plus "Unpublished" and "Review_pending". Building
+   * `https://doi.org/<value>` from those produced 194 links that resolve to nothing, and
+   * a search for "Reviewed" matched all 194 as if it were a DOI.
+   *
+   * So the value is treated as a DOI only when it looks like one, and the source link
+   * stands in otherwise — for an ENCODE or 4DN sample that repository page *is* the
+   * reference a reader wants.
+   */
+  private readonly DOI_RE = /^10\.\d{4,9}\/\S+$/;
+
+  doiOf(row: BrowseRow): string {
+    const v = (row.PaperDOI || '').trim();
+    return this.DOI_RE.test(v) ? v : '';
+  }
+
+  subcompDownloadLink(row: BrowseRow): string {
+    return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/subcomp`;
+  }
+
+  /** Repositories that host their own .hic, so we can point at theirs.
+   *
+   * hicVerse does not serve .hic: every map is republished as .mcool, and hosting a
+   * second copy in a second format doubles the storage for a file the depositor already
+   * publishes. For 4DN and ENCODE that is a link away; for the NCBI and Custom samples
+   * there is no equivalent landing page, so .hic is simply not offered.
+   */
+  private readonly HIC_SOURCES = new Set(['4DN', 'ENCODE']);
+
+  /** The repository page for a sample's .hic, or '' when there is none to link to. */
+  hicSourceLink(row: BrowseRow): string {
+    return this.HIC_SOURCES.has(row.Source) && row.Hyperlink ? row.Hyperlink : '';
   }
 
   /** Server-side cap (MAX_MANIFEST_FILES in chromapi/config.py). Mirrored so the button

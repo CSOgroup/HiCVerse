@@ -138,8 +138,24 @@ def _return_table(
 
 @router.get(
     "/tables/{res}",
-    summary="Download or stream bin table",
-    description="Download a bin table as parquet/TSV, or stream it as NDJSON.",
+    summary="Download or stream the canonical bin table",
+    description=(
+        "The bin definitions every BinID in this API indexes: `BinID, chrom, start, "
+        "end`. Available as parquet (default), `tsv`, or streamed `ndjson`.\n\n"
+        "**You should not need this to read a response.** Every endpoint that returns a "
+        "BinID also returns its `chrom`/`start`/`end`. It is here for the reverse "
+        "direction: constructing a BinID yourself, or joining a hicVerse export to your "
+        "own binned data.\n\n"
+        "**Do not reconstruct BinIDs arithmetically.** They are not "
+        "`floor(position / resolution)` plus a chromosome offset, for two reasons:\n\n"
+        "- chrY and chrM are absent from all three tables.\n"
+        "- The final, partial bin of each chromosome is *kept* at 10kbp and 100kbp and "
+        "*trimmed* at 50kbp. So the rule you infer at one resolution is wrong at "
+        "another: at 50kbp a computed ID drifts by one bin per chromosome, reaching 22 "
+        "bins (1.1 Mb) by chrX — and every drifted ID is still a valid ID, so nothing "
+        "errors.\n\n"
+        "Sizes: 303,114 bins at 10kbp, 60,607 at 50kbp, 30,321 at 100kbp (hg38)."
+    ),
 )
 async def fetch_bin_table(
     res: Resolution,
@@ -203,7 +219,7 @@ async def list_annotation_columns(res: Resolution):
     description=(
         "Returns per-bin annotation values for a specific region. "
         "Use the `column` param to select which track (e.g. GC_Content, Gene-Density). "
-        "Returns [{start, end, value}] with nulls dropped."
+        "Returns [{BinID, chrom, start, end, value, ids}] with nulls dropped."
     ),
 )
 async def fetch_annotation_region(
@@ -229,7 +245,12 @@ async def fetch_annotation_region(
     def _query():
         # Determine which IDs column to fetch (if any) and whether it exists in parquet
         schema = pl.read_parquet_schema(str(path))
-        select_cols = ["start", "end", column]
+        # BinID and chrom come along. The annotation table is keyed by BinID and the rows
+        # were being served as bare {start, end, value}: no chromosome, so a row could not
+        # say where it was without the request that produced it, and no BinID, from a
+        # table that has one — which is the shape /bins/tables/{res} now warns callers
+        # they cannot reconstruct.
+        select_cols = ["BinID", "chrom", "start", "end", column]
         has_ids = ids_col is not None and ids_col in schema
         if has_ids:
             select_cols.append(ids_col)
@@ -251,7 +272,11 @@ async def fetch_annotation_region(
         for r in df.to_dicts():
             raw_ids = r.get(ids_col, "") if has_ids else ""
             ids = [i.strip() for i in (raw_ids or "").split(",") if i.strip()]
-            rows.append({"start": r["start"], "end": r["end"], "value": r["value"], "ids": ids})
+            rows.append({
+                "BinID": r["BinID"], "chrom": r["chrom"],
+                "start": r["start"], "end": r["end"],
+                "value": r["value"], "ids": ids,
+            })
         return rows
 
     # The guard sits inside _compute so a cache hit never consumes a query slot — the
@@ -275,7 +300,7 @@ async def fetch_annotation_region(
     description=(
         "Returns bins that contain promoters, with the list of promoter IDs "
         "(from Promoter-IDs-list column, comma-separated string). "
-        "Returns [{start, end, count, ids}] with empty bins dropped."
+        "Returns [{BinID, chrom, start, end, count, ids}] with empty bins dropped."
     ),
 )
 async def fetch_promoter_bins(
@@ -296,7 +321,9 @@ async def fetch_promoter_bins(
                 (pl.col("start") <  end) &
                 (pl.col("end")   >  start)
             )
-            .select(["start", "end", "Promoter-Count", "Promoter-IDs-list"])
+            # BinID and chrom for the same reason as the region route above.
+            .select(["BinID", "chrom", "start", "end",
+                     "Promoter-Count", "Promoter-IDs-list"])
             .drop_nulls("Promoter-IDs-list")
             .filter(pl.col("Promoter-Count") > 0)
             .collect()
@@ -308,7 +335,8 @@ async def fetch_promoter_bins(
         for r in df.to_dicts():
             ids = [i.strip() for i in (r["Promoter-IDs-list"] or "").split(",") if i.strip()]
             if ids:
-                rows.append({"start": r["start"], "end": r["end"],
+                rows.append({"BinID": r["BinID"], "chrom": r["chrom"],
+                             "start": r["start"], "end": r["end"],
                              "count": r["Promoter-Count"], "ids": ids})
         return rows
 

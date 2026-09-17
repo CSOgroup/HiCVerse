@@ -23,7 +23,7 @@ def client():
         "AtlasCellType":    ["GM12878", "HeLa"],
         "AtlasCellLineage": ["blood", "cervix"],
         "AtlasSampleType":  ["cell line", "cell line"],
-        "AtlasOrgan":       ["blood", "cervix"],
+        "AtlasTissue":       ["blood", "cervix"],
         "DiseaseType":      ["healthy", "cancer"],
         "CancerType":       [None, "carcinoma"],
         # Real column (22nd in MasterTable_full_metadata.csv) that /metadata/filter

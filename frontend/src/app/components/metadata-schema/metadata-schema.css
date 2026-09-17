@@ -1,0 +1,142 @@
+:host { display: block; }
+
+.schema-block { margin-bottom: 40px; }
+.schema-block:last-child { margin-bottom: 0; }
+
+.schema-block h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.schema-lede {
+  margin: 0 0 16px;
+  max-width: 78ch;
+  color: var(--text-2, rgba(var(--fg-rgb), 0.72));
+  line-height: 1.55;
+}
+
+.schema-stat {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  color: var(--text-2, rgba(var(--fg-rgb), 0.72));
+}
+
+/* The two D3 charts. Both are 1200 viewBox units wide, so on a narrow viewport they
+   scroll rather than compress into illegibility — the same trade the About page made,
+   but without the max-height that was clipping it there. */
+.schema-chart {
+  width: 100%;
+  overflow-x: auto;
+}
+.schema-chart svg {
+  display: block;
+  min-width: 820px;
+}
+
+/* ── Decisions ──────────────────────────────────────────────────────────── */
+.schema-note {
+  padding: 16px 20px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-1, rgba(var(--fg-rgb), 0.12));
+  border-radius: 10px;
+  background: rgba(var(--surface-raised-rgb), 0.5);
+}
+.schema-note h4 { margin: 0 0 8px; font-size: 1rem; }
+.schema-note p  { margin: 0 0 10px; max-width: 78ch; line-height: 1.55; }
+.schema-note p:last-child { margin-bottom: 0; }
+
+/* The qualification, set apart so it is not skimmed past — it is the sentence that
+   keeps the claim above it honest. */
+.schema-caveat {
+  padding-left: 12px;
+  border-left: 3px solid var(--accent-violet, #a855f7);
+  color: var(--text-2, rgba(var(--fg-rgb), 0.72));
+  font-size: 0.92rem;
+}
+
+.schema-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+  font-size: 0.92rem;
+}
+
+/* ── Field reference ────────────────────────────────────────────────────── */
+.schema-group { margin-bottom: 26px; }
+.schema-group h4 { margin: 0 0 2px; font-size: 0.95rem; }
+.schema-group-blurb {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: var(--text-3, rgba(var(--fg-rgb), 0.55));
+}
+
+.schema-field { border-bottom: 1px solid var(--border-1, rgba(var(--fg-rgb), 0.1)); }
+.schema-field:last-child { border-bottom: none; }
+
+.schema-field-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 4px;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Fields with nothing to expand are not pretending to be buttons. */
+.schema-field-head:disabled { cursor: default; opacity: 0.72; }
+.schema-field-head:not(:disabled):hover { background: rgba(var(--fg-rgb), 0.04); }
+
+.schema-field-name { font-size: 0.9rem; }
+
+.schema-field-meta {
+  font-size: 0.8rem;
+  color: var(--text-3, rgba(var(--fg-rgb), 0.55));
+}
+
+.schema-caret { margin-left: auto; opacity: 0.6; }
+
+.schema-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  opacity: 0.75;
+}
+.schema-tag--categorical { color: var(--accent-violet, #a855f7); }
+.schema-tag--free-text   { color: var(--text-3, rgba(var(--fg-rgb), 0.55)); }
+.schema-tag--identifier  { color: var(--text-3, rgba(var(--fg-rgb), 0.55)); }
+.schema-tag--numeric     { color: var(--text-3, rgba(var(--fg-rgb), 0.55)); }
+
+.schema-field-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 14px;
+}
+
+.schema-values { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 6px; }
+
+.schema-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-1, rgba(var(--fg-rgb), 0.14));
+  background: rgba(var(--fg-rgb), 0.04);
+  font-size: 0.82rem;
+}
+.schema-chip-n { font-size: 0.72rem; opacity: 0.6; }
+
+/* Mixtures are marked everywhere they appear, so the "+" is read as a decision rather
+   than as a typo in the value. */
+.schema-chip--mixed {
+  border-style: dashed;
+  border-color: var(--accent-violet, #a855f7);
+}

@@ -4,6 +4,7 @@ import { axisBottom, axisLeft, max, scaleBand, scaleLinear, select, selectAll } 
 import { escapeHtml } from '../shared/escape-html';
 import { chartColors, ChartColors, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
+import { countPureCategories } from '../shared/taxonomy';
 
 type MapRow = {
   [key: string]: any;
@@ -51,7 +52,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
 
   // Headline numbers shown above the chart.
   totalSamples = 0;
-  nOrgans = 0;
+  nTissues = 0;
   nLineages = 0;
   nAssays = 0;
 
@@ -62,7 +63,7 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
         { key: 'AtlasCellLineage', label: 'Cell lineage' },
         { key: 'AtlasCellType', label: 'Cell type' },
         { key: 'AtlasCellSubtype', label: 'Cell subtype' },
-        { key: 'AtlasOrgan', label: 'Organ' },
+        { key: 'AtlasTissue', label: 'Tissue' },
         { key: 'AtlasSampleGroup', label: 'Sample group' },
         { key: 'AtlasSampleType', label: 'Sample type' },
         { key: 'AtlasSampleSubtype', label: 'Sample subtype' },
@@ -127,8 +128,9 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
     const data = this.data ?? [];
 
     this.totalSamples = data.length;
-    this.nOrgans = this.distinctCount(data, 'AtlasOrgan');
-    this.nLineages = this.distinctCount(data, 'AtlasCellLineage');
+    this.nTissues = this.distinctCount(data, 'AtlasTissue');
+    // Mixtures like "Glial+Neural" are not a lineage of their own — see taxonomy.ts.
+    this.nLineages = countPureCategories(data, 'AtlasCellLineage' as keyof MapRow);
     this.nAssays = this.distinctCount(data, 'Assay');
 
     if (data.length === 0) return;

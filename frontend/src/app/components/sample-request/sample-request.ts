@@ -52,7 +52,7 @@ export class SampleRequestComponent implements OnChanges {
       group: 'bio',
     },
     { key: 'AtlasSampleSubtype', label: 'Sample subtype', group: 'bio' },
-    { key: 'AtlasOrgan', label: 'Organ', group: 'bio' },
+    { key: 'AtlasTissue', label: 'Tissue', group: 'bio' },
     { key: 'AtlasGermline', label: 'Germline', group: 'bio' },
     { key: 'AtlasCellLineage', label: 'Cell lineage', group: 'bio' },
     { key: 'AtlasCellType', label: 'Cell type', group: 'bio' },
@@ -63,9 +63,12 @@ export class SampleRequestComponent implements OnChanges {
     { key: 'TCGAcode', label: 'TCGA code', group: 'disease' },
 
     // Technical — Hi-C
+    //
+    // No Genome field: everything hicVerse serves is hg38, so a submitter has nothing to
+    // choose. The source assembly is not lost — InputHicData records it (hg19_map,
+    // hg38_hic, fastq, ...) and is filled during processing, not by the submitter.
     { key: 'Assay', label: 'Assay', group: 'hic' },
     { key: 'RE_type', label: 'RE type', group: 'hic' },
-    { key: 'Genome', label: 'Genome', group: 'hic' },
     { key: 'Included_Trans_Contacts', label: 'Trans contacts included', group: 'hic' },
 
     // Provenance — Context
@@ -75,6 +78,13 @@ export class SampleRequestComponent implements OnChanges {
     // Provenance — Origin
     { key: 'LabOfOrigin', label: 'Lab of origin', group: 'origin' },
     { key: 'Hyperlink', label: 'Hyperlink (to publication)', group: 'origin' },
+    {
+      key: 'PaperDOI',
+      label: 'Paper DOI',
+      hint: 'Just the DOI, e.g. 10.1093/nar/gkae271 — not the full doi.org URL. '
+          + 'It makes every sample from one paper findable together.',
+      group: 'origin',
+    },
 
     {
       key: 'FileLink',
@@ -96,8 +106,8 @@ export class SampleRequestComponent implements OnChanges {
 
   /** Fields that must be filled for the form to read as "complete" (Submit lights up). */
   private readonly requiredKeys = [
-    'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasOrgan',
-    'AtlasCellLineage', 'DiseaseType', 'Assay', 'Genome',
+    'AtlasEntry', 'AtlasSampleGroup', 'AtlasSampleType', 'AtlasTissue',
+    'AtlasCellLineage', 'DiseaseType', 'Assay',
     'FileLink', 'FileFormat',
   ];
   /** Disease fields that only make sense for cancer samples. */

@@ -50,20 +50,20 @@
   </section>
 
   <!-- METADATA ROADMAP (collapsible) -->
+  <!-- The diagram moved to Collection, where these fields are the filters and the
+       columns. The id stays: it is linked from home.ts and named in a comment in
+       app.config.ts, and an anchor that silently stops resolving is worse than one
+       that lands on a pointer. -->
   <section class="content-section" id="metadata-roadmap">
-    <div class="section-header collapsible-header" (click)="toggleRoadmap()">
-      <div class="header-left">
-        <p class="eyebrow">Curation</p>
-        <h2>Biological metadata roadmap</h2>
-        <p>Hierarchical annotation scheme applied to every sample in the atlas.</p>
-      </div>
-      <button class="collapse-btn" [class.open]="roadmapOpen" aria-label="Toggle roadmap">
-        <span class="collapse-icon">▾</span>
-      </button>
+    <div class="section-header">
+      <p class="eyebrow">Curation</p>
+      <h2>Biological metadata roadmap</h2>
+      <p>
+        The annotation schema, how its categories relate, and the curation decisions
+        behind them now live with the collection itself.
+      </p>
     </div>
-    <div class="collapsible-body" [class.open]="roadmapOpen">
-      <div #metadataRoadmap class="roadmap-chart"></div>
-    </div>
+    <a class="btn btn-primary" routerLink="/collection">Open the metadata schema</a>
   </section>
 
   <!-- CITATION -->

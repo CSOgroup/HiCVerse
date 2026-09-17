@@ -26,6 +26,18 @@
           <line x1="8" y1="70" x2="132" y2="70" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></line>
         </svg>
 
+        <!-- Metadata schema: a small field tree -->
+        <svg *ngSwitchCase="'schema'" viewBox="0 0 140 80">
+          <path d="M70,24 L70,32 M34,32 L106,32 M34,32 L34,40 M70,32 L70,40 M106,32 L106,40"
+            fill="none" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></path>
+          <rect x="52" y="8" width="36" height="16" rx="4" fill="#9333ea"></rect>
+          <rect x="16" y="40" width="36" height="16" rx="4" fill="#d946ef"></rect>
+          <rect x="52" y="40" width="36" height="16" rx="4" fill="#ff8f6b"></rect>
+          <rect x="88" y="40" width="36" height="16" rx="4" fill="#d946ef"></rect>
+          <path d="M34,56 L34,64" fill="none" stroke-width="1.5" style="stroke: rgba(var(--fg-rgb), 0.35)"></path>
+          <rect x="16" y="64" width="36" height="12" rx="3" style="fill: rgba(var(--fg-rgb), 0.18)"></rect>
+        </svg>
+
         <!-- Explore & download: table rows with a download arrow -->
         <svg *ngSwitchCase="'explore'" viewBox="0 0 140 80">
           <rect x="10" y="10" width="120" height="10" rx="2" fill="rgba(168,85,247,0.45)"></rect>
@@ -80,6 +92,12 @@
     <app-collection-overview [data]="allData()"></app-collection-overview>
   </div>
 
+  <!-- ── Metadata schema ── -->
+  <div class="overview-section" *ngIf="activeTab() === 'schema' && !loading() && !error() && allData().length > 0">
+    <h2 class="overview-title">What the atlas records</h2>
+    <app-metadata-schema [data]="rawData()"></app-metadata-schema>
+  </div>
+
   <!-- ── Explore & download ── -->
   <div *ngIf="activeTab() === 'explore'">
   <div class="panel filter-panel">
@@ -90,10 +108,10 @@
       </div>
 
       <div class="field-group">
-        <label class="field-label">Organ</label>
-        <select class="select" [(ngModel)]="selectedOrgan" (change)="applyFilters()">
-          <option value="">All organs</option>
-          <option *ngFor="let organ of organs()" [value]="organ">{{ organ }}</option>
+        <label class="field-label">Tissue</label>
+        <select class="select" [(ngModel)]="selectedTissue" (change)="applyFilters()">
+          <option value="">All tissues</option>
+          <option *ngFor="let tissue of tissues()" [value]="tissue">{{ tissue }}</option>
         </select>
       </div>
 
@@ -129,12 +147,6 @@
         </select>
       </div>
 
-      <div class="field-group">
-        <label class="field-label">Entries per page</label>
-        <select class="select" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
-          <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option>
-        </select>
-      </div>
       <div class="field-group actions-group">
 	<label class="field-label">Actions</label>
 
@@ -184,7 +196,7 @@
         <select class="select" [ngModel]="sortField()" (ngModelChange)="sortField.set($event); onSortChange()">
           <option value="AtlasID">Atlas ID</option>
           <option value="AtlasEntry">Atlas Entry</option>
-          <option value="AtlasOrgan">Organ</option>
+          <option value="AtlasTissue">Tissue</option>
           <option value="AtlasCellLineage">Cell lineage</option>
           <option value="AtlasCellType">Cell type</option>
           <option value="DiseaseType">Disease Type</option>
@@ -200,6 +212,15 @@
           <option value="desc">Descending</option>
         </select>
       </div>
+
+      <!-- Beside sort, not up in the filters: it shapes how the table below is
+           presented, the same as the other two, and it is looked for here. -->
+      <div class="field-group">
+        <label class="field-label">Entries per page</label>
+        <select class="select" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+          <option *ngFor="let option of pageSizeOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -210,16 +231,21 @@
   <div class="panel filter-panel" *ngIf="showColumnPanel()">
     <label class="field-label">Metadata to show</label>
 
-    <div class="filter-actions column-toggle-grid">
-      <label *ngFor="let col of columns()" class="column-toggle">
-        <input
-          type="checkbox"
-          [ngModel]="col.visible"
-          (ngModelChange)="updateColumnVisibility(col, $event)"
-          [disabled]="col.always"
-        />
-        {{ col.label }}
-      </label>
+    <div class="column-group" *ngFor="let group of groupedColumns()">
+      <span class="column-group-name">{{ group.name }}</span>
+      <div class="filter-actions column-toggle-grid">
+        <label *ngFor="let col of group.columns" class="column-toggle"
+               [class.column-toggle--pending]="col.pending"
+               [title]="col.hint || ''">
+          <input
+            type="checkbox"
+            [ngModel]="col.visible"
+            (ngModelChange)="updateColumnVisibility(col, $event)"
+            [disabled]="col.always"
+          />
+          {{ col.label }}
+        </label>
+      </div>
     </div>
   </div>
 
@@ -233,14 +259,14 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th *ngFor="let col of visibleColumns()" (click)="sortBy(col.key)" class="sortable-th">
+            <th *ngFor="let col of visibleColumns()" (click)="sortBy(col.key)"
+                [class.sortable-th]="!isUnsortable(col.key)">
               {{ col.label }}
               <span *ngIf="sortField() === col.key">
                 {{ sortDirection() === 'asc' ? '▲' : '▼' }}
               </span>
             </th>
-            <th>Source Link</th>
-            <th>Download File</th>
+
           </tr>
         </thead>
 
@@ -275,18 +301,61 @@
                   {{ row.cis_qc || 'NA' }}
                 </span>
 
+                <span *ngSwitchCase="'sourceLink'">
+                  <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source ↗</a>
+                  <span *ngIf="!row.Hyperlink">—</span>
+                </span>
+
+                <span *ngSwitchCase="'hicDownload'" class="download-cell">
+                  <a [href]="mcoolDownloadLink(row)" download>mcool</a>
+                  <span class="dl-sep">/</span>
+                  <!-- hicVerse republishes every map as .mcool and does not host .hic.
+                       4DN and ENCODE serve their own, so those link out; the rest have
+                       nowhere to point, and say so rather than looking broken. -->
+                  <a
+                    *ngIf="hicSourceLink(row); else hicUnavailable"
+                    [href]="hicSourceLink(row)"
+                    target="_blank" rel="noopener"
+                    title="Hosted by {{ row.Source }} — opens their page"
+                  >hic ↗</a>
+                  <ng-template #hicUnavailable>
+                    <span class="dl-link--pending" title="Not served by hicVerse">hic</span>
+                  </ng-template>
+                </span>
+
+                <a
+                  *ngSwitchCase="'subcompDownload'"
+                  [href]="subcompDownloadLink(row)"
+                  class="dl-link"
+                >bed.gz</a>
+
+                <span
+                  *ngSwitchCase="'tadDownload'"
+                  class="dl-link dl-link--pending"
+                  title="Work in progress"
+                >TADs</span>
+
+                <span *ngSwitchCase="'PaperDOI'">
+                  <!-- A DOI links to doi.org. Anything else in this column is a curation
+                       status ("Reviewed" for ENCODE/4DN, "Unpublished", "Review_pending"),
+                       so the repository page stands in as the citable reference. -->
+                  <a *ngIf="doiOf(row); else noDoi"
+                     [href]="'https://doi.org/' + doiOf(row)"
+                     target="_blank" rel="noopener"
+                  >{{ doiOf(row) }}</a>
+                  <ng-template #noDoi>
+                    <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank"
+                       rel="noopener" [title]="row.PaperDOI || 'No DOI'"
+                    >Source ↗</a>
+                    <span *ngIf="!row.Hyperlink">{{ row.PaperDOI || 'NA' }}</span>
+                  </ng-template>
+                </span>
+
                 <span *ngSwitchDefault>{{ row[col.key] || 'NA' }}</span>
               </ng-container>
             </td>
 
-            <td>
-              <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source</a>
-              <span *ngIf="!row.Hyperlink">—</span>
-            </td>
 
-            <td class="download-cell">
-              <a [href]="mcoolDownloadLink(row)" download>mcool</a>
-            </td>
           </tr>
         </tbody>
       </table>

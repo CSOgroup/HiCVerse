@@ -13,6 +13,13 @@ on:
     paths:
       - 'hgapi/**'
       - '.github/workflows/ci-higlass.yml'
+  # Same path filter on pull requests, so a PR is checked before it lands rather than
+  # after. Until this, the first run of these jobs was the merge to main itself.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'hgapi/**'
+      - '.github/workflows/ci-higlass.yml'
   workflow_dispatch:
 
 concurrency:

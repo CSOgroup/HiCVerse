@@ -89,14 +89,18 @@ print(f"META_DIR: {META_DIR}")
 LOOKUP_DIR = META_DIR / "lookup_tables"
 META_MASTER = META_DIR / "MasterTable_full_metadata.csv"
 META_HIGLASS_UUIDS = META_DIR / "MasterTable_HiGlassUUIDs.tsv"
-# mcool file-attribute table (AtlasID / Path / AvailableResolutions / Normalizations).
-# Moved out of META_DIR into the release-1 tree, so it is addressed from DATA_ROOT and
-# env-overridable — release 2 will ship its own copy elsewhere. NOTE: the similarly named
-# metadata/2026-06-30_MasterTable_mcool_fileInfo.tsv is NOT a drop-in (different schema:
-# sample_id/resolutions/normalizations/chromosomes).
+# mcool file-attribute table, keyed by AtlasID. state.load() joins the useful columns
+# onto the master (see _attach_file_attributes), so this file is part of a release, not a
+# standalone extra — it lives in META_DIR beside the master and the id map and moves with
+# them. It used to be pinned into the release-1 tree, from when nothing read it.
+#
+# The two releases carry different schemas and the join tolerates that: release 1 has
+# AtlasID / Path / AvailableResolutions / Normalizations, release 2 drops Path (files are
+# addressed by AtlasID now) and adds Chromosomes / ChromSizes / NormQueryResolution.
+# Whatever is absent simply comes through null.
 MCOOL_FILE_ATT = Path(
     os.environ.get("MCOOL_FILE_ATT")
-    or (DATA_ROOT / "release1" / "metadata" / "master_file_attr" / "master_mcool_fileInfo_20260127.tsv")
+    or (META_DIR / "MasterTable_mcool_fileAttr.tsv")
 )
 
 # Home-page "Updates from hicVerse" feed — a plain JSON array edited on the server
@@ -248,6 +252,16 @@ EXPORT_ROW_GROUP_SIZE = {
     "10kbp": 500_000,
 }
 
+# How many samples share one shard: `{PQ_DB}/{res}/{chrom}/group_{ChromAPI_ID // n}.parquet`.
+#
+# The single source. It used to be copied into services/region.py (GROUP_SIZES) and
+# services/promoters.py (a bare `GROUP_SIZE = 50`), which agreed by luck rather than by
+# construction. A drift in any copy would not raise: grouped_parquet_path() would open a
+# *valid* shard for the wrong group, the ChromAPI_ID filter inside it would match nothing,
+# and the query would return an empty result. state._check_id_map_consistency() reads this
+# dict, so it could never have seen a drift in the other two.
+#
+# Changing a value here re-addresses the whole database and requires rebuilding it.
 PARQUET_GROUP_SIZE = {
     "100kbp": 200,
     "50kbp": 100,
@@ -256,13 +270,14 @@ PARQUET_GROUP_SIZE = {
 
 EXPORT_COMPRESSION = "zstd"
 
+# Columns read straight out of a contact shard. band_id and band_bucket are NOT here:
+# release 2 does not store them, and both are `dist // n` — services/common.py's
+# band_expressions() derives them after the scan, so exports still emit them.
 BASE_COLUMNS = [
     "ChromAPI_ID",
     "BinID1",
     "BinID2",
     "dist",
-    "band_id",
-    "band_bucket",
 ]
 
 VALUE_COLUMNS = [

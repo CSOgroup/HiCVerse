@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from state import state
 from config import (
     MAX_PIXEL_QUERY_SIZE,
+    PARQUET_GROUP_SIZE,
     MAX_REGION_SIZE,
     MAX_REGION_SIZE_BY_RESOLUTION,
     PQ_DB,
@@ -17,13 +18,8 @@ from config import (
     USE_S3,
     POLARS_S3_OPTIONS,
 )
-from services.common import join_uri, grouped_parquet_path
+from services.common import band_expressions, join_uri, grouped_parquet_path
 
-GROUP_SIZES = {
-    "10kbp": 50,
-    "50kbp": 100,
-    "100kbp": 200,
-}
 
 
 # --------------------------------------------------
@@ -84,7 +80,7 @@ def validate_resolution(resolution: str) -> None:
 
 
 def group_num_from_id(chromapi_id: int, resolution: str) -> int:
-    return chromapi_id // GROUP_SIZES[resolution]
+    return chromapi_id // PARQUET_GROUP_SIZE[resolution]
 
 
 def get_group_files(
@@ -94,7 +90,7 @@ def get_group_files(
 ) -> list[str]:
     validate_resolution(resolution)
 
-    group_size = GROUP_SIZES[resolution]
+    group_size = PARQUET_GROUP_SIZE[resolution]
 
     return sorted({
         grouped_parquet_path(join_uri(PQ_DB, resolution), chrom, cid, group_size)
@@ -244,6 +240,10 @@ def _scan_region_data(
             # a pruning hint that depends on an unversioned encoding convention is not
             # safe to apply. Reinstate only if band_id is versioned or guaranteed.
         )
+        # Derived, not read: release 2's shards do not store these columns at all, and
+        # release 1's store two different divisors under one name. band_expressions()
+        # fixes it at dist // 10 for every release. See services/common.py.
+        .with_columns(band_expressions())
         .select([
             "BinID1",
             "BinID2",
@@ -382,6 +382,12 @@ def query_region_contacts(
 
     if format == "long":
         return df.select([
+            # BinIDs stay in the long form. They were dropped here while the wide form
+            # kept them, so the default response could not be joined back to a
+            # chromosome export or to any BinID-keyed analysis without re-deriving the
+            # bins — and they are not derivable (services/common.attach_bin_loci).
+            "BinID1",
+            "BinID2",
             "chrom1",
             "start1",
             "end1",
@@ -449,7 +455,14 @@ def aggregate_region_contacts(
     return (
         df
         .filter(pl.col(value_col) > 0)
-        .group_by(["start1", "end1", "start2", "end2", "dist"])
+        # Grouped on the BinIDs and chromosomes as well as the coordinates. The rows are
+        # one bin pair each, and they were carrying start/end only: no chrom (so a row
+        # could not say which chromosome it was on — the caller had to read it off the
+        # envelope) and no BinID (so the aggregate could not be joined to a per-sample
+        # slice or an export of the same region). Both are constant within a group, so
+        # grouping by them changes no row and no value.
+        .group_by(["BinID1", "BinID2", "chrom1", "chrom2",
+                   "start1", "end1", "start2", "end2", "dist"])
         .agg([
             pl.col(value_col).median().alias("median_value"),
             pl.col(value_col).count().alias("n_contacts"),

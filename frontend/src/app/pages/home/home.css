@@ -1055,3 +1055,61 @@
   color: var(--text-2);
   border: 1px dashed rgba(var(--fg-rgb), 0.28);
 }
+
+
+/* ── CALDER sub-compartment tree (Compartment features card) ─────────────── */
+/* Sits where the emoji icon would, so the card keeps its rhythm in the grid. */
+.calder-tree {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto 10px;
+  color: var(--text-primary, rgb(var(--fg-rgb)));
+}
+
+/* The four fills are CALDER's own and are set inline; only the text follows the theme. */
+.calder-tree text {
+  fill: currentColor;
+  text-anchor: middle;
+  font-family: inherit;
+}
+.calder-root { font-size: 8px; opacity: 0.55; letter-spacing: 0.06em; }
+.calder-arm  { font-size: 10px; font-weight: 600; opacity: 0.8; }
+.calder-leaf { font-size: 9px; font-weight: 600; }
+.calder-note { font-size: 7px; opacity: 0.55; }
+
+
+/* ── Other work from the lab ──────────────────────────────────────────────
+   Full-width strip rather than a feature card. Logo, then prose, then the
+   link pushed to the far end — a shape that reads as "here is somewhere
+   else to go", not as another hicVerse capability. */
+.lab-strip {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 24px;
+  border: 1px solid var(--border-1, rgba(var(--fg-rgb), 0.12));
+  border-radius: 12px;
+  background: rgba(var(--surface-raised-rgb), 0.6);
+}
+.lab-strip + .lab-strip { margin-top: 12px; }
+
+.lab-strip__logo {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+.lab-strip__logo img { height: 44px; width: auto; object-fit: contain; }
+.lab-strip__logo--icon { font-size: 2rem; line-height: 1; }
+
+.lab-strip__body { flex: 1 1 auto; min-width: 0; }
+.lab-strip__body h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.lab-strip__body p  { margin: 0; color: var(--text-2, rgba(var(--fg-rgb), 0.7)); }
+
+.lab-strip__actions { flex: 0 0 auto; }
+
+/* Stack rather than squeeze: at narrow widths the three-part row becomes unreadable. */
+@media (max-width: 720px) {
+  .lab-strip { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .lab-strip__actions { align-self: stretch; }
+}

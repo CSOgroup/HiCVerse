@@ -51,6 +51,12 @@ def export_limits():
         "chromosome and sample set as a Parquet file. Returns a task_id that "
         "can be polled via GET /exports/chromosome/{task_id}. Requires an API key "
         "(X-API-Key header) when export gating is enabled; subject to a daily quota."
+        "\n\n"
+        "Every row carries `BinID1`/`BinID2` and, by default, the coordinates they "
+        "stand for. Setting `resolve_loci: false` omits the six coordinate columns and "
+        "makes the file 12-34% smaller depending on resolution; the BinIDs remain, and "
+        "`GET /api/v1/bins/tables/{resolution}` resolves them. Do not compute bins "
+        "yourself — they are not `floor(position / resolution)`, see that endpoint."
     ),
 )
 def export_chromosome(req: ChromosomeExportRequest, owner: str = Depends(require_export_key)):

@@ -9,7 +9,7 @@ interface SampleMeta {
   AtlasID: string;
   AtlasEntry: string;
   AtlasSampleType: string;
-  AtlasOrgan: string;
+  AtlasTissue: string;
   AtlasCellLineage: string;
   AtlasCellType: string;
   DiseaseType: string;
@@ -104,6 +104,9 @@ export class HiglassViewer implements OnInit {
   viewconf = signal<object | null>(null);
   activeSampleId = signal<string | null>(null);
 
+  /** The tileset pair the current viewconf was built from. */
+  private shown: { mcool: string; calder: string } | null = null;
+
   @ViewChild(HiglassEmbedComponent) private embed?: HiglassEmbedComponent;
 
   // Stable for the lifetime of the page. The viewconf is rebuilt on every sample
@@ -152,21 +155,21 @@ export class HiglassViewer implements OnInit {
   filterDisease = signal('');
   filterSearch = signal('');
 
-  organs = computed(() => this.uniqueVal('AtlasOrgan'));
+  tissues = computed(() => this.uniqueVal('AtlasTissue'));
   lineages = computed(() => this.uniqueVal('AtlasCellLineage'));
   cellTypes = computed(() => this.uniqueVal('AtlasCellType'));
   diseases = computed(() => this.uniqueVal('DiseaseType'));
 
   filteredSamples = computed(() => {
     const q = this.filterSearch().toLowerCase();
-    const organ = this.filterOrgan();
+    const tissue = this.filterOrgan();
     const lin = this.filterLineage();
     const ct = this.filterCellType();
     const dis = this.filterDisease();
     return this.allSamples()
       .filter(s => !!s['mcool_UUID'])
       .filter(s =>
-        (!organ || s['AtlasOrgan'] === organ) &&
+        (!tissue || s['AtlasTissue'] === tissue) &&
         (!lin   || s['AtlasCellLineage'] === lin) &&
         (!ct    || s['AtlasCellType'] === ct) &&
         (!dis   || s['DiseaseType'] === dis) &&
@@ -199,7 +202,8 @@ export class HiglassViewer implements OnInit {
     // A rebuilt viewconf re-lands on initialXDomain, so the selector has to follow
     // it back or it would show whatever chromosome the previous sample was left on.
     this.selectedChrom.set(DEFAULT_CHROM);
-    this.viewconf.set(this.buildViewconf(s['mcool_UUID']!, s['subcomp_UUID'] ?? ''));
+    this.shown = { mcool: s['mcool_UUID']!, calder: s['subcomp_UUID'] ?? '' };
+    this.viewconf.set(this.buildViewconf(this.shown.mcool, this.shown.calder));
   }
 
   loadManual() {
@@ -207,7 +211,8 @@ export class HiglassViewer implements OnInit {
     if (!mcool) return;
     this.activeSampleId.set(null);
     this.selectedChrom.set(DEFAULT_CHROM);
-    this.viewconf.set(this.buildViewconf(mcool, this.inputCalder.trim()));
+    this.shown = { mcool, calder: this.inputCalder.trim() };
+    this.viewconf.set(this.buildViewconf(this.shown.mcool, this.shown.calder));
   }
 
   onKey(e: KeyboardEvent) {
@@ -232,6 +237,18 @@ export class HiglassViewer implements OnInit {
 
   private buildViewconf(mcoolUuid: string, calderUuid: string): object {
     const srv = this.hgServer;
+    // The viewer is light in both site themes, deliberately.
+    //
+    // Carrying night mode into HiGlass meant re-ramping the heatmap, and the map is the
+    // data: a contact matrix read against white with the familiar white-orange-red ramp
+    // is what people compare against every other Hi-C figure they have seen. Re-colouring
+    // it to match the page trades legibility for consistency, the wrong way round. The
+    // dark chrome around the viewer stays dark; only its own window is light.
+    //
+    // `bg` is also what every label background is painted with, so those boxes stay
+    // invisible instead of showing up as white blocks — see labelBackgroundColor below.
+    const bg = '#ffffff';
+    const ink = '#111827';
     const chromServer = 'https://higlass.io/api/v1';
     const hg38chromsizes = 'NyITQvZsS_mOFNlz5C2LJg';
     const hg38genes = 'OHJakQICQD6gTD7skx4EWA';
@@ -241,7 +258,9 @@ export class HiglassViewer implements OnInit {
       server: chromServer,
       tilesetUid: hg38chromsizes,
       uid: shortUid(),
-      options: { color: '#111827', stroke: '#ffffff', fontSize: 12, fontIsLeftAligned: false },
+      // stroke is the halo drawn around the glyphs; it has to be the background, not
+      // white, or the labels wear a white outline on a black page.
+      options: { color: ink, stroke: bg, fontSize: 12, fontIsLeftAligned: false },
       height: 30,
     };
     const chromLeft = { ...chromTop, uid: shortUid(), width: 30 };
@@ -263,13 +282,28 @@ export class HiglassViewer implements OnInit {
         geneAnnotationHeight: 12,
         geneLabelPosition: 'outside',
         geneStrandSpacing: 4,
-        showTexts: false,
         fillOpacity: 0.85,
         backgroundColor: 'transparent',
         labelPosition: 'hidden',
-        labelBackgroundOpacity: 0,
         name: '',
         trackBorderWidth: 0,
+        // The white boxes behind gene names.
+        //
+        // HorizontalGeneAnnotationsTrack fills a rectangle behind every label with
+        //   beginFill(options.labelBackgroundColor ?? WHITE_HEX)
+        // so leaving it unset paints white on a black page. `labelBackgroundOpacity`
+        // does not help — that option belongs to the track's own name label, and the
+        // gene-label code never reads it. `showTexts: false` does not help either: it
+        // is a bedlike-track option, not one this track declares, so the names draw
+        // regardless.
+        //
+        // The offset is HiGlass's own bug, not ours: renderTextBg draws at
+        //   drawRect(minX - width / 2, minY - height / 2, width, height)
+        // which shifts the box half its own size up and left of the text it backs.
+        // Unfixable from options — but a box the colour of the background is invisible,
+        // which is what makes it stop mattering.
+        labelBackgroundColor: bg,
+        labelColor: ink,
       },
     });
 
@@ -317,6 +351,9 @@ export class HiglassViewer implements OnInit {
       views: [{
         // Kept so the zoom controls can address this view after mount.
         uid: this.viewUid,
+        // Paints the area around and between tracks, which is otherwise HiGlass's
+        // own white regardless of the page.
+        backgroundColor: bg,
         tracks: {
           top:     topTracks,
           left:    leftTracks,

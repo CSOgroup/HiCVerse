@@ -8,10 +8,12 @@ from __future__ import annotations
 import os
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import boto3
 import polars as pl
+from botocore.exceptions import ClientError
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -28,22 +30,45 @@ S3_BUCKET = os.environ.get("S3HV_BUCKET", "")
 S3_ENDPOINT = os.environ.get("S3HV_ENDPOINT", "")
 S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
 
-MCOOL_PREFIXES = [
-    "cold/mcool/4DN/",
-    "cold/mcool/ENCODE/",
-    "cold/mcool/NCBI/",
-    "cold/mcool/other/",
-]
+# Release 2 addresses .mcool objects by AtlasID: the key is `{prefix}{AtlasID}.mcool`
+# and nothing has to be looked up to build it.
+#
+# Release 1 named them by AtlasEntry and scattered them across cold/mcool/{4DN,ENCODE,
+# NCBI,other}/, so resolving one meant LISTing every prefix into a cached index and
+# prefix-matching filenames against it. That index was ~1600 entries, the match was
+# `filename.startswith(entry)`, and a manifest scanned it once per sample. Worse, it tied
+# file access to a *curated* field: renaming a sample's AtlasEntry silently broke its
+# download, with the 404 arriving nowhere near the edit that caused it.
+#
+# AtlasID never changes, so the key is stable, one flat prefix is enough (the source
+# archive is a metadata column, not a directory), and existence is a HEAD rather than a
+# bucket scan. AtlasEntry is still what the *user* sees — it is the download filename and
+# a manifest field — it is just no longer how the object is found.
+#
+# cold/v2/ holds release 2: 1040 .mcool under mcool/ and 1040 subcompartment .bed.gz
+# under subcomp/, every one byte-size-identical to the NAS copy HiGlass serves. Release
+# 1's cold/mcool/{4DN,ENCODE,NCBI,other}/ stays until release 1 retires; nothing reads it.
+# `or`, not a get() default: docker-compose passes every declared variable, and an
+# unset one arrives as the empty string — which get() happily returns instead of the
+# default. That made the container look for "SCA00801.mcool" at the bucket root while
+# every in-process test, with the variable simply absent, got the right prefix. Same
+# trap config.py already sidesteps for SUB_PQ, for the same reason.
+MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX") or "cold/v2/mcool/"
+
+# Calder subcompartment calls, one bgzipped BED per sample, addressed the same way.
+# These are what the compartment endpoints serve as parquet — the .bed.gz is the same
+# calls in the form a genome browser or bedtools will take.
+SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX") or "cold/v2/subcomp/"
+SUBCOMP_SUFFIX = ".bed.gz"
+
+# Bounded fan-out for the per-sample HEADs a manifest needs. Manifests are capped at
+# MAX_MANIFEST_FILES, and these are metadata round trips, so a small pool covers it.
+MCOOL_HEAD_WORKERS = int(os.environ.get("MCOOL_HEAD_WORKERS") or "16")
 
 
 # Reuse a single S3 client across requests instead of building one per call.
 _s3_client = None
 _s3_client_lock = threading.Lock()
-
-# Cached index of every .mcool object as (filename, key). Built once — fully
-# paginated — on first use, so downloads never LIST the bucket per request.
-_mcool_index: list[tuple[str, str]] | None = None
-_mcool_index_lock = threading.Lock()
 
 
 def get_s3_client():
@@ -77,76 +102,83 @@ def atlas_id_to_entry(atlas_id: str) -> str:
     return str(atlas_entry).strip()
 
 
-def _list_all_mcool_objects(s3) -> list[tuple[str, str]]:
-    """Every .mcool object across the known prefixes, fully paginated.
+def mcool_key(atlas_id: str) -> str:
+    """The S3 key for a sample's .mcool. Pure string work — no network, no listing."""
+    return f"{MCOOL_PREFIX}{atlas_id}.mcool"
 
-    Uses a paginator so nothing is missed past the first 1000 keys per prefix.
+
+def subcomp_key(atlas_id: str) -> str:
+    """The S3 key for a sample's Calder subcompartment BED."""
+    return f"{SUBCOMP_PREFIX}{atlas_id}{SUBCOMP_SUFFIX}"
+
+
+def object_exists(s3, key: str) -> bool:
+    """True if the object is really there.
+
+    Worth the round trip: presigning never fails, so without this a caller gets URLs
+    that 404 hours later, and the "NOT AVAILABLE" list — the whole reason a short
+    manifest is not silently short — would always be empty.
     """
-    objects: list[tuple[str, str]] = []
-    paginator = s3.get_paginator("list_objects_v2")
-    for prefix in MCOOL_PREFIXES:
-        for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=prefix):
-            for obj in page.get("Contents", []):
-                key = obj["Key"]
-                filename = os.path.basename(key)
-                if filename.endswith(".mcool"):
-                    objects.append((filename, key))
-    return objects
+    try:
+        s3.head_object(Bucket=S3_BUCKET, Key=key)
+        return True
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
 
 
-def get_mcool_index(s3, *, refresh: bool = False) -> list[tuple[str, str]]:
-    """Cached (filename, key) index of .mcool objects; built once, then reused."""
-    global _mcool_index
-    if _mcool_index is None or refresh:
-        with _mcool_index_lock:
-            if _mcool_index is None or refresh:
-                _mcool_index = _list_all_mcool_objects(s3)
-    return _mcool_index
+def mcool_exists(s3, atlas_id: str) -> bool:
+    return object_exists(s3, mcool_key(atlas_id))
 
 
-def find_mcool_key(s3, atlas_entry: str) -> str:
-    """Resolve an AtlasEntry to its .mcool S3 key from the cached index.
+def available_mcools(s3, atlas_ids: list[str]) -> set[str]:
+    """The subset of `atlas_ids` whose .mcool exists, HEADed concurrently."""
+    if not atlas_ids:
+        return set()
+    workers = max(1, min(MCOOL_HEAD_WORKERS, len(atlas_ids)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = pool.map(lambda a: (a, mcool_exists(s3, a)), atlas_ids)
+        return {atlas_id for atlas_id, ok in results if ok}
 
-    Retries once with a fresh index (e.g. a newly uploaded file) before 404ing.
+
+def presign_object(s3, key: str, filename: str, expires_in: int) -> str:
+    """Presigned GET whose Content-Disposition names the file for a reader.
+
+    Objects are stored under the AtlasID, which is stable but says nothing.
+    ResponseContentDisposition is signed alongside the rest of the request, so the
+    server returns the descriptive name and `curl -OJ` or a browser saves that.
     """
-    for filename, key in get_mcool_index(s3):
-        if filename.startswith(atlas_entry):
-            return key
-    for filename, key in get_mcool_index(s3, refresh=True):
-        if filename.startswith(atlas_entry):
-            return key
-
-    raise HTTPException(
-        status_code=404,
-        detail=f".mcool file not available for {atlas_entry}",
+    return s3.generate_presigned_url(
+        ClientMethod="get_object",
+        Params={
+            "Bucket": S3_BUCKET,
+            "Key": key,
+            "ResponseContentDisposition": f'attachment; filename="{filename}"',
+        },
+        ExpiresIn=expires_in,
     )
 
 
-def resolve_mcool_keys(s3, entries: list[str]) -> dict[str, str]:
-    """AtlasEntry -> S3 key, resolved in a single pass over the cached index.
+def presign_mcool(s3, atlas_id: str, atlas_entry: str, expires_in: int) -> str:
+    """Presigned GET whose Content-Disposition names the file after the AtlasEntry.
 
-    find_mcool_key() rescans the whole index per call, which is fine for one download but
-    is O(samples x index) for a manifest — 300 samples against 1588 objects. This walks the
-    index once and matches every requested entry against it.
-
-    Entries with no matching object are simply absent from the result; the caller reports
-    them rather than dropping them silently.
+    The object is stored under the AtlasID, which is stable but says nothing to a reader.
+    ResponseContentDisposition is signed alongside the rest of the request, so the server
+    returns the descriptive name and `curl -OJ` / a browser saves
+    "GSE...-mega_Primary_Healthy.mcool" rather than "SCA00001.mcool".
     """
-    wanted = list(entries)
-    found: dict[str, str] = {}
+    filename = f"{_safe_filename(atlas_entry) or atlas_id}.mcool"
+    return presign_object(s3, mcool_key(atlas_id), filename, expires_in)
 
-    def scan(index):
-        for filename, key in index:
-            for entry in wanted:
-                if entry not in found and filename.startswith(entry):
-                    found[entry] = key
 
-    scan(get_mcool_index(s3))
-    if len(found) < len(wanted):
-        # One retry with a fresh index, matching the single-file path's behaviour for
-        # objects uploaded since the cache was built.
-        scan(get_mcool_index(s3, refresh=True))
-    return found
+def _safe_filename(value: str) -> str:
+    """AtlasEntry reduced to something safe to put in a Content-Disposition header.
+
+    The header value is quoted, so a stray `"` would end it early and a newline would
+    split the response — this is signed request material reaching a client verbatim.
+    """
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(value or "")).strip("_")[:150]
 
 
 @router.get(
@@ -167,7 +199,7 @@ async def mcool_manifest(
     samples: list[str] | None = Query(None, description="AtlasIDs; repeat the parameter"),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
-    AtlasOrgan: str | None = Query(None),
+    AtlasTissue: str | None = Query(None),
     DiseaseType: str | None = Query(None),
     CancerType: str | None = Query(None),
     AtlasSampleType: str | None = Query(None),
@@ -187,7 +219,7 @@ async def mcool_manifest(
         # the real bound, and unlike a random subset it reports itself.
         atlas_ids = await run_in_threadpool(
             lambda: filter_group_samples(
-                AtlasCellLineage, AtlasCellType, AtlasOrgan,
+                AtlasCellLineage, AtlasCellType, AtlasTissue,
                 DiseaseType, CancerType, AtlasSampleType,
                 min_cis_contacts=min_cis_contacts,
                 max_samples=None,
@@ -207,7 +239,7 @@ async def mcool_manifest(
     s3 = get_s3_client()
 
     def build():
-        entries: dict[str, str] = {}   # AtlasID -> AtlasEntry
+        entries: dict[str, str] = {}   # AtlasID -> AtlasEntry, for the download name
         missing: list[str] = []
         for atlas_id in atlas_ids:
             try:
@@ -215,22 +247,20 @@ async def mcool_manifest(
             except HTTPException:
                 missing.append(atlas_id)
 
-        keys = resolve_mcool_keys(s3, list(entries.values()))
+        # One HEAD per sample, concurrently — no bucket listing. The key comes straight
+        # from the AtlasID, so this only answers "is it uploaded yet", not "where is it".
+        present = available_mcools(s3, list(entries))
 
         files = []
         for atlas_id, entry in entries.items():
-            key = keys.get(entry)
-            if key is None:
+            if atlas_id not in present:
                 missing.append(atlas_id)
                 continue
             files.append({
                 "AtlasID": atlas_id,
-                "filename": os.path.basename(key),
-                "url": s3.generate_presigned_url(
-                    ClientMethod="get_object",
-                    Params={"Bucket": S3_BUCKET, "Key": key},
-                    ExpiresIn=MANIFEST_URL_TTL_SECONDS,
-                ),
+                "AtlasEntry": entry,
+                "filename": f"{_safe_filename(entry) or atlas_id}.mcool",
+                "url": presign_mcool(s3, atlas_id, entry, MANIFEST_URL_TTL_SECONDS),
             })
         return files, sorted(set(missing))
 
@@ -284,20 +314,47 @@ async def download_mcool(atlas_id: str):
 
     s3 = get_s3_client()
 
-    # The Polars metadata lookup and the S3 index/LIST are blocking — run them
-    # in a thread so they don't stall the event loop.
+    # The Polars metadata lookup and the HEAD are blocking — run them in a thread so they
+    # don't stall the event loop. The AtlasEntry is only the download name now; the key
+    # comes from the AtlasID.
     atlas_entry = await run_in_threadpool(atlas_id_to_entry, atlas_id)
-    key = await run_in_threadpool(find_mcool_key, s3, atlas_entry)
+    if not await run_in_threadpool(mcool_exists, s3, atlas_id):
+        raise HTTPException(404, f".mcool file not available for {atlas_id}")
 
     # Presigning is a local signing operation (no network), so it's fine inline.
-    url = s3.generate_presigned_url(
-        ClientMethod="get_object",
-        Params={
-            "Bucket": S3_BUCKET,
-            "Key": key,
-        },
-        ExpiresIn=3600,
-    )
+    url = presign_mcool(s3, atlas_id, atlas_entry, 3600)
 
     return RedirectResponse(url=url, status_code=302)
 
+
+
+@router.get(
+    "/{atlas_id}/subcomp",
+    summary="Download Calder subcompartment calls for a given Atlas ID",
+    description=(
+        "Redirect to a 1-hour presigned URL for the sample's Calder subcompartment "
+        "calls as a bgzipped BED. Same calls the /compartments endpoints serve as "
+        "parquet, in the form a genome browser or bedtools will take. Returns 404 if "
+        "the Atlas ID is unknown or the file has not been published."
+    ),
+)
+async def download_subcomp(atlas_id: str):
+    if not S3_BUCKET or not S3_ENDPOINT:
+        raise HTTPException(503, "S3 file access is not configured on this instance")
+    if not ATLAS_ID_RE.fullmatch(atlas_id):
+        raise HTTPException(400, "Invalid AtlasID")
+
+    s3 = get_s3_client()
+
+    # Same shape as the .mcool route: the AtlasEntry is the download name, the AtlasID
+    # is the key. Resolving the entry first also validates the sample against the master,
+    # so an unknown ID 404s before any S3 call.
+    atlas_entry = await run_in_threadpool(atlas_id_to_entry, atlas_id)
+    key = subcomp_key(atlas_id)
+    if not await run_in_threadpool(object_exists, s3, key):
+        raise HTTPException(404, f"Subcompartment calls not available for {atlas_id}")
+
+    filename = f"{_safe_filename(atlas_entry) or atlas_id}_calder{SUBCOMP_SUFFIX}"
+    return RedirectResponse(
+        url=presign_object(s3, key, filename, 3600), status_code=302
+    )

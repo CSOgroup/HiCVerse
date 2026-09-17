@@ -37,3 +37,23 @@ def test_parse_allowed_columns():
     assert parse_allowed_columns("A,B", ["A", "B"], []) == ["A", "B"]   # valid subset
     with pytest.raises(HTTPException):
         parse_allowed_columns("A,Z", ["A", "B"], [])                    # 'Z' not allowed -> 400
+
+
+def test_mcool_prefix_treats_empty_env_as_unset(monkeypatch):
+    """docker-compose passes an unset variable as "", not as absent.
+
+    `os.environ.get(name, default)` returns "" for that, and the container then built the
+    key "SCA00801.mcool" at the bucket root while every in-process test — variable simply
+    absent — got the real prefix. Every file download 404'd on the live stack and passed
+    everywhere else. The reader has to treat "" as unset.
+    """
+    import importlib
+    monkeypatch.setenv("MCOOL_PREFIX", "")
+    monkeypatch.setenv("SUBCOMP_PREFIX", "")
+    monkeypatch.setenv("MCOOL_HEAD_WORKERS", "")
+    from routers import files
+    importlib.reload(files)
+    assert files.MCOOL_PREFIX == "cold/v2/mcool/"
+    assert files.SUBCOMP_PREFIX == "cold/v2/subcomp/"
+    assert files.MCOOL_HEAD_WORKERS == 16
+    assert files.mcool_key("SCA00801") == "cold/v2/mcool/SCA00801.mcool"

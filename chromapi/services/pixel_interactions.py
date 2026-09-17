@@ -20,7 +20,12 @@ import polars as pl
 from fastapi import HTTPException
 
 from config import PQ_DB, PARQUET_GROUP_SIZE, USE_S3, POLARS_S3_OPTIONS
-from services.common import join_uri, grouped_parquet_path
+from services.common import (
+    band_expressions,
+    grouped_parquet_path,
+    join_uri,
+    validate_max_bin_distance,
+)
 from models.common import Resolution
 from models.pixels import PixelAnchor
 from state import state
@@ -96,12 +101,6 @@ def group_num_from_id(chromapi_id: int, resolution: Resolution) -> int:
 def group_path(resolution: Resolution, chrom: str, chromapi_id: int) -> str:
     base = join_uri(PQ_DB, str(resolution))
     return grouped_parquet_path(base, chrom, chromapi_id, group_size=get_group_size(resolution))
-
-
-def get_band_ids_for_distance(max_bin_distance: int) -> list[int]:
-    if max_bin_distance < 0:
-        raise HTTPException(400, "max_bin_distance must be >= 0")
-    return list(range(max_bin_distance + 1))
 
 
 def load_bins(resolution: Resolution) -> pl.DataFrame:
@@ -191,15 +190,19 @@ def query_anchor_neighborhood(
         raise HTTPException(404, f"Unknown samples: {', '.join(missing[:10])}")
 
     chromapi_ids = [int(sample_to_id[s]) for s in sample_list]
-    allowed_band_ids = get_band_ids_for_distance(max_bin_distance)
+    validate_max_bin_distance(max_bin_distance)
 
     if USE_S3:
         paths = sorted({str(group_path(resolution, chrom, cid)) for cid in chromapi_ids})
     else:
+        # Path(), not the bare return value: group_path() -> grouped_parquet_path()
+        # returns a *str* in both branches, so `.exists()` on it raised
+        # AttributeError and 500'd every local-mode pixel query. Same class as the
+        # _chrom_path() string-return bug (8018fd5).
         paths = sorted({
-            str(p)
+            p
             for cid in chromapi_ids
-            if (p := group_path(resolution, chrom, cid)).exists()
+            if Path(p := group_path(resolution, chrom, cid)).exists()
         })
 
     if not paths:
@@ -244,14 +247,17 @@ def query_anchor_neighborhood(
     out = (
         pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
         .filter(
+            # See the same note in services/promoters.py: the band predicate was implied
+            # by the dist predicate beside it, and reading `band_id` as a stored column
+            # broke this query against release 2, which does not write one.
             pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & pl.col("band_id").is_in(allowed_band_ids)
             & (pl.col("dist") <= max_bin_distance)
             & (
                 pl.col("BinID1").is_in(anchor_bin_ids)
                 | pl.col("BinID2").is_in(anchor_bin_ids)
             )
         )
+        .with_columns(band_expressions())
         .select(scan_cols)
         .with_columns([
             pl.when(pl.col("BinID1").is_in(anchor_bin_ids))
