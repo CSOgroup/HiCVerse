@@ -54,3 +54,26 @@ def test_pixel_neighborhood_serializes_200(client, monkeypatch):
                           "samples": ["SCA1"]})
     assert r.status_code == 200
     assert r.json()[0]["KR_OE"] == 0.9
+
+
+def test_bins_chromosomes_lists_the_query_set(client):
+    from config import EXCLUDED_CHROMOSOMES, QUERY_CHROMOSOMES
+    r = client.get("/api/v1/bins/chromosomes")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["chromosomes"] == list(QUERY_CHROMOSOMES)
+    assert body["excluded"] == list(EXCLUDED_CHROMOSOMES)
+
+
+def test_chry_is_a_400_on_compartments_not_an_empty_200(client):
+    """Regression: /compartments/rank_profile?chrom=chrY returned 200 with data=[]."""
+    r = client.get("/api/v1/compartments/rank_profile", params={"chrom": "chrY", "resolution": "50kbp"})
+    assert r.status_code == 400
+    assert "chrY" in r.json()["detail"]
+
+
+def test_chry_is_a_400_on_bin_annotations(client):
+    r = client.get("/api/v1/bins/annotations/100kbp/promoters",
+                   params={"chrom": "chrY", "start": 0, "end": 1_000_000})
+    assert r.status_code == 400
+    assert "chrY" in r.json()["detail"]

@@ -9,7 +9,7 @@ from pathlib import Path
 import polars as pl
 
 from config import SUB_PQ, POLARS_S3_OPTIONS
-from services.common import join_uri, validate_chrom
+from services.common import join_uri, validate_query_chrom
 
 
 def _chrom_path(resolution: str, chrom: str) -> str:
@@ -25,8 +25,11 @@ def _chrom_path(resolution: str, chrom: str) -> str:
     rather than resolving, so a `..` segment is not collapsed away — it is passed to the
     object store, where the effect depends on the store rather than on us. Validation is
     what keeps that from being an interesting question.
+
+    validate_query_chrom rather than validate_chrom: a syntactically fine chromosome with
+    no parquet (chrY) used to come back as 200 and an empty profile.
     """
-    return str(join_uri(SUB_PQ, resolution, f"{validate_chrom(chrom)}.parquet"))
+    return str(join_uri(SUB_PQ, resolution, f"{validate_query_chrom(chrom)}.parquet"))
 
 
 def _scan_ranks(path: Path) -> pl.LazyFrame:

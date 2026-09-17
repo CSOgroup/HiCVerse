@@ -25,6 +25,7 @@ from services.common import (
     grouped_parquet_path,
     join_uri,
     validate_max_bin_distance,
+    validate_query_chrom,
 )
 from models.common import Resolution
 from models.pixels import PixelAnchor
@@ -172,6 +173,7 @@ def query_anchor_neighborhood(
     values: str | Iterable[str] | None = None,
 ) -> pl.DataFrame:
     ensure_metadata_loaded()
+    validate_query_chrom(chrom)
 
     value_cols = parse_value_columns(values)
     sample_to_id = state.SAMPLE_TO_ID
@@ -300,6 +302,7 @@ def query_pixel_neighborhood(
     max_bin_distance: int = 10,
     values: str | Iterable[str] | None = None,
 ) -> pl.DataFrame:
+    validate_query_chrom(anchor.chrom)
     bins = load_bins(resolution)
 
     anchor_bin = resolve_anchor_to_bin(

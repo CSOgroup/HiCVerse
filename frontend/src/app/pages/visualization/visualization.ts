@@ -5,6 +5,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
+import { QUERY_CHROMOSOMES } from '../../components/shared/genome';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -1004,11 +1005,7 @@ export class VisualizationComponent implements OnInit {
     compareDiff = signal(false);
     compareControlsOpen = signal(true);
 
-    readonly CHROMOSOMES = [
-      'chr1','chr2','chr3','chr4','chr5','chr6','chr7','chr8','chr9','chr10',
-      'chr11','chr12','chr13','chr14','chr15','chr16','chr17','chr18','chr19',
-      'chr20','chr21','chr22','chrX','chrY',
-    ];
+    readonly CHROMOSOMES = QUERY_CHROMOSOMES;
 
     compareChrom = signal('chr7');
     compareStart = signal(1000000);

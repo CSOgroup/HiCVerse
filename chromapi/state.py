@@ -13,6 +13,7 @@ import polars as pl
 
 from config import (
     BIN_TABLES_PATHS,
+    QUERY_CHROMOSOMES,
     META_DIR,
     META_MASTER,
     MCOOL_FILE_ATT,
@@ -319,6 +320,7 @@ class AppState:
             )
             for res, path in BIN_TABLES_PATHS.items()
         }
+        self._check_bin_table_chromosomes()
 
         # Lookup tables
         with open(
@@ -395,6 +397,24 @@ class AppState:
                 (master["ChromAPI_ID"].cast(pl.Int64) != derived).sum()
             )
         return master.with_columns(derived)
+
+    def _check_bin_table_chromosomes(self):
+        """Refuse to boot if a bin table's chromosome set is not QUERY_CHROMOSOMES.
+
+        validate_query_chrom() turns the constant into a 400 on every request, so the
+        constant had better describe the tables. A table with chrY in it would mean
+        the exclusion was never applied to that release; one missing chrX would mean
+        the API advertises a chromosome it cannot serve. Either way, wrong from the
+        first request — better to say so before the first request.
+        """
+        expected = set(QUERY_CHROMOSOMES)
+        for res, table in self.BIN_TABLES.items():
+            got = set(table["chrom"].unique().to_list())
+            if got != expected:
+                raise RuntimeError(
+                    f"bin table {res}: chromosome set does not match QUERY_CHROMOSOMES "
+                    f"(extra: {sorted(got - expected)}, missing: {sorted(expected - got)})"
+                )
 
     def _check_id_map_consistency(self):
         """Refuse to serve a master / id-map / PQ_DB combination that disagrees.

@@ -6,7 +6,7 @@ from fastapi.responses import Response, JSONResponse
 from typing import Literal, List
 
 from services import subcomp as comp_service
-from services.common import filter_group_samples
+from services.common import filter_group_samples, validate_query_chrom
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
 from core.errors import internal_error
@@ -63,6 +63,7 @@ async def subcomp_region(
         ),
     ),
 ):
+    validate_query_chrom(chrom)
     # Light: bounded region slice of subcompartment calls.
     df = await run_guarded(
         light_semaphore,
@@ -114,6 +115,7 @@ async def subcomp_chrom(
         description="Response format. Use `csv` to download a CSV file.",
     ),
 ):
+    validate_query_chrom(chrom)
     # Heavy: whole-chromosome matrix across all samples.
     df = await run_guarded(
         heavy_semaphore,
@@ -165,6 +167,9 @@ async def rank_profile(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
     ),
 ):
+    # Before the sample filter: a chrY request with no matching samples used to be
+    # answered "No samples matched", which is not the thing wrong with it.
+    validate_query_chrom(chrom)
     try:
         key = make_key("rank_profile", {
             "chrom": chrom, "resolution": resolution, "start": start, "end": end,
@@ -244,6 +249,7 @@ async def compare_rank(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
     ),
 ):
+    validate_query_chrom(chrom)
     try:
         samples_a = filter_group_samples(
             AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,

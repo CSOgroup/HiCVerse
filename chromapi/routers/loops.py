@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, R
 from fastapi.responses import FileResponse
 
 from services.loop_input import read_and_validate_bedpe
-from services.common import ensure_state_loaded
+from services.common import ensure_state_loaded, validate_query_chrom
 from state import state
 from tasks import pixel_loop_export_task, pixel_region_export_task
 from worker import celery_app
@@ -83,6 +83,7 @@ def _queued(job_id: str, n_samples: int) -> dict:
     dependencies=[Depends(require_export_key)],
 )
 def export_pixels_region(req: PixelRegionExportRequest):
+    validate_query_chrom(req.chrom)
     if req.start >= req.end:
         raise HTTPException(400, "start must be less than end")
     atlas_ids = _validate_atlas_ids(req.atlas_ids, req.resolution)
@@ -115,6 +116,7 @@ async def export_pixels_loops(
     # only supported at 10kbp for now, so reject the other valid resolutions.
     if resolution != "10kbp":
         raise HTTPException(400, "Loop export currently supports 10kbp only")
+    validate_query_chrom(chrom)
 
     ids = _validate_atlas_ids(atlas_ids, resolution)
 

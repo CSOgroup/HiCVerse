@@ -3,6 +3,7 @@ import { Component, OnInit, ChangeDetectorRef, signal, inject } from '@angular/c
 import { MetadataService } from '../../services/metadata.service';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
+import { QUERY_CHROMOSOMES } from '../../components/shared/genome';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
 
@@ -117,6 +118,7 @@ export class ChromapiComponent {
     // pixel-export state
   selectedFile: File | null = null;
   chrom = 'chr1';
+  readonly CHROMOSOMES = QUERY_CHROMOSOMES;
   resolution = '100kbp';            // chromosome export resolution
   pixelResolution = '10kbp';        // pixel export resolution (independent of chromosome)
   // Pixel export input mode: a genomic region, or an uploaded BEDPE loop list.

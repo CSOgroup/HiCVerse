@@ -6,6 +6,7 @@ import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, lin
 
 import { drawGeneTrack } from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { QUERY_CHROMOSOMES } from '../shared/genome';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -48,11 +49,7 @@ const CALDER_COLORS: Record<string, string> = {
 
 const CALDER_ORDER = ['A.1.1','A.1.2','A.2.1','A.2.2','B.1.1','B.1.2','B.2.1','B.2.2'];
 
-const CHROMOSOMES = [
-  'chr1','chr2','chr3','chr4','chr5','chr6','chr7','chr8','chr9','chr10',
-  'chr11','chr12','chr13','chr14','chr15','chr16','chr17','chr18','chr19',
-  'chr20','chr21','chr22','chrX','chrY',
-];
+const CHROMOSOMES = QUERY_CHROMOSOMES;
 
 const IDEO_H = 16;   // pill ideogram height
 const CYT_H  = 14;  // view-scale cytoband annotation row
