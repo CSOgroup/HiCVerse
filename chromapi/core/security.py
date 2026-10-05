@@ -97,16 +97,19 @@ async def _require_api_key(
                 "Set EXPORT_API_KEYS to enforce per-key quotas on external callers."
             )
             _warned_open = True
+        request.state.api_owner = "anonymous"
         return "anonymous"
 
     # The web UI is trusted (same-origin) and never needs a key.
     if _is_same_origin(request):
+        request.state.api_owner = "web-ui"
         return "web-ui"
 
     if not x_api_key or x_api_key not in _REGISTRY:
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
     owner = _REGISTRY[x_api_key]
+    request.state.api_owner = owner
     if not await allow(owner, quota, window, scope=scope):
         raise HTTPException(status_code=429, detail=over_quota_detail)
     return owner
