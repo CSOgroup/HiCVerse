@@ -68,7 +68,9 @@ def configure_access_log(level: int = logging.INFO) -> None:
                 when="midnight",
                 utc=True,
                 backupCount=ACCESS_LOG_KEEP_DAYS,
-                delay=True,
+                # Opened eagerly, not delay=True: with the open deferred to the first
+                # request, an unwritable *file* escapes the except below and surfaces as
+                # a stderr traceback on every request instead of one clear warning here.
             )
             file_handler.setFormatter(logging.Formatter("%(message)s"))
             setattr(file_handler, _OWNED, True)

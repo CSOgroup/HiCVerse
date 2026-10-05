@@ -60,25 +60,26 @@ def test_rotation_keeps_the_configured_number_of_days(fresh_logger):
     assert fh.utc is True
 
 
-def test_an_unwritable_log_dir_degrades_to_stdout_instead_of_failing(tmp_path, monkeypatch, caplog):
-    """A logging problem must never be an outage. Before the file handler existed this
-    path was simply stdout-only, which is the behaviour to fall back to."""
-    blocked = tmp_path / "ro"
-    blocked.mkdir()
-    blocked.chmod(0o500)
-    monkeypatch.setattr(access_log, "ACCESS_LOG_DIR", blocked / "logs")
-    for h in list(access_log.logger.handlers):
-        access_log.logger.removeHandler(h); h.close()
-    try:
-        with caplog.at_level(logging.WARNING):
-            access_log.configure_access_log()
-        kinds = {type(h).__name__ for h in _owned()}
-        assert kinds == {"StreamHandler"}
-        assert "access log file disabled" in caplog.text
-    finally:
-        blocked.chmod(0o700)
-        for h in list(access_log.logger.handlers):
-            access_log.logger.removeHandler(h); h.close()
+def test_an_unwritable_log_dir_degrades_to_stdout_instead_of_failing(fresh_logger, monkeypatch, caplog):
+    """A logging problem must never be an outage — fall back to stdout, warn once.
+
+    The OSError is injected rather than induced with chmod: CI runs the suite as root,
+    and root ignores directory permissions, so a read-only directory is writable there
+    and the test passed locally while failing in CI. Patching the handler covers both
+    real failure modes (mkdir refused, file not openable) and is uid-independent.
+    """
+    def explode(*a, **kw):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(access_log.logging.handlers, "TimedRotatingFileHandler", explode)
+
+    with caplog.at_level(logging.WARNING):
+        access_log.configure_access_log()
+
+    assert {type(h).__name__ for h in _owned()} == {"StreamHandler"}
+    assert "access log file disabled" in caplog.text
+    # and the logger still works, to stdout
+    access_log.logger.info('{"event": "request"}')
 
 
 # --- the record itself -----------------------------------------------------------
