@@ -9,6 +9,19 @@ from pathlib import Path
 DATA_ROOT = Path(os.environ["DATA_ROOT"])
 JOBS_DIR = Path(os.environ["JOBS_DIR"])
 
+# Where the structured access log is written, in addition to stdout.
+#
+# Container stdout is NOT a record. Docker's json-file driver keeps it in the
+# container's own directory, so `docker compose up --build` discards every line the
+# previous container wrote — and this stack is rebuilt often. DATA_ROOT is a bind mount,
+# so a file here outlives the container.
+#
+# This is the only durable answer to "who called what, when": Prometheus counters give
+# rates per endpoint but cannot name a caller, and a per-request record cannot be
+# reconstructed after the fact. Rotated daily; ACCESS_LOG_KEEP_DAYS of history.
+ACCESS_LOG_DIR = Path(os.environ.get("ACCESS_LOG_DIR") or (DATA_ROOT / "logs"))
+ACCESS_LOG_KEEP_DAYS = int(os.environ.get("ACCESS_LOG_KEEP_DAYS") or "400")
+
 # Reference annotations (genes, cytobands) shipped *with the code* rather than in
 # DATA_ROOT: they are identical on every host and change only when the asset is
 # rebuilt, so keeping them in the image means there is no extra plane to provision
