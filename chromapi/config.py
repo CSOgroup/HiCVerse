@@ -298,6 +298,20 @@ PARQUET_GROUP_SIZE = {
 # Before that check existed a request for chrY did not fail — it was answered. Region
 # queries came back "No data found" (true, for the wrong reason) and every /compartments
 # endpoint returned 200 with an empty data list: a blank chart, no explanation.
+# Smallest cohort an aggregate endpoint will summarise.
+#
+# /compartments/rank_profile and /compare_rank return a mean +/- std per bin over a
+# filtered cohort, which reads as safe to publish — but the filters are expressive
+# enough to narrow the cohort to one sample (CancerType + AtlasSampleType already
+# reaches 2), and the "aggregate" is then that sample's subcompartment profile. The
+# Calder calls are release-2's analysis output and are embargoed until publication, so
+# an aggregate endpoint that can be narrowed to a single sample is a per-sample endpoint.
+#
+# This is friction against bulk reconstruction, not a formal disclosure guarantee:
+# differencing two overlapping cohorts can still isolate a member. Raising it costs
+# legitimate exploration of rare cell types, so it is configurable.
+MIN_AGGREGATE_SAMPLES = int(os.environ.get("MIN_AGGREGATE_SAMPLES") or "5")
+
 QUERY_CHROMOSOMES: tuple[str, ...] = tuple(f"chr{i}" for i in range(1, 23)) + ("chrX",)
 EXCLUDED_CHROMOSOMES: tuple[str, ...] = ("chrY", "chrM")
 

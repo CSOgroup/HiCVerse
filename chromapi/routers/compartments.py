@@ -10,10 +10,30 @@ from services.common import filter_group_samples, validate_query_chrom
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
 from core.cache import cached_json, make_key
 from core.errors import internal_error
+from config import MIN_AGGREGATE_SAMPLES
 from core.security import require_read_key
+
+
 from models.responses import RankProfileResponse, RankCompareResponse, SubcompRecord
 
 router = APIRouter(tags=["compartments"])
+
+
+def _require_cohort(n: int, label: str = "cohort") -> None:
+    """Refuse to summarise fewer than MIN_AGGREGATE_SAMPLES samples.
+
+    A mean over a cohort of one is that sample's data. The Calder calls are embargoed
+    until publication (see config.MIN_AGGREGATE_SAMPLES), and the filters here are
+    expressive enough to reach a cohort of one, so the aggregate endpoints need a floor
+    or the per-sample embargo is decorative.
+    """
+    if n < MIN_AGGREGATE_SAMPLES:
+        raise HTTPException(
+            400,
+            f"{label} too small to aggregate: {n} sample(s), minimum "
+            f"{MIN_AGGREGATE_SAMPLES}. Subcompartment data is released per sample on "
+            f"publication; until then only cohort summaries are served. Broaden the filters.",
+        )
 
 # ---------- Region (window query) ----------
 @router.get(
@@ -27,6 +47,11 @@ router = APIRouter(tags=["compartments"])
         "dynamic column per AtlasID (returned as-is, outside this schema)."
     ),
     response_description="Subcompartment records for the requested genomic interval.",
+    # Per-sample Calder calls, served from the parquet DB — the same data the embargoed
+    # cold/v2/subcomp/*.bed.gz files hold, windowed. Gating the files and not this would
+    # close one door to the same room. The web UI (IGV subcompartment track) is
+    # same-origin exempt and unaffected.
+    dependencies=[Depends(require_read_key)],
 )
 async def subcomp_region(
     chrom: str = Query(
@@ -187,6 +212,7 @@ async def rank_profile(
             )
             if not samples:
                 raise HTTPException(404, "No samples matched the filters")
+            _require_cohort(len(samples))
 
             # Light: ~0.9s and ~400 KB even at n=426.
             df, n_matched = await run_guarded(
@@ -266,6 +292,10 @@ async def compare_rank(
             raise HTTPException(404, "Group A matched no samples")
         if not samples_b:
             raise HTTPException(404, "Group B matched no samples")
+        # Both groups, independently: a large group A does not license a group B of one,
+        # and differencing the two is the obvious way to isolate a single sample.
+        _require_cohort(len(samples_a), "Group A")
+        _require_cohort(len(samples_b), "Group B")
 
         # Light: two rank profiles.
         (df_a, n_matched_a), (df_b, n_matched_b) = await run_guarded(

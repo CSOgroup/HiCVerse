@@ -219,7 +219,8 @@ export class Browse implements OnInit {
     // the same until someone changes it.
     { key: 'hicDownload', label: 'Hi-C file download', visible: true, always: false, group: 'Downloads' },
     { key: 'sourceLink', label: 'Source link', visible: true, always: false, group: 'Downloads' },
-    { key: 'subcompDownload', label: 'Subcompartments [Calder]', visible: false, always: false, group: 'Downloads' },
+    { key: 'subcompDownload', label: 'Subcompartments [Calder]', visible: false, always: false, group: 'Downloads',
+      pending: true, hint: 'Available on publication — contact us for earlier access' },
     { key: 'tadDownload', label: 'Consensus TADs', visible: false, always: false, group: 'Downloads',
       pending: true, hint: 'Work in progress' },
   ]);
@@ -496,10 +497,6 @@ export class Browse implements OnInit {
   doiOf(row: BrowseRow): string {
     const v = (row.PaperDOI || '').trim();
     return this.DOI_RE.test(v) ? v : '';
-  }
-
-  subcompDownloadLink(row: BrowseRow): string {
-    return `/api/v1/files/${encodeURIComponent(row.AtlasID)}/subcomp`;
   }
 
   /** Repositories that host their own .hic, so we can point at theirs.

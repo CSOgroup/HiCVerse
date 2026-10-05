@@ -14,8 +14,10 @@ from datetime import datetime, timedelta, timezone
 import boto3
 import polars as pl
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
+
+from core.security import require_export_key
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from config import MANIFEST_URL_TTL_SECONDS, MAX_MANIFEST_FILES
@@ -336,7 +338,13 @@ async def download_mcool(atlas_id: str):
         "calls as a bgzipped BED. Same calls the /compartments endpoints serve as "
         "parquet, in the form a genome browser or bedtools will take. Returns 404 if "
         "the Atlas ID is unknown or the file has not been published."
+        "\n\n"
+        "**Embargoed until publication.** Requires an API key; the web UI no longer "
+        "offers the download. The Calder calls are release-2 analysis output rather "
+        "than reprocessed public data, so they are released per sample on publication. "
+        "Cohort summaries remain open at /compartments/rank_profile."
     ),
+    dependencies=[Depends(require_export_key)],
 )
 async def download_subcomp(atlas_id: str):
     if not S3_BUCKET or not S3_ENDPOINT:

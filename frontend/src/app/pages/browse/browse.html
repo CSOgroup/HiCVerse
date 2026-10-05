@@ -323,11 +323,14 @@
                   </ng-template>
                 </span>
 
-                <a
+                <!-- Embargoed until publication: the Calder calls are release-2
+                     analysis output, not reprocessed public data. The column stays so
+                     the data's existence is discoverable; the link does not. -->
+                <span
                   *ngSwitchCase="'subcompDownload'"
-                  [href]="subcompDownloadLink(row)"
-                  class="dl-link"
-                >bed.gz</a>
+                  class="dl-link dl-link--pending"
+                  title="Available on publication — contact us for earlier access"
+                >bed.gz</span>
 
                 <span
                   *ngSwitchCase="'tadDownload'"

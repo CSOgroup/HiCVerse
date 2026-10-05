@@ -19,6 +19,10 @@ def client():
     # Minimal metadata: two samples, the columns the filters/queries touch.
     state.M_main = pl.DataFrame({
         "AtlasID":          ["SCA1", "SCA2"],
+        # Real column, used to build download filenames (routers/files.py
+        # atlas_id_to_entry) — without it any file route raises ColumnNotFound once it
+        # is past the API-key gate.
+        "AtlasEntry":       ["ENCFF1_GM12878_CellLine_Healthy", "GSM2_HeLa_CellLine_Cancer"],
         "ChromAPI_ID":      [0, 1],
         "AtlasCellType":    ["GM12878", "HeLa"],
         "AtlasCellLineage": ["blood", "cervix"],

@@ -154,6 +154,9 @@ Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_sch
 # ---------------------------------------------------------------------------------
 DOCS_HIDDEN_TAGS = {"transposable", "submissions", "updates"}
 DOCS_HIDDEN_PATHS = {
+    # Embargoed until publication. Still served to key holders, so the route stays
+    # tested and re-opening it is a one-line change here rather than a restoration.
+    f"{API_PREFIX}/files/{{atlas_id}}/subcomp",
     f"{API_PREFIX}/metadata/fetch_meta",             # legacy whole-table dump; /metadata is the one
     f"{API_PREFIX}/compartments/chrom",              # whole-chromosome matrix, heavy, UI does not use it
     f"{API_PREFIX}/regions/pixels/neighborhood",     # not yet documented for external use
