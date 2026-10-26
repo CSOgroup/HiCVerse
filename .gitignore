@@ -53,6 +53,7 @@ notes/
 
 # Test
 scripts/loadtest/results
+scripts/benchmarks/results
 
 # hgapi large / generated data (keep code if it's yours)
 hgapi/prod_db/
