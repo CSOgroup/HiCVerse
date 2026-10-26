@@ -58,7 +58,7 @@ RES_BP = {"10kbp": 10_000, "50kbp": 50_000, "100kbp": 100_000}
 # (resolution, region size) — the load-test caps and one below.
 GRID_REGIONS = [("10kbp", 1_000_000), ("10kbp", 2_000_000),
                 ("50kbp", 5_000_000), ("50kbp", 10_000_000)]
-GRID_N = [1, 10, 50, 100, 250]
+GRID_N = [1, 10, 50, 100, 150, 250]
 CHROM = "chr7"
 REGION_START = 50_000_000   # gene-dense, away from centromere and telomeres
 
@@ -196,6 +196,11 @@ def pick_cohort(ctx, n, kind, rng):
     for lin, members in sorted(by.items(), key=lambda kv: -len(kv[1])):
         if len(members) >= n:
             return sorted(sorted(members, key=lambda s: ctx["id_map"][s])[:n])
+    # No single lineage is large enough (locally the biggest is Lymphoid, 157). Fall
+    # back to the n lowest IDs overall: still a contiguous ID run spanning neighbouring
+    # lineages, which is what the contiguous-vs-scattered shard comparison needs.
+    if n <= len(pool):
+        return sorted(sorted(pool, key=lambda s: ctx["id_map"][s])[:n])
     return None
 
 
@@ -285,15 +290,18 @@ def main():
                         # lineage cohorts are deterministic; random ones redrawn per repeat
                         cohort = pick_cohort(ctx, n, kind, rng)
                         if cohort is None:
-                            print(f"  skip {res} n={n} {kind}: no lineage has {n} local samples")
+                            print(f"  skip {res} n={n} {kind}: only {len(ctx['samples'])} local samples")
                             break
-                        cfg = f"{res} {size//1000}kb n={n} {kind} rep={rep}"
+                        label = kind
+                        if kind == "lineage" and len({ctx["lineage"][s] for s in cohort}) > 1:
+                            label = "contiguous"   # lowest-ID run spanning lineages
+                        cfg = f"{res} {size//1000}kb n={n} {label} rep={rep}"
                         results = {}
                         for arm in a.arms:
                             per, nrows, dt, mb, shards = run_isolated(
                                 arm, ctx, cohort, CHROM, start, end, res)
                             results[arm] = per
-                            r = dict(arm=arm, res=res, region_bp=size, n=n, cohort=kind,
+                            r = dict(arm=arm, res=res, region_bp=size, n=n, cohort=label,
                                      repeat=rep, seconds=round(dt, 4), peak_mb=round(mb),
                                      pixels=nrows, raw_total=sum(v[1] for v in per.values()),
                                      shards=shards, samples=";".join(cohort))

@@ -27,7 +27,7 @@ hold.
 
 - 10 kb at 1 and 2 Mb; 50 kb at 5 and 10 Mb (the API's per-resolution region caps and
   one below)
-- N = 1, 10, 50, 100, 250
+- N = 1, 10, 50, 100, 150, 250
 - Cohort kind:
   - *lineage*: the lowest-ID members of the largest lineage. These are contiguous IDs,
     so few shards.
@@ -53,8 +53,11 @@ repeat; `summary_<stamp>.md` holds medians and speed-ups relative to Parquet.
 - **Only samples with both formats on the same local filesystem as the DB are used.**
   On this host the release-1 `.hic` originals resolve to an NFS mount (`/mnt/pdata`).
   Timing straw over the network against local mcools and Parquet would measure the
-  network. That leaves 283 of 1040 samples; the lineage pool is Lymphoid (157 samples,
-  3 shards at 50 kb), so lineage cohorts above 157 are skipped. `--allow-network`
+  network. That leaves 283 of 1040 samples. The lineage pool is Lymphoid (157 samples,
+  3 shards at 50 kb). Above 157 the *lineage* cohort falls back to the N lowest IDs and
+  is labelled `contiguous` — a lowest-ID run spanning neighbouring lineages.
+  At 10 kb: lineage 5 / 6 shards vs random 14 / 22 at N = 100 / 150, but only 17 vs 23
+  at N = 250, because 250 is most of the 283-sample pool and nothing is very scattered. `--allow-network`
   overrides this, but label the result as NFS.
 - **The page cache is not dropped** (that needs root). `first_s` is the first repeat
   (the coldest available) and `median_s` covers the rest. Random cohorts are redrawn per
