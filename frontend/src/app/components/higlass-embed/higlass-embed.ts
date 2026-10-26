@@ -25,11 +25,18 @@ declare var hglib: any;
         </p>
       </div>
     }
-    <div #hgc [style.display]="error() ? 'none' : 'block'"
-         style="width:100%;height:100%;"></div>
+    <div #hgc class="hg-canvas" [style.display]="error() ? 'none' : 'block'"></div>
   `,
   styles: [`
     :host { display: block; width: 100%; height: 100%; }
+    /* HiGlass is light in both site themes (see buildViewconf in higlass-viewer.ts),
+       but it paints only its heatmap: the track strips around it are transparent. On
+       the night page the dark showed through there, and the white boxes HiGlass draws
+       behind every gene name, and the white halo round each coordinate label, turned
+       into white bars and fuzzy text. Painting the canvas white is what makes those
+       boxes and halos invisible, as they are in day mode. Not on :host -- the error
+       box below is styled for the dark page. */
+    .hg-canvas { width: 100%; height: 100%; background: #fff; }
     .hg-error {
       padding: 20px 24px;
       border: 1px solid #7f1d1d;
