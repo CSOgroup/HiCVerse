@@ -51,6 +51,9 @@ frontend/Docker_back
 # Notes
 notes/
 
+# Design sources (logo etc.) — private until published
+design/
+
 # Test
 scripts/loadtest/results
 
