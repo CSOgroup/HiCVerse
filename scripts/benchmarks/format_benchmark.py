@@ -104,16 +104,27 @@ def arm_straw(ctx, samples, chrom, start, end, res):
     return out, rows
 
 
-def arm_parquet(ctx, samples, chrom, start, end, res):
+def _store_query(ctx, samples, chrom, start, end, res):
+    """Shard list, bin bounds and max distance — identical for every engine on the store."""
     ids = [ctx["id_map"][s] for s in samples]
     bins = ctx["bins"][res]
     sel = bins.filter((pl.col("chrom") == chrom) & (pl.col("start") < end)
                       & (pl.col("end") > start))
     bmin, bmax = int(sel["BinID"].min()), int(sel["BinID"].max())
-    max_dist = bmax - bmin
     g = GROUP_SIZE[res]
     paths = sorted({str(ctx["pq_db"] / res / chrom / f"group_{cid // g:03d}.parquet")
                     for cid in ids})
+    return ids, paths, bmin, bmax, bmax - bmin
+
+
+def _per_sample(ctx, samples, rows):
+    """rows: iterable of (ChromAPI_ID, n_pixels, raw_total) -> {AtlasID: (n, total)}."""
+    by_id = {cid: (int(n), int(round(t))) for cid, n, t in rows}
+    return {s: by_id.get(ctx["id_map"][s], (0, 0)) for s in samples}
+
+
+def arm_parquet(ctx, samples, chrom, start, end, res):
+    ids, paths, bmin, bmax, max_dist = _store_query(ctx, samples, chrom, start, end, res)
     # Predicate copied from chromapi/services/region.py::_scan_region_data.
     df = (
         pl.scan_parquet(paths)
@@ -129,14 +140,43 @@ def arm_parquet(ctx, samples, chrom, start, end, res):
     )
     agg = df.group_by("ChromAPI_ID").agg(pl.len().alias("n"),
                                          pl.col("RawCount").sum().alias("t"))
-    by_id = {r["ChromAPI_ID"]: (r["n"], int(round(r["t"]))) for r in agg.iter_rows(named=True)}
-    inv = {ctx["id_map"][s]: s for s in samples}
-    out = {inv[cid]: by_id.get(cid, (0, 0)) for cid in ids}
     ctx["_last_shards"] = len(paths)
-    return out, df.height
+    return _per_sample(ctx, samples, agg.iter_rows()), df.height
 
 
-ARMS = {"cooler": arm_cooler, "straw": arm_straw, "parquet": arm_parquet}
+def arm_duckdb(ctx, samples, chrom, start, end, res):
+    """Same shards, same predicate, different engine.
+
+    If this tracks the Polars arm, the speed comes from the layout (cohort-sharded,
+    distance-sorted row groups), not from a particular query engine.
+    Threads pinned to POLARS_MAX_THREADS so the two engines get equal hardware.
+    """
+    import duckdb
+    ids, paths, bmin, bmax, max_dist = _store_query(ctx, samples, chrom, start, end, res)
+    con = duckdb.connect()
+    con.execute(f"SET threads = {int(os.environ['POLARS_MAX_THREADS'])}")
+    # Materialise the full pixel table, like the other arms, then aggregate for the
+    # equivalence check — aggregating in SQL alone would let DuckDB skip the
+    # materialisation and make it look artificially fast.
+    df = con.execute(
+        """
+        SELECT ChromAPI_ID, RawCount
+        FROM read_parquet(?)
+        WHERE ChromAPI_ID IN (SELECT UNNEST(?::INTEGER[]))
+          AND BinID1 BETWEEN ? AND ? AND BinID2 BETWEEN ? AND ?
+          AND dist <= ? AND RawCount > 0
+        """,
+        [paths, ids, bmin, bmax, bmin, bmax, max_dist],
+    ).arrow()
+    con.close()
+    t = pl.from_arrow(df)
+    agg = t.group_by("ChromAPI_ID").agg(pl.len(), pl.col("RawCount").sum())
+    ctx["_last_shards"] = len(paths)
+    return _per_sample(ctx, samples, agg.iter_rows()), t.height
+
+
+ARMS = {"cooler": arm_cooler, "straw": arm_straw, "parquet": arm_parquet,
+        "duckdb": arm_duckdb}
 
 
 # ── setup ─────────────────────────────────────────────────────────────────────
@@ -255,7 +295,10 @@ def main():
     p.add_argument("--n", type=int, nargs="+", default=GRID_N)
     p.add_argument("--res", nargs="+", default=None, help="restrict to these resolutions")
     p.add_argument("--cohort", nargs="+", default=["lineage", "random"])
-    p.add_argument("--arms", nargs="+", default=list(ARMS))
+    import importlib.util
+    available = [k for k in ARMS if k != "duckdb" or importlib.util.find_spec("duckdb")]
+    p.add_argument("--arms", nargs="+", default=available,
+                   help="default: every arm whose library is installed")
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--allow-network", action="store_true",

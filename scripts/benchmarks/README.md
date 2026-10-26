@@ -7,6 +7,19 @@ Times the same cohort question against the three formats a user could ask it of:
 | `cooler` | per-sample `.mcool` | `cooler` |
 | `straw` | per-sample `.hic` | `hicstraw` |
 | `parquet` | the hicVerse contact DB (`pq_db/{res}/{chrom}/group_NNN.parquet`) | `polars` |
+| `duckdb` | the same shards, same predicate | `duckdb` |
+
+The two store arms are a control. Each format above is read through its **reference
+implementation**, while the store is read through **general-purpose** columnar engines.
+If Polars and DuckDB perform alike, the speed comes from the layout — cohort-sharded,
+distance-sorted row groups — not from the choice of engine. Both are pinned to 4
+threads and materialise the same columns; DuckDB does not get to aggregate in SQL.
+The `duckdb` arm runs only where duckdb is installed (`--arms` defaults to the
+available engines); `hV_pipeline` lacks it, so use a venv layered on top of it:
+
+```bash
+$PY -m venv --system-site-packages venv && venv/bin/pip install duckdb
+```
 
 **The question:** for a cohort of N samples, return every raw intra-chromosomal pixel
 in a square region (chr7, starting at 50 Mb), upper triangle, as one table. This is
