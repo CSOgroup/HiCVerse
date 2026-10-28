@@ -353,15 +353,20 @@ export class VisualizationComponent implements OnInit {
     selectedSampleCount = computed(() =>
 	this.metadata().filter(row => this.matchesMain(row) && this.passesCis(row)).length);
 
-  // Backend cap on samples per group (MAX_GROUP_SAMPLES in chromapi/services/common.py).
-  // Querying past it is a guaranteed error, so the action buttons are disabled instead.
-  readonly PIXEL_QUERY_LIMIT = 600;
+  // Backend cap on samples per query / group (MAX_PIXEL_QUERY_SIZE, the whole atlas by
+  // default), read from /exports/limits; 600 only until that answers. Querying past it is a
+  // guaranteed error, so the action buttons are disabled instead.
+  readonly pixelQueryLimit = signal(600);
 
   // The metadata filter dropdowns are deliberately NOT watched. They parameterise the
   // *next* plot added, so changing one leaves the loaded profiles alone — otherwise
   // building a second comparison group would wipe the first. This matches how the
   // rank-profile and region-compare tools already behave.
   constructor(private http: HttpClient) {
+    this.http.get<{ query?: { max_samples?: number } }>('/api/v1/exports/limits').subscribe({
+      next: (l) => { if (l?.query?.max_samples) this.pixelQueryLimit.set(l.query.max_samples); },
+      error: () => { /* keep the fallback */ },
+    });
     effect(() => {
       const o = this.mainOpts();
       if (this.atlasSampleType() && !o.sampleTypes.includes(this.atlasSampleType())) this.atlasSampleType.set('');

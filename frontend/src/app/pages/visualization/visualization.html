@@ -240,8 +240,8 @@
           <strong>{{ selectedSampleCount() }}</strong>
 	</div>
 
-	<p *ngIf="selectedSampleCount() > PIXEL_QUERY_LIMIT" class="sample-count-warning">
-          Over the {{ PIXEL_QUERY_LIMIT }}-sample query limit — narrow the filters.
+	<p *ngIf="selectedSampleCount() > pixelQueryLimit()" class="sample-count-warning">
+          Over the {{ pixelQueryLimit() }}-sample query limit — narrow the filters.
 	</p>
 
 	<button
@@ -249,7 +249,7 @@
           class="query-button"
           type="button"
           (click)="loadProfile()"
-          [disabled]="loading() || selectedSampleCount() === 0 || selectedSampleCount() > PIXEL_QUERY_LIMIT"
+          [disabled]="loading() || selectedSampleCount() === 0 || selectedSampleCount() > pixelQueryLimit()"
 	  >
           {{ loading() ? 'Loading...' : 'Add profile' }}
 	</button>
@@ -274,7 +274,7 @@
           class="query-button"
           type="button"
           (click)="loadHeatmap()"
-          [disabled]="heatmapLoading() || selectedSampleCount() === 0 || selectedSampleCount() > PIXEL_QUERY_LIMIT"
+          [disabled]="heatmapLoading() || selectedSampleCount() === 0 || selectedSampleCount() > pixelQueryLimit()"
 	  >
           {{ heatmapLoading() ? 'Loading...' : 'Load sample heatmap' }}
 	</button>
@@ -929,7 +929,7 @@
         contributes the same weight to a group median as a deep one — so a few thinly
         sequenced datasets can move a cohort result on their noise alone. This drops
         samples below a chosen cis-contact count before the group is formed, which is
-        also before the {{ PIXEL_QUERY_LIMIT }}-sample cap picks at random.
+        also before the {{ pixelQueryLimit() }}-sample cap picks at random.
       </p>
       <div class="cis-strip__controls">
         <label class="cis-strip__field">
@@ -962,8 +962,8 @@
           <span class="cis-count__fill"
                 [style.width.%]="g.total ? (g.kept / g.total) * 100 : 0"></span>
         </span>
-        <span class="cis-count__note" *ngIf="g.kept > PIXEL_QUERY_LIMIT">
-          capped at {{ PIXEL_QUERY_LIMIT }}
+        <span class="cis-count__note" *ngIf="g.kept > pixelQueryLimit()">
+          capped at {{ pixelQueryLimit() }}
         </span>
         <span class="cis-count__note cis-count__note--warn" *ngIf="g.kept === 0 && g.total > 0">
           nothing left to query

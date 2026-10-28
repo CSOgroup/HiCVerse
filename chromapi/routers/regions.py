@@ -5,7 +5,7 @@ from typing import Union, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 
-from core.limits import light_semaphore, heavy_semaphore, run_guarded
+from core.limits import light_semaphore, region_guard, run_guarded
 from core.cache import cached_json, make_key
 from core.errors import internal_error
 from core.security import require_read_key
@@ -60,9 +60,10 @@ async def region_query(
         })
 
         async def _compute():
-            # Cache is checked first (in cached_json), so a hit never takes a heavy slot.
+            # Cache is checked first (in cached_json), so a hit never takes a slot; small
+            # queries (few samples, small window) take a light slot instead of a heavy one.
             result = await run_guarded(
-                heavy_semaphore,
+                region_guard(len(params["samples"]), params["start"], params["end"], resolution),
                 query_region_contacts,
                 chrom,
                 params["start"],
@@ -151,11 +152,11 @@ async def compare_groups(
             if not samples_b:
                 raise HTTPException(404, "Group B matched no samples")
 
-            # Heavy: two full region aggregations. Guarded so excess concurrent load is
-            # shed with 503 rather than queued — measured throughput is flat past 2
-            # concurrent while p95 degrades ~7x (see scripts/loadtest/).
+            # Two region aggregations, tiered by their combined cost: heavy for real cohorts
+            # (throughput is flat past 2 concurrent, p95 degrades ~7x; scripts/loadtest/),
+            # light for a handful of samples over a small window.
             df_a, df_b = await run_guarded(
-                heavy_semaphore,
+                region_guard(len(samples_a) + len(samples_b), start, end, resolution),
                 lambda: (
                     aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
                     aggregate_region_contacts(chrom, start, end, samples_b, resolution, value_col),

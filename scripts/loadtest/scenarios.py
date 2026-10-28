@@ -4,9 +4,9 @@ Parameter grids for the chromAPI load test.
 Cohort filters are derived from the *live* /api/v1/metadata response rather than
 hardcoded, so the harness stays valid as the atlas grows (794 -> ~1050).
 
-Region sweeps straddle MAX_REGION_SIZE_BY_RESOLUTION (200 bins per resolution)
-and cohort sweeps straddle MAX_GROUP_SAMPLES (600), so we measure behaviour on
-both sides of the caps in chromapi/config.py and services/common.py.
+Region sweeps straddle MAX_REGION_SIZE_BY_RESOLUTION (200 bins per resolution).
+Cohort sweeps run up to ~1,000 samples: MAX_GROUP_SAMPLES now defaults to the whole
+atlas (config.MAX_PIXEL_QUERY_SIZE), so whole-atlas groups are a real request.
 """
 from __future__ import annotations
 
@@ -22,12 +22,14 @@ REGION_SWEEP_BP: dict[str, list[int]] = {
     "100kbp": [2_000_000, 5_000_000, 10_000_000, 20_000_000],
 }
 
-COHORT_TARGETS = [5, 25, 100, 300, 600]
+COHORT_TARGETS = [5, 25, 100, 300, 600, 1000]
 
 # Metadata fields usable as single-field cohort filters.
 COHORT_FIELDS = ["AtlasCellLineage", "DiseaseType", "AtlasSampleType", "AtlasTissue"]
 
-MAX_GROUP_SAMPLES = 600  # mirrors chromapi/services/common.py
+# Mirrors chromapi MAX_GROUP_SAMPLES; None = whole atlas (the default since it follows
+# ATLAS_SIZE). Set it if the server runs with MAX_PIXEL_QUERY_SIZE overridden.
+MAX_GROUP_SAMPLES: int | None = None
 
 DEFAULT_CHROM = "chr1"
 DEFAULT_REGION_START = 10_000_000
@@ -67,7 +69,7 @@ def build_cohorts(rows: list[dict], targets: list[int] | None = None) -> list[di
             "filters": filters,
             "n": n,
             # what the server will actually scan, after the cap
-            "n_effective": min(n, MAX_GROUP_SAMPLES),
+            "n_effective": n if MAX_GROUP_SAMPLES is None else min(n, MAX_GROUP_SAMPLES),
             "target": target,
         }
 
