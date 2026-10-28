@@ -269,12 +269,18 @@
 	  <span class="demo-row__hint" *ngIf="demoLoading()">loading…</span>
 	</span>
 
+	<p *ngIf="promoterView() === 'heatmap' && heatmapTooLarge() && selectedSampleCount() <= pixelQueryLimit()"
+	   class="sample-count-warning">
+          The heatmap shows at most {{ heatmapMaxSamples() }} samples at bin distance
+          {{ maxBinDistance() }} — narrow the filters or lower the bin distance.
+	</p>
+
 	<button
           *ngIf="promoterView() === 'heatmap'"
           class="query-button"
           type="button"
           (click)="loadHeatmap()"
-          [disabled]="heatmapLoading() || selectedSampleCount() === 0 || selectedSampleCount() > pixelQueryLimit()"
+          [disabled]="heatmapLoading() || selectedSampleCount() === 0 || selectedSampleCount() > pixelQueryLimit() || heatmapTooLarge()"
 	  >
           {{ heatmapLoading() ? 'Loading...' : 'Load sample heatmap' }}
 	</button>

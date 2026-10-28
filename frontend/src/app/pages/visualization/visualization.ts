@@ -358,14 +358,27 @@ export class VisualizationComponent implements OnInit {
   // guaranteed error, so the action buttons are disabled instead.
   readonly pixelQueryLimit = signal(600);
 
+  // The sample heatmap's own, tighter cap: samples x (2 * bin distance + 1) cells
+  // (MAX_HEATMAP_CELLS), also from /exports/limits. At the default distance of 100 it
+  // allows 298 samples, so gating the button on pixelQueryLimit alone left it enabled for
+  // selections the backend always rejects with 400.
+  readonly heatmapMaxCells = signal(60_000);
+  readonly heatmapMaxSamples = computed(() =>
+    Math.floor(this.heatmapMaxCells() / (2 * Number(this.maxBinDistance()) + 1)));
+  readonly heatmapTooLarge = computed(() => this.selectedSampleCount() > this.heatmapMaxSamples());
+
   // The metadata filter dropdowns are deliberately NOT watched. They parameterise the
   // *next* plot added, so changing one leaves the loaded profiles alone — otherwise
   // building a second comparison group would wipe the first. This matches how the
   // rank-profile and region-compare tools already behave.
   constructor(private http: HttpClient) {
-    this.http.get<{ query?: { max_samples?: number } }>('/api/v1/exports/limits').subscribe({
-      next: (l) => { if (l?.query?.max_samples) this.pixelQueryLimit.set(l.query.max_samples); },
-      error: () => { /* keep the fallback */ },
+    this.http.get<{ query?: { max_samples?: number }; heatmap?: { max_cells?: number } }>(
+      '/api/v1/exports/limits').subscribe({
+      next: (l) => {
+        if (l?.query?.max_samples) this.pixelQueryLimit.set(l.query.max_samples);
+        if (l?.heatmap?.max_cells) this.heatmapMaxCells.set(l.heatmap.max_cells);
+      },
+      error: () => { /* keep the fallbacks */ },
     });
     effect(() => {
       const o = this.mainOpts();

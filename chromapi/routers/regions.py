@@ -133,6 +133,10 @@ async def compare_groups(
                   DiseaseType_A, CancerType_A, AtlasSampleType_A],
             "B": [AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
                   DiseaseType_B, CancerType_B, AtlasSampleType_B],
+            # It decides which samples enter each group, so it is part of the answer. Left
+            # out, a request with a depth floor and one without shared a cache entry and
+            # the second got the first's groups -- wrong counts and matrices, no error.
+            "min_cis_contacts": min_cis_contacts,
         })
 
         async def _compute():
