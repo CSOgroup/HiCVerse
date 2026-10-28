@@ -128,9 +128,13 @@ def test_export_limits_reports_all_caps(client):
     res = client.get("/api/v1/exports/limits")
     assert res.status_code == 200
     body = res.json()
-    assert set(body) == {"chromosome", "pixel_export", "query"}
+    assert set(body) == {"chromosome", "pixel_export", "query", "heatmap"}
     assert body["pixel_export"]["10kbp"] == 200
     assert body["query"]["max_samples"] >= 1
+    # The visualization page gates "Load sample heatmap" on this; it must be the cap the
+    # heatmap endpoint enforces, not a copy that can drift.
+    from config import MAX_HEATMAP_CELLS
+    assert body["heatmap"]["max_cells"] == MAX_HEATMAP_CELLS
 
 
 def test_chromosome_export_rejects_bad_resolution(client):

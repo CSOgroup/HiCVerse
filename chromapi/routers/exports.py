@@ -16,7 +16,8 @@ from worker import celery_app
 from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
 from core.security import require_export_key
-from config import JOBS_DIR, CHR_EXPORT_LIMITS, MAX_PIXEL_QUERY_SIZE, PIXEL_EXPORT_LIMITS
+from config import (JOBS_DIR, CHR_EXPORT_LIMITS, MAX_HEATMAP_CELLS, MAX_PIXEL_QUERY_SIZE,
+                    PIXEL_EXPORT_LIMITS)
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,9 @@ def export_limits():
         "pixel_export": PIXEL_EXPORT_LIMITS,  # {resolution: max samples}
         # Samples per interactive query / comparison group (the frontend disables buttons past it).
         "query": {"max_samples": MAX_PIXEL_QUERY_SIZE},
+        # The promoter heatmap's own, tighter bound: samples x (2 * max_bin_distance + 1).
+        # At the default distance of 100 that is 298 samples, far below the query cap.
+        "heatmap": {"max_cells": MAX_HEATMAP_CELLS},
     }
 
 
