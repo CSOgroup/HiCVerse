@@ -54,6 +54,9 @@ notes/
 # Design sources (logo etc.) — private until published
 design/
 
+# Secrets
+secrets
+
 # Test
 scripts/loadtest/results
 
