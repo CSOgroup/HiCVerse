@@ -4,44 +4,103 @@
 
 * Overview
 
-*hicVerse* is a large-scale platform for the harmonization, storage, querying, and analysis of Hi-C data.
+*hicVerse* is a cohort-scale platform for the harmonization, storage, querying and
+visualization of Hi-C data.
 
-It integrates ~1000 publicly available Hi-C datasets from ENCODE, 4DN, and NCBI, standardized to a common genome build (hg38) and unified schema. 
+It integrates *1,040* publicly available Hi-C datasets from ENCODE, 4DN and NCBI (GEO),
+reprocessed to one genome build (hg38) under a single metadata schema. Live at
+[[https://hicverse.unil.ch]]; interactive API documentation at
+[[https://hicverse.unil.ch/api/docs]].
 
 ---
 
 * Highlights
 
-** Data Harmonization
-- Integration of datasets from multiple public consortia
-- Standardized genome assembly (hg38)
-- Unified chromosome naming (autosomes + chrX, chrY)
-- Multi-format support: *.hic*, *.mcool*
-- Novel *.parquet* architecture for fastAPI
+** Data harmonization
+- Datasets from multiple public consortia, curated into one master metadata table
+  (cell lineage, cell type, tissue, disease, source).
+- One genome build (hg38) and one chromosome naming scheme.
+- The query database covers *chr1–22 and chrX*; chrY and chrM stay in the
+  =.mcool=/=.hic= files but are excluded from the derived stores.
+- Every sample as =.mcool= and =.hic= for visualization and download, and as sharded
+  *Parquet* for cohort-scale queries.
 
-** chromAPI (Query Engine)
-- FastAPI-based backend for cohort-scale Hi-C queries
-- Parquet-based storage for efficient columnar access
-- Supports:
-  - region queries
-  - loop annotation
-  - promoter-centric queries 
-- Scales across hundreds to thousands of Hi-C maps
+** chromAPI (query engine)
+- FastAPI backend with Polars over Parquet, read from S3 or local disk.
+- Contacts are sharded by sample group and chromosome, so a query loads only the shards
+  it needs.
+- Queries: genomic regions, group comparisons (A vs B), promoter-centric contact
+  profiles, loop annotation, compartment rank profiles, metadata filtering.
+- Exports: pixels, regions and whole chromosomes as Parquet, with chromosome coordinates;
+  downloads of the original =.mcool= files.
+- Guarded for a shared deployment: concurrency limits with a short wait queue,
+  per-client rate limiting, and API keys for heavy exports.
 
-** Web Platform
-- Angular-based frontend
-- Metadata exploration and dataset browsing
-- Direct file download
-- Integration with HiGlass for interactive visualization
+** Web platform
+- Angular frontend: *Collection* (browse and filter the atlas), *Visualize* (region,
+  promoter and compartment views across sample groups), *HiGlass* contact-map viewer,
+  *IGV* view, and *Query & Export*.
+- Per-sample file downloads and bulk download manifests.
+- Day and night themes.
 
 ---
 
-* Data Model
+* Data model
 
-hicVerse combines multiple representations of Hi-C data:
+| Representation       | Used for                                    |
+|----------------------+---------------------------------------------|
+| =.mcool= / =.hic=    | visualization (HiGlass, IGV) and download   |
+| Parquet (sharded)    | cohort-scale analytical queries (chromAPI)  |
+| master metadata CSV  | sample annotation, filtering, grouping      |
 
-- *.hic* / *.mcool*: visualization and matrix access
-- *parquet*: scalable analytical queries
+Sample identifiers, the metadata layout, contact sharding and where the backend reads
+from are described in [[file:docs/data-conventions.md][docs/data-conventions.md]].
+
+---
+
+* Architecture
+
+Docker Compose behind Traefik:
+
+| Service         | Role                                                       |
+|-----------------+------------------------------------------------------------|
+| =traefik=       | reverse proxy: =/api= → chromapi, =/hg= → HiGlass, =/= → frontend |
+| =frontend=      | compiled Angular SPA (nginx)                               |
+| =chromapi=      | FastAPI query engine                                       |
+| =celery-worker= | asynchronous export jobs                                   |
+| =redis=         | Celery broker                                              |
+| =redis-cache=   | response cache and rate-limit counters                     |
+| =higlass-api=   | HiGlass tile server                                        |
+| monitoring      | Prometheus, Grafana, exporters, cAdvisor (opt-in profile)  |
+
+A map of how the pieces connect: [[file:docs/stack-map.html][docs/stack-map.html]].
+
+** Repository layout
+- =chromapi/= — backend: =routers/= (HTTP), =services/= (query logic), =core/=
+  (limits, access log, security), =tests/=
+- =frontend/= — Angular app
+- =hgapi/= — HiGlass server (Django)
+- =traefik/=, =monitoring/= — proxy and observability config
+- =scripts/= — operations, AWS/S3 and load-test scripts
+- =docs/= — data conventions and stack map
+
+---
+
+* Running locally
+
+Needs Docker, and a =.env.dev= with paths, S3 settings and secrets — not in the repo;
+=docker-compose.yml= documents every variable it reads.
+
+#+begin_src bash
+docker compose --env-file .env.dev up --build        # full stack on :8080
+
+# or the pieces on their own
+cd chromapi && uvicorn main:app --port 12000 --reload # backend (needs DATA_ROOT etc.)
+cd frontend && npm start                              # frontend on :4200
+#+end_src
+
+Tests: =pytest= in =chromapi/=, =npm test= in =frontend/=. CI runs the backend, frontend
+and HiGlass builds on every pull request that touches them.
 
 ---
 
@@ -54,13 +113,13 @@ hicVerse addresses key challenges in large-scale 3D genomics:
 - slow cohort-scale queries
 - limited integration between analysis and visualization
 
-By combining data engineering principles with genomics workflows, hicVerse enables scalable and reproducible exploration of chromatin architecture.
+By combining data-engineering principles with genomics workflows, hicVerse enables
+scalable and reproducible exploration of chromatin architecture.
 
 ---
 
 * Author
 
-Karol Piera  
-PhD Candidate, University of Lausanne (UNIL)
+Karol Piera Ph.D. — University of Lausanne (UNIL)
 
 ---
