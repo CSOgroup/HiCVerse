@@ -185,19 +185,35 @@ API_READ_RATE_LIMIT = int(os.environ.get("API_READ_RATE_LIMIT") or "120")
 # exempts same-origin browser traffic so the frontend needs no key; empty = same-Host only.
 TRUSTED_ORIGINS = os.environ.get("TRUSTED_ORIGINS") or ""
 
+# Number of samples in the atlas, counted from the master table so caps that mean "all
+# samples" follow the release (794 in release 1, 1,040 in release 2) instead of going stale.
+# ATLAS_SIZE overrides; the fallback only applies if the table is missing at import time.
+def _count_atlas_samples(path: Path, fallback: int = 1040) -> int:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return max(sum(1 for line in fh if line.strip()) - 1, 1)   # minus the header
+    except OSError:
+        return fallback
+
+
+ATLAS_SIZE = int(os.environ.get("ATLAS_SIZE") or _count_atlas_samples(META_MASTER))
+
 # Per-resolution sample caps for metadata-selected pixel/loop exports. Pixel export is
 # region-bounded, so coarser resolutions (fewer bins over a given span → far fewer contacts)
 # are much cheaper and can be lenient; finer resolutions are heavier, so capped tighter.
 # Each is env-overridable.
 PIXEL_EXPORT_LIMITS = {
-    "100kbp": int(os.environ.get("PIXEL_EXPORT_LIMIT_100KBP") or "794"),   # lenient — all samples
+    "100kbp": int(os.environ.get("PIXEL_EXPORT_LIMIT_100KBP") or ATLAS_SIZE),   # lenient — all samples
     "50kbp":  int(os.environ.get("PIXEL_EXPORT_LIMIT_50KBP")  or "400"),
     "10kbp":  int(os.environ.get("PIXEL_EXPORT_LIMIT_10KBP")  or "200"),
 }
 # Fallback ceiling if a resolution isn't in the map (also the frontend's pre-load default).
 MAX_PIXEL_EXPORT_SAMPLES = int(os.environ.get("MAX_PIXEL_EXPORT_SAMPLES") or str(max(PIXEL_EXPORT_LIMITS.values())))
 
-MAX_PIXEL_QUERY_SIZE = 600
+# Samples per interactive query or comparison group (and per pixel request). Defaults to the
+# whole atlas: a single query scales gently with group size (p95 2.8 s at 5 samples, 3.9 s at
+# 426; scripts/loadtest/), and concurrency is bounded by the guards in core/limits.py instead.
+MAX_PIXEL_QUERY_SIZE = int(os.environ.get("MAX_PIXEL_QUERY_SIZE") or ATLAS_SIZE)
 MAX_REGION_SIZE = 50_000_000
 
 # Upload ceiling for the BEDPE loop list (/exports/pixels/loops). No other layer bounds
@@ -261,7 +277,7 @@ BIN_TABLES_PATHS = {
 }
 
 CHR_EXPORT_LIMITS = {
-    "100kbp": 794,
+    "100kbp": int(os.environ.get("CHR_EXPORT_LIMIT_100KBP") or ATLAS_SIZE),   # all samples
     "50kbp": 250,
     "10kbp": 50,
 }

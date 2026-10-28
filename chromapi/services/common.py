@@ -6,10 +6,11 @@ from typing import Any, Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import EXCLUDED_CHROMOSOMES, QUERY_CHROMOSOMES
+from config import EXCLUDED_CHROMOSOMES, MAX_PIXEL_QUERY_SIZE, QUERY_CHROMOSOMES
 from state import state
 
-MAX_GROUP_SAMPLES = 600
+# Same cap as a pixel query: the whole atlas by default (config.MAX_PIXEL_QUERY_SIZE).
+MAX_GROUP_SAMPLES = MAX_PIXEL_QUERY_SIZE
 
 
 def filter_group_samples(

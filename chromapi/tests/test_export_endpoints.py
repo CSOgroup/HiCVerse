@@ -123,13 +123,14 @@ def test_download_unknown_job_is_404(client):
 
 # ── Chromosome export ───────────────────────────────────────────────────────
 
-def test_export_limits_reports_both_caps(client):
-    """The UI reads this to keep its picker in step with what the backend accepts."""
+def test_export_limits_reports_all_caps(client):
+    """The UI reads this to keep its pickers and buttons in step with what the backend accepts."""
     res = client.get("/api/v1/exports/limits")
     assert res.status_code == 200
     body = res.json()
-    assert set(body) == {"chromosome", "pixel_export"}
+    assert set(body) == {"chromosome", "pixel_export", "query"}
     assert body["pixel_export"]["10kbp"] == 200
+    assert body["query"]["max_samples"] >= 1
 
 
 def test_chromosome_export_rejects_bad_resolution(client):
