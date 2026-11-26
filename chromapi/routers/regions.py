@@ -89,6 +89,14 @@ async def region_query(
         raise internal_error(e, "regionSlice")
 
 
+def _group_counts(stats: dict) -> dict:
+    """n_samples is the group the medians were taken over: the requested samples minus those
+    not balanced on this chromosome. It used to be len(requested), which the medians did
+    not use; n_requested / n_unbalanced say how it shrank."""
+    return {"n_samples": stats["n_group"], "n_requested": stats["n_requested"],
+            "n_unbalanced": stats["n_unbalanced"]}
+
+
 @router.get(
     "/compare_groups",
     response_model=RegionCompareResponse,
@@ -159,7 +167,7 @@ async def compare_groups(
             # Two region aggregations, tiered by their combined cost: heavy for real cohorts
             # (throughput is flat past 2 concurrent, p95 degrades ~7x; scripts/loadtest/),
             # light for a handful of samples over a small window.
-            df_a, df_b = await run_guarded(
+            (df_a, stats_a), (df_b, stats_b) = await run_guarded(
                 region_guard(len(samples_a) + len(samples_b), start, end, resolution),
                 lambda: (
                     aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
@@ -178,7 +186,7 @@ async def compare_groups(
                         tissue=AtlasTissue_A, disease=DiseaseType_A,
                         cancer=CancerType_A, sample_type=AtlasSampleType_A,
                     ),
-                    "n_samples": len(samples_a),
+                    **_group_counts(stats_a),
                     "filters": {
                         "AtlasCellLineage": AtlasCellLineage_A,
                         "AtlasCellType": AtlasCellType_A,
@@ -195,7 +203,7 @@ async def compare_groups(
                         tissue=AtlasTissue_B, disease=DiseaseType_B,
                         cancer=CancerType_B, sample_type=AtlasSampleType_B,
                     ),
-                    "n_samples": len(samples_b),
+                    **_group_counts(stats_b),
                     "filters": {
                         "AtlasCellLineage": AtlasCellLineage_B,
                         "AtlasCellType": AtlasCellType_B,

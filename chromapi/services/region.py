@@ -324,7 +324,11 @@ def query_region_contacts(
     resolution: Literal["10kbp", "50kbp", "100kbp"] = "10kbp",
     format: Literal["long", "wide"] = "long",
     value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "RawCount",
+    clean: bool = True,
 ) -> pl.DataFrame:
+    """clean=False keeps null/NaN values as they are stored instead of filling them with 0.
+    The aggregation needs that: a null KR_OE marks a chromosome that was not balanced,
+    which is not the same as zero contacts."""
 
     # strict_size + max_samples: this is the public /regionSlice path, and both caps were
     # missing here while every comparable endpoint applied them. strict_size picks
@@ -378,7 +382,8 @@ def query_region_contacts(
     if df.is_empty():
         return df
 
-    df = _clean_numeric(df)
+    if clean:
+        df = _clean_numeric(df)
     df = _annotate_region(df, resolution)
 
     if format == "long":
@@ -437,81 +442,93 @@ def aggregate_region_contacts(
     samples: list[str],
     resolution: Literal["10kbp", "50kbp", "100kbp"] = "50kbp",
     value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "KR_OE",
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, dict]:
     """Aggregate contacts for a region across samples: the median per bin pair over the
     whole group, with a pixel a sample did not store counted as zero contacts.
 
-    Hi-C is stored sparse: a pixel with no contacts has no row. This used to take the median
-    only over the rows present (`value > 0`), i.e. over the samples that happened to see a
-    contact there. Near the diagonal nearly every sample does and it made no difference; at
-    long range at 10 kb it did. Measured on 50 samples, chr1 10 kb: +27% at 200-500 kb,
-    +117% at 0.5-1 Mb, and at 1-2 Mb a median of 1.29 where 33 of the 50 samples had no
-    contact at all (true median 0). At 100 kb nearly every sample observes every pixel and
-    the two agree to within 2.5% out to 10 Mb. In a group comparison the bias also differs
-    with sequencing depth, so it could show as an A-vs-B difference.
+    Returns (per-pixel frame, group stats). The stats say which group the medians were
+    taken over: {"n_requested", "n_unbalanced", "n_group"}.
 
-    The group is the samples with at least one non-null value in this window. A null is not
-    a zero: it means the sample was not balanced on this chromosome (KR fails silently on
-    whole chromosomes for some release-2 samples), so such a sample is left out rather than
-    counted as zeros, which would bias the other way.
+    Hi-C is stored sparse: a pixel with no contacts has no row. The median used to be taken
+    only over the rows present, i.e. over the samples that happened to see a contact there.
+    Near the diagonal nearly every sample does; at long range at 10 kb it is badly biased.
+    Measured on 50 samples, chr1 10 kb: +27% at 200-500 kb, +117% at 0.5-1 Mb, and at
+    1-2 Mb a median of 1.29 where 33 of the 50 samples had no contact (true median 0). In a
+    group comparison the bias also differs with sequencing depth, so it could show as an
+    A-vs-B difference.
+
+    The group is every *requested* sample, minus those not balanced on this chromosome --
+    rows present but every value null/NaN (KR fails silently on whole chromosomes for some
+    release-2 samples). A requested sample with no rows in the window stays in: it saw
+    nothing here, which is zero. A single null pixel in an otherwise balanced sample only
+    removes that sample from that pixel's denominator. Nulls reach this function only
+    because it asks query_region_contacts for clean=False; the default path fills them with
+    0, which is what an earlier version of this function silently received.
+
+    n_samples / n_contacts per pixel count the samples that observed a contact (value > 0).
+    `median` is linear and may be 0; `log2_median` is null when the median is 0.
     """
-    _validate_region(chrom, start, end, resolution, samples, strict_size=True)
+    requested, _ = _validate_region(chrom, start, end, resolution, samples, strict_size=True)
+    requested = list(dict.fromkeys(requested))
+    stats = {"n_requested": len(requested), "n_unbalanced": 0, "n_group": len(requested)}
+
     df = query_region_contacts(
         chrom=chrom,
         start=start,
         end=end,
-        samples=samples,
+        samples=requested,
         resolution=resolution,
         format="long",
         value_col=value_col,
+        clean=False,
     )
 
     if df.is_empty():
-        return pl.DataFrame()
+        return pl.DataFrame(), stats
 
-    usable = df.filter(pl.col(value_col).is_not_null())
-    n_group = usable.select(pl.col("AtlasID").n_unique()).item()
+    v = pl.col(value_col).cast(pl.Float64)
+    df = (df.filter(pl.col("AtlasID").is_in(requested))   # the group is what was asked for
+            .with_columns(_v=pl.when(v.is_nan()).then(None).otherwise(v)))
+
+    usable = df.group_by("AtlasID").agg(pl.col("_v").is_not_null().any().alias("ok"))
+    unbalanced = usable.filter(~pl.col("ok"))["AtlasID"].to_list()
+    n_group = len(requested) - len(set(unbalanced) & set(requested))
+    stats.update(n_unbalanced=len(requested) - n_group, n_group=n_group)
     if n_group == 0:
-        return pl.DataFrame()
+        return pl.DataFrame(), stats
 
-    # The median of the full group sits at sorted positions lo and hi (equal when n_group
-    # is odd). A pixel's group is its observed values plus (n_group - n_observed) zeros,
-    # and the zeros sort first, so position p is 0 while p < zeros and otherwise the
-    # (p - zeros)-th observed value in ascending order. No per-pixel Python.
-    lo, hi = (n_group - 1) // 2, n_group // 2
-    zeros = pl.lit(n_group) - pl.col("_vals").list.len()
-
-    def _at(pos: int) -> pl.Expr:
-        # Polars evaluates both branches for every row; where the median lands among the
-        # zeros the index is negative and unused, so it must yield null instead of raising.
-        return (pl.when(pl.lit(pos) < zeros)
-                .then(pl.lit(0.0))
-                .otherwise(pl.col("_vals").list.get(pl.lit(pos) - zeros, null_on_oob=True)
-                           .cast(pl.Float64)))
-
-    return (
-        usable
-        # Grouped on the BinIDs and chromosomes as well as the coordinates. The rows are
-        # one bin pair each, and they were carrying start/end only: no chrom (so a row
-        # could not say which chromosome it was on — the caller had to read it off the
-        # envelope) and no BinID (so the aggregate could not be joined to a per-sample
-        # slice or an export of the same region). Both are constant within a group, so
-        # grouping by them changes no row and no value.
+    observed = pl.col("_v") > 0
+    # Grouped on the BinIDs and chromosomes as well as the coordinates. The rows are one bin
+    # pair each, and they were carrying start/end only: no chrom (so a row could not say
+    # which chromosome it was on) and no BinID (so the aggregate could not be joined to a
+    # per-sample slice or an export of the same region). Both are constant within a group,
+    # so grouping by them changes no row and no value.
+    out = (
+        df.filter(~pl.col("AtlasID").is_in(unbalanced))
         .group_by(["BinID1", "BinID2", "chrom1", "chrom2",
                    "start1", "end1", "start2", "end2", "dist"])
         .agg([
-            pl.col(value_col).sort().alias("_vals"),
-            pl.col(value_col).count().alias("n_contacts"),
-            pl.col("AtlasID").n_unique().alias("n_samples"),   # samples observing the pixel
+            pl.col("_v").filter(observed).alias("_vals"),
+            pl.col("_v").is_null().sum().alias("_nulls"),
+            observed.sum().cast(pl.UInt32).alias("n_contacts"),
+            pl.col("AtlasID").filter(observed).n_unique().cast(pl.UInt32).alias("n_samples"),
         ])
-        .with_columns(((_at(lo) + _at(hi)) / 2).alias("median_value"))
-        .drop("_vals")
-        .with_columns([
-            pl.when(pl.col("median_value").is_not_null() & (pl.col("median_value") > 0))
-            .then(pl.col("median_value").log(base=2))
+        # The pixel's group: everyone balanced, minus samples with a null at this pixel.
+        # Its values: what was observed, padded with zeros for everyone else.
+        .with_columns(_n=pl.lit(n_group, dtype=pl.Int64) - pl.col("_nulls").cast(pl.Int64))
+        .with_columns(
+            pl.concat_list([
+                pl.col("_vals"),
+                pl.lit(0.0).repeat_by((pl.col("_n") - pl.col("_vals").list.len()).clip(0)),
+            ]).list.median().alias("median")
+        )
+        .with_columns(
+            pl.when(pl.col("median") > 0)
+            .then(pl.col("median").log(base=2))
             .otherwise(None)
             .alias("log2_median")
-        ])
-        .drop("median_value")
+        )
+        .drop("_vals", "_nulls", "_n")
         .sort("dist")
     )
+    return out, stats

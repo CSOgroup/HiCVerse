@@ -1,9 +1,9 @@
 """aggregate_region_contacts: median over the whole group, absent pixels as zero.
 
-Hi-C is stored sparse, so a sample with no contact at a pixel has no row there. The median
-used to be taken over the rows present only -- over the samples that happened to see a
-contact -- which at 10 kb long range reported contact where most samples had none. A null
-value is different: the sample was not balanced on this chromosome, so it leaves the group.
+Mocked at the shard scan, NOT at query_region_contacts: the earlier version of these tests
+replaced query_region_contacts and so skipped _clean_numeric, which fills null KR_OE with
+0.0. The tests passed while production counted unbalanced samples as zeros. Everything
+between the scan and the aggregate now runs for real.
 """
 import math
 
@@ -12,71 +12,114 @@ import pytest
 
 import services.region as region
 
-PIXELS = {  # (BinID1, BinID2) -> {sample: value}; a missing sample = no row = 0 contacts
-    (0, 0): {"S1": 1.0, "S2": 2.0, "S3": 3.0, "S4": 4.0},
-    (0, 5): {"S1": 4.0, "S2": 8.0},
-    (0, 9): {"S1": 10.0},
-}
-UNBALANCED = "S5"   # rows present, every value null
+IDS = {"S1": 1, "S2": 2, "S3": 3, "S4": 4, "S5": 5, "S6": 6}
+NAN = float("nan")
 
 
-def _frame(pixels, unbalanced=None):
-    rows = []
-    for (b1, b2), vals in pixels.items():
-        for sample, v in vals.items():
-            rows.append((b1, b2, sample, v))
-        if unbalanced:
-            rows.append((b1, b2, unbalanced, None))
-    return pl.DataFrame(
-        {"BinID1": [r[0] for r in rows], "BinID2": [r[1] for r in rows],
-         "AtlasID": [r[2] for r in rows], "KR_OE": [r[3] for r in rows]},
-        schema_overrides={"KR_OE": pl.Float32},
-    ).with_columns(
-        chrom1=pl.lit("chr1"), chrom2=pl.lit("chr1"),
-        start1=pl.col("BinID1") * 10_000, end1=pl.col("BinID1") * 10_000 + 10_000,
-        start2=pl.col("BinID2") * 10_000, end2=pl.col("BinID2") * 10_000 + 10_000,
-        dist=pl.col("BinID2") - pl.col("BinID1"),
-    )
+def _scan(rows):
+    """rows: (BinID1, BinID2, sample, KR_OE) -> the frame _scan_region_data would yield."""
+    return pl.DataFrame({
+        "BinID1": [r[0] for r in rows], "BinID2": [r[1] for r in rows],
+        "dist": [r[1] - r[0] for r in rows], "band_id": [0] * len(rows),
+        "band_bucket": [0] * len(rows),
+        "RawCount": [None if r[3] is None or r[3] != r[3] else int(r[3] * 10) for r in rows],
+        "BalancedCount": [r[3] for r in rows], "KR_OE": [r[3] for r in rows],
+        "ChromAPI_ID": [IDS[r[2]] for r in rows],
+    }, schema_overrides={"KR_OE": pl.Float32, "BalancedCount": pl.Float32,
+                         "RawCount": pl.Int32, "BinID1": pl.Int32, "BinID2": pl.Int32,
+                         "dist": pl.Int32, "ChromAPI_ID": pl.Int32})
 
 
 @pytest.fixture
 def aggregate(monkeypatch):
-    def run(frame):
-        monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: None)
-        monkeypatch.setattr(region, "query_region_contacts", lambda **kw: frame)
-        out = region.aggregate_region_contacts("chr1", 0, 100_000, ["S1"], "10kbp", "KR_OE")
-        return {(r["BinID1"], r["BinID2"]): r for r in out.to_dicts()}
+    bins = pl.DataFrame({"BinID": list(range(20)), "chrom": ["chr1"] * 20,
+                         "start": [i * 10_000 for i in range(20)],
+                         "end": [i * 10_000 + 10_000 for i in range(20)]})
+    meta = pl.DataFrame({"ChromAPI_ID": list(IDS.values()), "AtlasID": list(IDS),
+                         "AtlasCellLineage": ["x"] * len(IDS)})
+
+    def run(rows, samples):
+        monkeypatch.setattr(region, "_validate_region",
+                            lambda *a, **kw: (list(samples), [IDS[s] for s in samples]))
+        monkeypatch.setattr(region, "get_region_bin_bounds", lambda **kw: (0, 19))
+        monkeypatch.setattr(region, "get_region_max_dist_and_band", lambda a, b: (19, 1))
+        monkeypatch.setattr(region, "get_group_files", lambda **kw: ["shard"])
+        monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(rows).lazy())
+        monkeypatch.setattr(region, "get_bin_table", lambda res: bins)
+        monkeypatch.setattr(region, "get_meta_small", lambda: meta)
+        df, stats = region.aggregate_region_contacts("chr1", 0, 200_000, list(samples),
+                                                     "10kbp", "KR_OE")
+        return {(r["BinID1"], r["BinID2"]): r for r in df.to_dicts()}, stats
     return run
 
 
-def _log2(v):
-    return None if v <= 0 else math.log2(v)
+BASE = [  # S1-S4 balanced; S4 stores nothing in this window except (0,0)
+    (0, 0, "S1", 1.0), (0, 0, "S2", 2.0), (0, 0, "S3", 3.0), (0, 0, "S4", 4.0),
+    (0, 5, "S1", 4.0), (0, 5, "S2", 8.0),
+    (0, 9, "S1", 10.0),
+]
+UNBAL = [(b1, b2, "S5", None) for b1, b2 in ((0, 0), (0, 5), (0, 9))]   # KR null throughout
 
 
 def test_absent_pixels_count_as_zero(aggregate):
-    got = aggregate(_frame(PIXELS))
-    # group of 4 (S1-S4); sorted with zeros: [1,2,3,4] [0,0,4,8] [0,0,0,10]
-    assert got[(0, 0)]["log2_median"] == pytest.approx(_log2(2.5))
-    assert got[(0, 5)]["log2_median"] == pytest.approx(_log2(2.0))   # was 6.0 when zeros were dropped
-    assert got[(0, 9)]["log2_median"] is None                        # was 10.0: 3 of 4 saw nothing
+    got, stats = aggregate(BASE, ["S1", "S2", "S3", "S4"])
+    assert stats == {"n_requested": 4, "n_unbalanced": 0, "n_group": 4}
+    assert got[(0, 0)]["median"] == 2.5                     # [1,2,3,4]
+    assert got[(0, 5)]["median"] == 2.0                     # [0,0,4,8]; observed-only gave 6
+    assert got[(0, 9)]["median"] == 0.0                     # [0,0,0,10]; observed-only gave 10
+    assert got[(0, 9)]["log2_median"] is None
+    assert got[(0, 5)]["log2_median"] == pytest.approx(1.0)
 
 
-def test_unbalanced_sample_leaves_the_group(aggregate):
-    # S5 has rows but every value null. Counted as zeros it would pull (0,0) down to
-    # median [0,1,2,3,4] = 2; left out, the result is unchanged from the 4-sample group.
-    with_s5 = aggregate(_frame(PIXELS, unbalanced=UNBALANCED))
-    without = aggregate(_frame(PIXELS))
-    for px in PIXELS:
-        assert with_s5[px]["log2_median"] == without[px]["log2_median"]
+def test_unbalanced_sample_is_left_out_through_the_real_path(aggregate):
+    # S5's nulls pass through query_region_contacts. If they were cleaned to 0.0 (the bug)
+    # the group would be 5 and (0,0) = median[0,1,2,3,4] = 2.
+    got, stats = aggregate(BASE + UNBAL, ["S1", "S2", "S3", "S4", "S5"])
+    assert stats == {"n_requested": 5, "n_unbalanced": 1, "n_group": 4}
+    assert got[(0, 0)]["median"] == 2.5
+    assert got[(0, 5)]["median"] == 2.0
+
+
+def test_nan_counts_as_unbalanced_too(aggregate):
+    rows = BASE + [(b1, b2, "S5", NAN) for b1, b2 in ((0, 0), (0, 5))]
+    got, stats = aggregate(rows, ["S1", "S2", "S3", "S4", "S5"])
+    assert stats["n_unbalanced"] == 1 and got[(0, 0)]["median"] == 2.5
+
+
+def test_requested_sample_with_no_rows_stays_in_the_group(aggregate):
+    # S6 stored nothing in the window: zero contacts everywhere, a member of the group.
+    got, stats = aggregate(BASE, ["S1", "S2", "S3", "S4", "S6"])
+    assert stats == {"n_requested": 5, "n_unbalanced": 0, "n_group": 5}
+    assert got[(0, 0)]["median"] == 2.0                     # [0,1,2,3,4]
+    assert got[(0, 5)]["median"] == 0.0                     # [0,0,0,4,8]
+
+
+def test_single_null_pixel_only_shrinks_that_pixel(aggregate):
+    rows = BASE + [(0, 5, "S3", None)]                      # S3 balanced, one null pixel
+    got, stats = aggregate(rows, ["S1", "S2", "S3", "S4"])
+    assert stats["n_group"] == 4
+    assert got[(0, 5)]["median"] == 4.0                     # [0,4,8] over 3, not [0,0,4,8]
+    assert got[(0, 0)]["median"] == 2.5                     # other pixels unaffected
+
+
+def test_counts_describe_samples_that_observed_a_contact(aggregate):
+    got, _ = aggregate(BASE + UNBAL + [(0, 5, "S3", None)], ["S1", "S2", "S3", "S4", "S5"])
+    assert (got[(0, 5)]["n_samples"], got[(0, 5)]["n_contacts"]) == (2, 2)
+    assert (got[(0, 0)]["n_samples"], got[(0, 0)]["n_contacts"]) == (4, 4)
 
 
 def test_odd_group_takes_the_middle_value(aggregate):
-    got = aggregate(_frame({(0, 0): {"S1": 5.0, "S2": 9.0, "S3": 7.0},
-                            (0, 3): {"S1": 5.0, "S2": 9.0}}))
-    assert got[(0, 0)]["log2_median"] == pytest.approx(_log2(7.0))   # [5,7,9]
-    assert got[(0, 3)]["log2_median"] == pytest.approx(_log2(5.0))   # [0,5,9]
+    rows = [(0, 0, "S1", 5.0), (0, 0, "S2", 9.0), (0, 0, "S3", 7.0),
+            (0, 3, "S1", 5.0), (0, 3, "S2", 9.0)]
+    got, _ = aggregate(rows, ["S1", "S2", "S3"])
+    assert got[(0, 0)]["median"] == 7.0 and got[(0, 3)]["median"] == 5.0
+    assert got[(0, 0)]["log2_median"] == pytest.approx(math.log2(7.0))
 
 
-def test_counts_still_describe_the_observing_samples(aggregate):
-    got = aggregate(_frame(PIXELS, unbalanced=UNBALANCED))
-    assert (got[(0, 5)]["n_samples"], got[(0, 5)]["n_contacts"]) == (2, 2)
+def test_default_query_path_still_fills_nulls(aggregate, monkeypatch):
+    # /regionSlice and the export task keep the old contract: nulls come back as 0.0.
+    aggregate(BASE, ["S1", "S2", "S3", "S4"])              # installs the mocks
+    monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(UNBAL).lazy())
+    monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: (["S5"], [5]))
+    df = region.query_region_contacts("chr1", 0, 200_000, ["S5"], "10kbp", value_col="KR_OE")
+    assert df["KR_OE"].null_count() == 0 and (df["KR_OE"] == 0.0).all()

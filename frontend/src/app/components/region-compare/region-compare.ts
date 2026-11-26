@@ -31,9 +31,16 @@ interface ContactBin {
   start2: number; end2: number;
   dist: number;
   log2_median: number | null;
+  /** Group median, linear. 0 = most samples in the group saw no contact here; log2 is
+   *  then undefined (log2_median null) but the pixel is not missing data. */
+  median?: number | null;
   n_samples: number;
   n_contacts: number;
 }
+
+/** Fill for a group median of 0 — distinct from the grey of "no data". */
+const ZERO_FILL = '#1f2937';
+const isZero = (d: ContactBin | undefined) => d?.median === 0;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -412,10 +419,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    const nA = this.result?.group_a?.n_samples;
-    const nB = this.result?.group_b?.n_samples;
-    const withN = (label: string, n: number | undefined) =>
-      n == null ? label : `${label} (n=${n})`;
+    const nA = this.result?.group_a;
+    const nB = this.result?.group_b;
+    // n is the group the medians were taken over; samples not balanced on this chromosome
+    // (KR null) are excluded server-side, and the title says so.
+    const withN = (label: string, g: any) =>
+      g?.n_samples == null ? label
+        : g.n_unbalanced ? `${label} (n=${g.n_samples}, ${g.n_unbalanced} unbalanced excluded)`
+        : `${label} (n=${g.n_samples})`;
     const textA = withN(labelA, nA);
     const textB = withN(labelB, nB);
 
@@ -439,10 +450,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    const nA = this.result?.group_a?.n_samples;
-    const nB = this.result?.group_b?.n_samples;
-    const withN = (label: string, n: number | undefined) =>
-      n == null ? label : `${label} (n=${n})`;
+    const nA = this.result?.group_a;
+    const nB = this.result?.group_b;
+    // n is the group the medians were taken over; samples not balanced on this chromosome
+    // (KR null) are excluded server-side, and the title says so.
+    const withN = (label: string, g: any) =>
+      g?.n_samples == null ? label
+        : g.n_unbalanced ? `${label} (n=${g.n_samples}, ${g.n_unbalanced} unbalanced excluded)`
+        : `${label} (n=${g.n_samples})`;
     const title = g.append('text')
       .attr('x', matrixPx / 2).attr('y', -(this.tracksHeight() + 26))
       .attr('text-anchor', 'middle')
@@ -523,11 +538,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cA').data(dataA).join('rect').attr('class', 'cA')
       .attr('x', d => cj(d) * cellW).attr('y', d => ci(d) * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => isZero(d) ? ZERO_FILL : colorFn(d.log2_median));
 
     cells.selectAll<SVGRectElement, ContactBin>('rect.cB').data(dataB).join('rect').attr('class', 'cB')
       .attr('x', d => ci(d) * cellW).attr('y', d => cj(d) * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.log2_median));
+      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => isZero(d) ? ZERO_FILL : colorFn(d.log2_median));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', fgAlpha(0.45)).attr('stroke-width', 1);
@@ -550,7 +565,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const cell = data.find(d => d.start1 === s1 && d.start2 === s2);
         if (!cell) { tooltip.style('display', 'none'); return; }
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
-        const valStr = cell.log2_median !== null ? cell.log2_median.toFixed(3) : '0 (no data)';
+        const valStr = cell.log2_median !== null ? cell.log2_median.toFixed(3)
+          : isZero(cell) ? 'undefined — median 0, most samples saw no contact' : 'no data';
         tooltip.style('display', 'block').html(
           `<b style="color:#a78bfa">${escapeHtml(grpLabel)}</b><br>` +
           `${escapeHtml(chrom)}:${mbF(cell.start1)}–${mbF(cell.end1)} × ${mbF(cell.start2)}–${mbF(cell.end2)}<br>` +
@@ -580,7 +596,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     for (const d of dataA) mapA.set(`${d.start1}|${d.start2}`, d);
     for (const d of dataB) mapB.set(`${d.start1}|${d.start2}`, d);
 
-    interface DiffCell { i: number; j: number; diff: number | null; aVal: number | null; bVal: number | null }
+    interface DiffCell { i: number; j: number; diff: number | null; aVal: number | null; bVal: number | null; aZero: boolean; bZero: boolean }
     const allKeys = new Set([...mapA.keys(), ...mapB.keys()]);
     const diffData: DiffCell[] = [];
     for (const key of allKeys) {
@@ -589,7 +605,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       const i = ci(ref); const j = cj(ref);
       const aVal = a?.log2_median ?? null;
       const bVal = b?.log2_median ?? null;
-      diffData.push({ i, j, diff: (aVal !== null && bVal !== null) ? aVal - bVal : null, aVal, bVal });
+      diffData.push({ i, j, diff: (aVal !== null && bVal !== null) ? aVal - bVal : null, aVal, bVal,
+                      aZero: isZero(a), bZero: isZero(b) });
     }
 
     // For diff mode, recompute maxAbs from diff values if not user-overridden
@@ -634,7 +651,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const cells = g.append('g').attr('shape-rendering', 'crispEdges');
     cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
       .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => colorFn(d.diff));
+      .attr('width', cellDraw).attr('height', cellDraw)
+      .attr('fill', d => d.diff === null && (d.aZero || d.bZero) ? ZERO_FILL : colorFn(d.diff));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 1);
@@ -663,12 +681,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const cell = diffData.find(d => d.i === i && d.j === j);
         if (!cell) { tooltip.style('display', 'none'); return; }
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
-        const fmt = (v: number | null) => v !== null ? v.toFixed(3) : 'n/a';
+        const fmt = (v: number | null, zero = false) => v !== null ? v.toFixed(3) : zero ? '0 contacts' : 'n/a';
+        const diffStr = cell.diff !== null ? cell.diff.toFixed(3)
+          : (cell.aZero || cell.bZero) ? 'undefined — zero in one group' : 'n/a';
         tooltip.style('display', 'block').html(
           `<b style="color:#a78bfa">A − B diff</b><br>` +
           `${escapeHtml(chrom)}:${mbF(s1)} × ${mbF(s2)}<br>` +
-          `A: ${fmt(cell.aVal)} &nbsp; B: ${fmt(cell.bVal)}<br>` +
-          `diff: <b>${fmt(cell.diff)}</b>`
+          `A: ${fmt(cell.aVal, cell.aZero)} &nbsp; B: ${fmt(cell.bVal, cell.bZero)}<br>` +
+          `diff: <b>${diffStr}</b>`
         );
         const r = el.getBoundingClientRect();
         tooltip.style('left', `${event.clientX - r.left + 12}px`).style('top', `${event.clientY - r.top - 10}px`);

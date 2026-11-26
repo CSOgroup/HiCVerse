@@ -169,7 +169,9 @@ CACHE_ENABLED = (os.environ.get("CACHE_ENABLED", "true").lower() in ("1", "true"
 CACHE_TTL_DEFAULT = int(os.environ.get("CACHE_TTL_DEFAULT") or "900")  # 15 min
 # Bumped on each data release to invalidate every cached response at once — it is
 # baked into the cache-key namespace (hv:cache:v{DATA_VERSION}:...).
-DATA_VERSION = os.environ.get("DATA_VERSION") or "1"
+# 2: /regions/compare_groups medians now count absent pixels as zero and leave out
+# samples not balanced on the chromosome; cached v1 answers used the old median.
+DATA_VERSION = os.environ.get("DATA_VERSION") or "2"
 
 # --- API-key gating for exports -------------------------------------------
 # Registry of keys that may submit export jobs, as "key1:owner1,key2:owner2".
