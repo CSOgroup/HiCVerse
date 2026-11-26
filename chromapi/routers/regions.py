@@ -135,6 +135,10 @@ async def compare_groups(
     validate_query_chrom(chrom)
     try:
         key = make_key("compare_groups", {
+            # The median's definition changed (absent pixels = 0, unbalanced samples left
+            # out, full grid). Versioned here, not via DATA_VERSION: compose pins that to 1,
+            # and bumping it would flush every endpoint's cache for one endpoint's change.
+            "median_semantics": 2,
             "chrom": chrom, "start": start, "end": end,
             "resolution": resolution, "value_col": value_col,
             "A": [AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,

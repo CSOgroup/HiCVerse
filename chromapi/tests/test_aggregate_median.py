@@ -38,7 +38,13 @@ def aggregate(monkeypatch):
     meta = pl.DataFrame({"ChromAPI_ID": list(IDS.values()), "AtlasID": list(IDS),
                          "AtlasCellLineage": ["x"] * len(IDS)})
 
-    def run(rows, samples):
+    def run(rows, samples, unbalanced_chrom=()):
+        # Chromosome-level balance is its own unit (tested below on a real parquet file);
+        # here each test states it explicitly.
+        monkeypatch.setattr(region, "_balanced_on_chromosome",
+                            lambda chrom, res, col, ids: {i: i not in {IDS[a] for a in unbalanced_chrom}
+                                                          for i in ids})
+        monkeypatch.setattr(region, "get_sample_to_id", lambda: IDS)
         monkeypatch.setattr(region, "_validate_region",
                             lambda *a, **kw: (list(samples), [IDS[s] for s in samples]))
         monkeypatch.setattr(region, "get_region_bin_bounds", lambda **kw: (0, 19))
@@ -74,7 +80,7 @@ def test_absent_pixels_count_as_zero(aggregate):
 def test_unbalanced_sample_is_left_out_through_the_real_path(aggregate):
     # S5's nulls pass through query_region_contacts. If they were cleaned to 0.0 (the bug)
     # the group would be 5 and (0,0) = median[0,1,2,3,4] = 2.
-    got, stats = aggregate(BASE + UNBAL, ["S1", "S2", "S3", "S4", "S5"])
+    got, stats = aggregate(BASE + UNBAL, ["S1", "S2", "S3", "S4", "S5"], unbalanced_chrom={"S5"})
     assert stats == {"n_requested": 5, "n_unbalanced": 1, "n_group": 4}
     assert got[(0, 0)]["median"] == 2.5
     assert got[(0, 5)]["median"] == 2.0
@@ -82,7 +88,7 @@ def test_unbalanced_sample_is_left_out_through_the_real_path(aggregate):
 
 def test_nan_counts_as_unbalanced_too(aggregate):
     rows = BASE + [(b1, b2, "S5", NAN) for b1, b2 in ((0, 0), (0, 5))]
-    got, stats = aggregate(rows, ["S1", "S2", "S3", "S4", "S5"])
+    got, stats = aggregate(rows, ["S1", "S2", "S3", "S4", "S5"], unbalanced_chrom={"S5"})
     assert stats["n_unbalanced"] == 1 and got[(0, 0)]["median"] == 2.5
 
 
@@ -103,7 +109,8 @@ def test_single_null_pixel_only_shrinks_that_pixel(aggregate):
 
 
 def test_counts_describe_samples_that_observed_a_contact(aggregate):
-    got, _ = aggregate(BASE + UNBAL + [(0, 5, "S3", None)], ["S1", "S2", "S3", "S4", "S5"])
+    got, _ = aggregate(BASE + UNBAL + [(0, 5, "S3", None)], ["S1", "S2", "S3", "S4", "S5"],
+                       unbalanced_chrom={"S5"})
     assert (got[(0, 5)]["n_samples"], got[(0, 5)]["n_contacts"]) == (2, 2)
     assert (got[(0, 0)]["n_samples"], got[(0, 0)]["n_contacts"]) == (4, 4)
 
@@ -123,3 +130,49 @@ def test_default_query_path_still_fills_nulls(aggregate, monkeypatch):
     monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: (["S5"], [5]))
     df = region.query_region_contacts("chr1", 0, 200_000, ["S5"], "10kbp", value_col="KR_OE")
     assert df["KR_OE"].null_count() == 0 and (df["KR_OE"] == 0.0).all()
+
+
+def test_unbalanced_sample_with_no_rows_in_window_is_still_left_out(aggregate):
+    # Sparse window: the KR-null sample stored nothing here. Membership comes from the
+    # chromosome, so it must not slip into the group as zeros.
+    got, stats = aggregate(BASE, ["S1", "S2", "S3", "S4", "S5"], unbalanced_chrom={"S5"})
+    assert stats == {"n_requested": 5, "n_unbalanced": 1, "n_group": 4}
+    assert got[(0, 0)]["median"] == 2.5
+
+
+def test_balanced_sample_masked_in_window_stays_in_the_group(aggregate):
+    # S4 is balanced on the chromosome but every value in this window is NaN (masked bins):
+    # it stays in the group; each masked pixel only shrinks that pixel's denominator.
+    rows = [r for r in BASE if r[2] != "S4"] + [(0, 0, "S4", NAN), (0, 5, "S4", NAN), (0, 9, "S4", NAN)]
+    got, stats = aggregate(rows, ["S1", "S2", "S3", "S4"])
+    assert stats["n_unbalanced"] == 0 and stats["n_group"] == 4
+    assert got[(0, 0)]["median"] == 2.0                     # [1,2,3] over 3
+
+
+def test_pixels_nobody_stored_are_returned_as_zero(aggregate):
+    got, _ = aggregate(BASE, ["S1", "S2", "S3", "S4"])
+    assert len(got) == 20 * 21 // 2                         # full upper triangle of bins 0-19
+    assert got[(3, 12)]["median"] == 0.0 and got[(3, 12)]["log2_median"] is None
+    assert (got[(3, 12)]["n_samples"], got[(3, 12)]["n_contacts"]) == (0, 0)
+
+
+def test_pixel_masked_for_every_sample_has_no_median(aggregate):
+    rows = BASE + [(0, 7, s, None) for s in ("S1", "S2", "S3", "S4")]
+    got, _ = aggregate(rows, ["S1", "S2", "S3", "S4"])
+    assert got[(0, 7)]["median"] is None
+
+
+def test_balance_probe_reads_the_diagonal_per_chromosome(tmp_path, monkeypatch):
+    # Real parquet: sample 1 balanced (diagonal has values), 2 KR-null throughout, 3 has
+    # off-diagonal NaNs only. 4 has no rows at all: cannot tell, so it is kept.
+    f = tmp_path / "group_000.parquet"
+    pl.DataFrame({
+        "ChromAPI_ID": [1, 1, 2, 2, 3, 3], "dist": [0, 4, 0, 4, 0, 4],
+        "KR_OE": [1.5, NAN, None, None, 2.0, NAN],
+    }).write_parquet(f)
+    monkeypatch.setattr(region, "get_group_files", lambda **kw: [str(f)])
+    monkeypatch.setattr(region, "USE_S3", False)
+    region._BALANCED.clear()
+    assert region._balanced_on_chromosome("chr1", "10kbp", "KR_OE", [1, 2, 3, 4]) == \
+        {1: True, 2: False, 3: True, 4: True}
+    region._BALANCED.clear()

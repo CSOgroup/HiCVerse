@@ -435,6 +435,40 @@ def query_region_contacts(
     )
 
 
+
+# (resolution, chrom, value_col) -> {ChromAPI_ID: balanced?}. Balancing is fixed per release
+# and resolution, so the answer is cached for the life of the process.
+_BALANCED: dict[tuple[str, str, str], dict[int, bool]] = {}
+
+
+def _balanced_on_chromosome(chrom: str, resolution: str, value_col: str,
+                            chromapi_ids: list[int]) -> dict[int, bool]:
+    """Whether each sample has any balanced value on this chromosome at this resolution.
+
+    Reads the diagonal only (dist == 0): a balanced chromosome has balanced diagonal bins,
+    and an unbalanced one is null throughout. Against coverage.tsv at 10 kb this finds
+    exactly its KR-null samples (22 on chr1, 70 on chr18 among 600) in < 1 s, where a full
+    chromosome scan takes minutes. At 100 kb most of those samples *are* balanced (3 on
+    chr1), so the check is per resolution. A sample with no diagonal rows at all is kept.
+    """
+    cache = _BALANCED.setdefault((resolution, chrom, value_col), {})
+    todo = [i for i in dict.fromkeys(chromapi_ids) if i not in cache]
+    if todo:
+        files = get_group_files(chrom=chrom, chromapi_ids=todo, resolution=resolution)
+        found: dict[int, bool] = {}
+        if files:
+            got = (
+                pl.scan_parquet(files, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
+                .filter(pl.col("ChromAPI_ID").is_in(todo) & (pl.col("dist") == 0))
+                .group_by("ChromAPI_ID")
+                .agg(pl.col(value_col).is_not_nan().fill_null(False).any().alias("ok"))
+                .collect(engine="streaming")
+            )
+            found = {int(i): bool(ok) for i, ok in got.iter_rows()}
+        for i in todo:
+            cache[i] = found.get(i, True)
+    return {i: cache[i] for i in chromapi_ids}
+
 def aggregate_region_contacts(
     chrom: str,
     start: int,
@@ -457,20 +491,29 @@ def aggregate_region_contacts(
     group comparison the bias also differs with sequencing depth, so it could show as an
     A-vs-B difference.
 
-    The group is every *requested* sample, minus those not balanced on this chromosome --
-    rows present but every value null/NaN (KR fails silently on whole chromosomes for some
-    release-2 samples). A requested sample with no rows in the window stays in: it saw
-    nothing here, which is zero. A single null pixel in an otherwise balanced sample only
-    removes that sample from that pixel's denominator. Nulls reach this function only
-    because it asks query_region_contacts for clean=False; the default path fills them with
-    0, which is what an earlier version of this function silently received.
+    The group is every *requested* sample, minus those not balanced on this chromosome at
+    this resolution (KR fails silently on whole chromosomes for some release-2 samples) --
+    decided per chromosome by _balanced_on_chromosome, not by this window, so a sparse
+    window or a masked region cannot change who is in the group. A sample that stored
+    nothing in the window counts as zero. A null (masked bin) at one pixel only removes that
+    sample from that pixel's denominator. Nulls reach this function only because it asks
+    query_region_contacts for clean=False; the default path fills them with 0, which is what
+    an earlier version of this function silently received.
 
+    Every pixel of the window is returned, including those no sample stored (median 0).
     n_samples / n_contacts per pixel count the samples that observed a contact (value > 0).
-    `median` is linear and may be 0; `log2_median` is null when the median is 0.
+    `median` is linear and may be 0; `log2_median` is null when it is 0, and `median` is
+    null only where every group sample is masked.
     """
     requested, _ = _validate_region(chrom, start, end, resolution, samples, strict_size=True)
     requested = list(dict.fromkeys(requested))
     stats = {"n_requested": len(requested), "n_unbalanced": 0, "n_group": len(requested)}
+
+    bounds = get_region_bin_bounds(chrom=chrom, start=start, end=end, resolution=resolution)
+    if bounds is None:
+        return pl.DataFrame(), stats
+    bin_min, bin_max = bounds
+    max_dist, _ = get_region_max_dist_and_band(bin_min, bin_max)
 
     df = query_region_contacts(
         chrom=chrom,
@@ -484,43 +527,83 @@ def aggregate_region_contacts(
     )
 
     if df.is_empty():
-        return pl.DataFrame(), stats
+        df = pl.DataFrame(schema={"BinID1": pl.Int64, "BinID2": pl.Int64,
+                                  "AtlasID": pl.Utf8, "_v": pl.Float64})
+    else:
+        v = pl.col(value_col).cast(pl.Float64)
+        df = (df.filter(pl.col("AtlasID").is_in(requested))
+                .select("BinID1", "BinID2", "AtlasID",
+                        pl.when(v.is_nan()).then(None).otherwise(v).alias("_v")))
 
-    v = pl.col(value_col).cast(pl.Float64)
-    df = (df.filter(pl.col("AtlasID").is_in(requested))   # the group is what was asked for
-            .with_columns(_v=pl.when(v.is_nan()).then(None).otherwise(v)))
-
-    usable = df.group_by("AtlasID").agg(pl.col("_v").is_not_null().any().alias("ok"))
-    unbalanced = usable.filter(~pl.col("ok"))["AtlasID"].to_list()
-    n_group = len(requested) - len(set(unbalanced) & set(requested))
-    stats.update(n_unbalanced=len(requested) - n_group, n_group=n_group)
+    # Unbalanced is a property of the sample's chromosome at this resolution, not of the
+    # window: a KR-null sample may store no pixel in a sparse window, and a balanced one may
+    # have only masked (NaN) bins in it. Only samples without a single value here need the
+    # chromosome-level answer.
+    with_value = set(df.filter(pl.col("_v").is_not_null())["AtlasID"].unique().to_list())
+    in_doubt = [a for a in requested if a not in with_value]
+    unbalanced = set()
+    if in_doubt and value_col != "RawCount":
+        s2id = get_sample_to_id()
+        ok = _balanced_on_chromosome(chrom, resolution, value_col, [int(s2id[a]) for a in in_doubt])
+        unbalanced = {a for a in in_doubt if not ok[int(s2id[a])]}
+    n_group = len(requested) - len(unbalanced)
+    stats.update(n_unbalanced=len(unbalanced), n_group=n_group)
     if n_group == 0:
         return pl.DataFrame(), stats
 
+    # Median over the pixel's group: everyone balanced, minus samples with a null (masked
+    # bin) at this pixel; those that stored nothing count as 0. From the sorted observed
+    # values and the zero count, the median's two positions are read directly -- no list of
+    # zeros is built (a 600-sample group over 20k pixels would be ~12M floats).
     observed = pl.col("_v") > 0
-    # Grouped on the BinIDs and chromosomes as well as the coordinates. The rows are one bin
-    # pair each, and they were carrying start/end only: no chrom (so a row could not say
-    # which chromosome it was on) and no BinID (so the aggregate could not be joined to a
-    # per-sample slice or an export of the same region). Both are constant within a group,
-    # so grouping by them changes no row and no value.
-    out = (
-        df.filter(~pl.col("AtlasID").is_in(unbalanced))
-        .group_by(["BinID1", "BinID2", "chrom1", "chrom2",
-                   "start1", "end1", "start2", "end2", "dist"])
+    zeros = pl.col("_n") - pl.col("_vals").list.len()
+
+    def _at(pos: pl.Expr) -> pl.Expr:
+        # Both branches are evaluated for every row; out-of-range indices must yield null.
+        return (pl.when(pos < zeros).then(pl.lit(0.0))
+                .otherwise(pl.col("_vals").list.get(pos - zeros, null_on_oob=True)))
+
+    agg = (
+        df.filter(~pl.col("AtlasID").is_in(list(unbalanced)))
+        .group_by(["BinID1", "BinID2"])
         .agg([
-            pl.col("_v").filter(observed).alias("_vals"),
-            pl.col("_v").is_null().sum().alias("_nulls"),
+            pl.col("_v").filter(observed).sort().alias("_vals"),
+            pl.col("_v").is_null().sum().cast(pl.Int64).alias("_nulls"),
             observed.sum().cast(pl.UInt32).alias("n_contacts"),
             pl.col("AtlasID").filter(observed).n_unique().cast(pl.UInt32).alias("n_samples"),
         ])
-        # The pixel's group: everyone balanced, minus samples with a null at this pixel.
-        # Its values: what was observed, padded with zeros for everyone else.
-        .with_columns(_n=pl.lit(n_group, dtype=pl.Int64) - pl.col("_nulls").cast(pl.Int64))
+    )
+
+    # Every pixel of the window, not only those someone stored: a pixel no sample saw has a
+    # group median of 0 too, and leaving it out drew it as missing data exactly where
+    # contacts are sparsest (and a window with no rows at all as entirely missing).
+    bins = get_bin_table(resolution).filter(pl.col("BinID").is_between(bin_min, bin_max))
+    grid = (
+        bins.select(pl.col("BinID").alias("BinID1"), pl.col("chrom").alias("chrom1"),
+                    pl.col("start").alias("start1"), pl.col("end").alias("end1"))
+        .join(bins.select(pl.col("BinID").alias("BinID2"), pl.col("chrom").alias("chrom2"),
+                          pl.col("start").alias("start2"), pl.col("end").alias("end2")),
+              how="cross")
+        .with_columns((pl.col("BinID2") - pl.col("BinID1")).alias("dist"))
+        .filter((pl.col("dist") >= 0) & (pl.col("dist") <= max_dist))
+    )
+
+    out = (
+        grid.join(agg.with_columns(pl.col("BinID1").cast(grid.schema["BinID1"]),
+                                   pl.col("BinID2").cast(grid.schema["BinID2"])),
+                  on=["BinID1", "BinID2"], how="left")
         .with_columns(
-            pl.concat_list([
-                pl.col("_vals"),
-                pl.lit(0.0).repeat_by((pl.col("_n") - pl.col("_vals").list.len()).clip(0)),
-            ]).list.median().alias("median")
+            pl.col("_vals").fill_null(pl.lit([], dtype=pl.List(pl.Float64))),
+            pl.col("_nulls").fill_null(0),
+            pl.col("n_contacts").fill_null(0),
+            pl.col("n_samples").fill_null(0),
+        )
+        .with_columns(_n=pl.lit(n_group, dtype=pl.Int64) - pl.col("_nulls"))
+        .with_columns(
+            pl.when(pl.col("_n") > 0)
+            .then((_at((pl.col("_n") - 1) // 2) + _at(pl.col("_n") // 2)) / 2)
+            .otherwise(None)                         # every group sample masked here: no data
+            .alias("median")
         )
         .with_columns(
             pl.when(pl.col("median") > 0)
@@ -529,6 +612,6 @@ def aggregate_region_contacts(
             .alias("log2_median")
         )
         .drop("_vals", "_nulls", "_n")
-        .sort("dist")
+        .sort("dist", "BinID1")
     )
     return out, stats

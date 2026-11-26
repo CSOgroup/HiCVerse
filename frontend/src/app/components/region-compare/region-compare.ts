@@ -38,6 +38,18 @@ interface ContactBin {
   n_contacts: number;
 }
 
+/** The group sizes /regions/compare_groups reports alongside each group's data. */
+interface GroupCounts { n_samples?: number; n_requested?: number; n_unbalanced?: number }
+
+/** "label (n=…)" — n is the group the medians were taken over; samples not balanced on this
+ *  chromosome (KR null) are excluded server-side, and the title says so. */
+function withN(label: string, g: GroupCounts | undefined): string {
+  if (g?.n_samples == null) return label;
+  return g.n_unbalanced
+    ? `${label} (n=${g.n_samples}, ${g.n_unbalanced} unbalanced excluded)`
+    : `${label} (n=${g.n_samples})`;
+}
+
 /** Fill for a group median of 0 — distinct from the grey of "no data". */
 const ZERO_FILL = '#1f2937';
 const isZero = (d: ContactBin | undefined) => d?.median === 0;
@@ -419,14 +431,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    const nA = this.result?.group_a;
-    const nB = this.result?.group_b;
-    // n is the group the medians were taken over; samples not balanced on this chromosome
-    // (KR null) are excluded server-side, and the title says so.
-    const withN = (label: string, g: any) =>
-      g?.n_samples == null ? label
-        : g.n_unbalanced ? `${label} (n=${g.n_samples}, ${g.n_unbalanced} unbalanced excluded)`
-        : `${label} (n=${g.n_samples})`;
+    const nA = this.result?.group_a as GroupCounts | undefined;
+    const nB = this.result?.group_b as GroupCounts | undefined;
     const textA = withN(labelA, nA);
     const textB = withN(labelB, nB);
 
@@ -450,14 +456,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     g: Selection<SVGGElement, unknown, null, undefined>,
     matrixPx: number, labelA: string, labelB: string,
   ) {
-    const nA = this.result?.group_a;
-    const nB = this.result?.group_b;
-    // n is the group the medians were taken over; samples not balanced on this chromosome
-    // (KR null) are excluded server-side, and the title says so.
-    const withN = (label: string, g: any) =>
-      g?.n_samples == null ? label
-        : g.n_unbalanced ? `${label} (n=${g.n_samples}, ${g.n_unbalanced} unbalanced excluded)`
-        : `${label} (n=${g.n_samples})`;
+    const nA = this.result?.group_a as GroupCounts | undefined;
+    const nB = this.result?.group_b as GroupCounts | undefined;
     const title = g.append('text')
       .attr('x', matrixPx / 2).attr('y', -(this.tracksHeight() + 26))
       .attr('text-anchor', 'middle')
