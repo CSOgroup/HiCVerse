@@ -88,8 +88,9 @@ A map of how the pieces connect: [[file:docs/stack-map.html][docs/stack-map.html
 
 * Running locally
 
-Needs Docker, and a =.env.dev= with paths, S3 settings and secrets — not in the repo;
-=docker-compose.yml= documents every variable it reads.
+Needs Docker and an env file: copy [[file:.env.example][.env.example]] to =.env.dev= and fill in
+the required values (secrets are never committed). It lists every variable
+=docker-compose.yml= reads, with its default.
 
 #+begin_src bash
 docker compose --env-file .env.dev up --build        # full stack on :8080
@@ -115,6 +116,12 @@ hicVerse addresses key challenges in large-scale 3D genomics:
 
 By combining data-engineering principles with genomics workflows, hicVerse enables
 scalable and reproducible exploration of chromatin architecture.
+
+---
+
+* Citation
+
+See [[file:CITATION.cff][CITATION.cff]] (GitHub shows it as "Cite this repository").
 
 ---
 

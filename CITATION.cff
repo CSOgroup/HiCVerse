@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use hicVerse, please cite it using the metadata below."
+title: "hicVerse: a cohort-scale platform for harmonized Hi-C data"
+abstract: >-
+  hicVerse integrates 1,040 publicly available Hi-C datasets from ENCODE, 4DN and NCBI (GEO),
+  reprocessed to one genome build (hg38) under a single metadata schema. It provides a
+  FastAPI query engine over sharded Parquet for cohort-scale queries (regions, group
+  comparisons, promoter profiles, loops, compartments), an Angular web platform with HiGlass
+  and IGV visualization, and downloads of the harmonized .mcool files.
+type: software
+authors:
+  - family-names: Piera
+    given-names: Karol
+    affiliation: "University of Lausanne (UNIL)"
+repository-code: "https://github.com/CSOgroup/HiCVerse"
+url: "https://hicverse.unil.ch"
+keywords:
+  - Hi-C
+  - 3D genome
+  - chromatin architecture
+  - data harmonization
+  - Parquet
+  - HiGlass
