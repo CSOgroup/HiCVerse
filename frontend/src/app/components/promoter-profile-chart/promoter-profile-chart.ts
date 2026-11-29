@@ -15,7 +15,7 @@ import { ThemeService } from '../../services/theme.service';
 
 type ProfilePoint = {
   relative_bin: number;
-  log2_median_KR_OE: number;
+  log2_median_oe: number;
   n_samples: number;
   n_contacts: number;
   target_start: number;
@@ -96,10 +96,10 @@ export class PromoterProfileChartComponent implements OnChanges {
         nSamples: profile.nSamples ?? 0,
         color: color(String(index)),
         data: (profile.result?.data ?? [])
-          .filter((d: any) => d.log2_median_KR_OE !== null && d.relative_bin !== null)
+          .filter((d: any) => d.log2_median_oe !== null && d.relative_bin !== null)
           .map((d: any) => ({
             relative_bin: Number(d.relative_bin),
-            log2_median_KR_OE: Number(d.log2_median_KR_OE),
+            log2_median_oe: Number(d.log2_median_oe),
             n_samples: Number(d.n_samples),
             n_contacts: Number(d.n_contacts),
             target_start: Number(d.target_start),
@@ -126,8 +126,8 @@ export class PromoterProfileChartComponent implements OnChanges {
       .nice()
       .range([margin.left, width - margin.right]);
 
-    const yMin = min(allPoints, d => d.log2_median_KR_OE) ?? -1;
-    const yMax = max(allPoints, d => d.log2_median_KR_OE) ?? 1;
+    const yMin = min(allPoints, d => d.log2_median_oe) ?? -1;
+    const yMax = max(allPoints, d => d.log2_median_oe) ?? 1;
 
     this.yScale = scaleLinear()
       .domain([yMin, yMax])
@@ -160,7 +160,7 @@ export class PromoterProfileChartComponent implements OnChanges {
       .attr('x', -height / 2).attr('y', 22)
       .attr('text-anchor', 'middle')
       .attr('fill', this.TC.text).attr('font-size', '12px')
-      .text('log₂ median KR OE');
+      .text('log₂ median O/E');
 
     // Vertical anchor line
     svg.append('line')
@@ -185,7 +185,7 @@ export class PromoterProfileChartComponent implements OnChanges {
     this.profileSeries.forEach((series, index) => {
       const line = d3Line<ProfilePoint>()
         .x(d => x(d.relative_bin))
-        .y(d => this.yScale(d.log2_median_KR_OE));
+        .y(d => this.yScale(d.log2_median_oe));
 
       svg.append('path')
         .datum(series.data)
@@ -199,15 +199,15 @@ export class PromoterProfileChartComponent implements OnChanges {
         .join('circle')
         .attr('class', `profile-dot profile-${index}`)
         .attr('cx', d => x(d.relative_bin))
-        .attr('cy', d => this.yScale(d.log2_median_KR_OE))
+        .attr('cy', d => this.yScale(d.log2_median_oe))
         .attr('r', 1.75)
         .attr('fill', series.color)
-        .attr('opacity', d => d.log2_median_KR_OE >= this.threshold ? 1 : 0.2)
+        .attr('opacity', d => d.log2_median_oe >= this.threshold ? 1 : 0.2)
         .on('mouseenter', (event, d) => {
           tooltip.style('display', 'block').html(`
             <strong>${escapeHtml(series.label)}</strong><br>
             relative bin: ${d.relative_bin}<br>
-            log₂ median KR OE: ${d.log2_median_KR_OE.toFixed(3)}<br>
+            log₂ median O/E: ${d.log2_median_oe.toFixed(3)}<br>
             samples: ${d.n_samples}<br>
             contacts: ${d.n_contacts}<br>
             ${d.target_start}–${d.target_end}
@@ -259,7 +259,7 @@ export class PromoterProfileChartComponent implements OnChanges {
       threshLabel.attr('y', clamped + 4).text(`▶ ${this.threshold.toFixed(2)}`);
       dragHandle.attr('y', clamped - 8);
       svg.selectAll<SVGCircleElement, ProfilePoint>('.profile-dot')
-        .attr('opacity', d => d.log2_median_KR_OE >= this.threshold ? 1 : 0.2);
+        .attr('opacity', d => d.log2_median_oe >= this.threshold ? 1 : 0.2);
       this.emitSelected();
     };
 
@@ -275,7 +275,7 @@ export class PromoterProfileChartComponent implements OnChanges {
     const selected: ConstellationPoint[] = [];
     this.profileSeries.forEach(series => {
       series.data
-        .filter(d => d.log2_median_KR_OE >= this.threshold)
+        .filter(d => d.log2_median_oe >= this.threshold)
         .forEach(d => selected.push({ ...d, seriesLabel: series.label, seriesColor: series.color }));
     });
     this.selectedBinsChange.emit(selected);

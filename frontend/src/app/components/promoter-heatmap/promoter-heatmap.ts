@@ -20,7 +20,7 @@ function hicverseInterp(t: number): string {
 type HeatmapRow = {
   AtlasID: string;
   relative_bin: number;
-  log2_KR_OE: number | null;
+  log2_oe: number | null;
   target_start: number;
   target_end: number;
   AtlasCellLineage: string | null;
@@ -156,7 +156,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const lookup = new Map<string, number | null>();
     for (const row of this.data) {
-      lookup.set(`${row.AtlasID}|${row.relative_bin}`, row.log2_KR_OE ?? null);
+      lookup.set(`${row.AtlasID}|${row.relative_bin}`, row.log2_oe ?? null);
     }
 
     const binIdx = new Map(bins.map((b, i) => [b, i]));
@@ -205,7 +205,7 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     // ---- Heatmap color scale ----
     const allVals = this.data
-      .map(d => d.log2_KR_OE)
+      .map(d => d.log2_oe)
       .filter((v): v is number => v !== null && isFinite(v));
 
     this.autoMaxAbs = allVals.length ? allVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
@@ -291,7 +291,7 @@ export class PromoterHeatmapComponent implements OnChanges {
           ${escapeHtml(meta.lineage)} · ${escapeHtml(meta.cellType)}<br>
           ${escapeHtml(meta.tissue)} · ${escapeHtml(meta.disease)}<br>
           bin: ${d.b}<br>
-          log₂ KR OE: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
+          log₂ O/E: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
         `);
       })
       .on('mousemove', (event: MouseEvent) => {
@@ -408,7 +408,7 @@ export class PromoterHeatmapComponent implements OnChanges {
     legG.append('text').attr('x', 0).attr('y', LH + 13).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '10px').text(`−${maxAbs.toFixed(2)}`);
     legG.append('text').attr('x', LW / 2).attr('y', LH + 13).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('0');
     legG.append('text').attr('x', LW).attr('y', LH + 13).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '10px').text(`+${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('log₂ KR OE');
+    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('log₂ O/E');
 
     // ---- Annotation legends (below gradient) ----
     const COL_W = 140;

@@ -271,10 +271,9 @@
 	  <ul class="hint-list">
             <li>
               Supported values:
-              <strong>RawCount</strong>,
-              <strong>BalancedCount</strong>,
-              <strong>KR_OE</strong>
-              (Knight-Ruiz observed/expected normalization)
+              <strong>raw_count</strong> (observed contacts),
+              <strong>balanced</strong> (matrix-balanced counts),
+              <strong>oe</strong> (balanced observed/expected; ICE in release 2)
             </li>
 
             <li>
@@ -324,9 +323,9 @@
             <div class="field">
               <label for="export-values">Values to export</label>
               <select id="export-values" [(ngModel)]="selectedValues">
-		<option value="RawCount">RawCount only</option>
-		<option value="BalancedCount">BalancedCount only</option>
-		<option value="KR_OE">KR_OE only</option>
+		<option value="raw_count">raw_count only</option>
+		<option value="balanced">balanced only</option>
+		<option value="oe">oe only</option>
               </select>
             </div>
 	  </div>

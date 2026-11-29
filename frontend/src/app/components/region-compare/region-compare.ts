@@ -570,7 +570,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         tooltip.style('display', 'block').html(
           `<b style="color:#a78bfa">${escapeHtml(grpLabel)}</b><br>` +
           `${escapeHtml(chrom)}:${mbF(cell.start1)}–${mbF(cell.end1)} × ${mbF(cell.start2)}–${mbF(cell.end2)}<br>` +
-          `dist: ${cell.dist} bins &nbsp; log₂ KR OE: ${valStr}<br>contacts: ${cell.n_contacts} | samples: ${cell.n_samples}`
+          `dist: ${cell.dist} bins &nbsp; log₂ O/E: ${valStr}<br>contacts: ${cell.n_contacts} | samples: ${cell.n_samples}`
         );
         const r = el.getBoundingClientRect();
         tooltip.style('left', `${event.clientX - r.left + 12}px`).style('top', `${event.clientY - r.top - 10}px`);
@@ -578,7 +578,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, maxAbs, 'log₂ KR OE', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
+    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
   }
 
   // ── Diff view ──────────────────────────────────────────────────────────────
