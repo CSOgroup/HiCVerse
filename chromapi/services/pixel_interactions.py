@@ -19,14 +19,13 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import PQ_DB, PARQUET_GROUP_SIZE, USE_S3, POLARS_S3_OPTIONS
+from constants.hic import DEFAULT_VALUE_COLUMNS, VALUE_COLUMN_DTYPES
 from services.common import (
     band_expressions,
-    grouped_parquet_path,
-    join_uri,
     validate_max_bin_distance,
     validate_query_chrom,
 )
+from services.contacts import scan_contacts
 from models.common import Resolution
 from models.pixels import PixelAnchor
 from state import state
@@ -36,13 +35,8 @@ from state import state
 # Constants
 # --------------------------------------------------
 
-VALUE_COLUMN_DTYPES = {
-    "RawCount": pl.Int32,
-    "BalancedCount": pl.Float32,
-    "KR_OE": pl.Float32,
-}
-
-DEFAULT_VALUE_COLUMNS = ["KR_OE"]
+# VALUE_COLUMN_DTYPES / DEFAULT_VALUE_COLUMNS: one definition, in constants/hic.py
+# (this module used to keep its own copy).
 
 
 # --------------------------------------------------
@@ -86,22 +80,6 @@ def parse_value_columns(values: str | Iterable[str] | None) -> list[str]:
         )
 
     return cols
-
-
-def get_group_size(resolution: Resolution) -> int:
-    try:
-        return PARQUET_GROUP_SIZE[str(resolution)]
-    except KeyError:
-        raise HTTPException(400, f"Unsupported resolution: {resolution}")
-
-
-def group_num_from_id(chromapi_id: int, resolution: Resolution) -> int:
-    return chromapi_id // get_group_size(resolution)
-
-
-def group_path(resolution: Resolution, chrom: str, chromapi_id: int) -> str:
-    base = join_uri(PQ_DB, str(resolution))
-    return grouped_parquet_path(base, chrom, chromapi_id, group_size=get_group_size(resolution))
 
 
 def load_bins(resolution: Resolution) -> pl.DataFrame:
@@ -194,21 +172,6 @@ def query_anchor_neighborhood(
     chromapi_ids = [int(sample_to_id[s]) for s in sample_list]
     validate_max_bin_distance(max_bin_distance)
 
-    if USE_S3:
-        paths = sorted({str(group_path(resolution, chrom, cid)) for cid in chromapi_ids})
-    else:
-        # Path(), not the bare return value: group_path() -> grouped_parquet_path()
-        # returns a *str* in both branches, so `.exists()` on it raised
-        # AttributeError and 500'd every local-mode pixel query. Same class as the
-        # _chrom_path() string-return bug (8018fd5).
-        paths = sorted({
-            p
-            for cid in chromapi_ids
-            if Path(p := group_path(resolution, chrom, cid)).exists()
-        })
-
-    if not paths:
-        return pl.DataFrame()
 
     bins = load_bins(resolution)
 
@@ -247,13 +210,12 @@ def query_anchor_neighborhood(
     ]
 
     out = (
-        pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
+        scan_contacts(str(resolution), chrom, chromapi_ids)
         .filter(
             # See the same note in services/promoters.py: the band predicate was implied
             # by the dist predicate beside it, and reading `band_id` as a stored column
             # broke this query against release 2, which does not write one.
-            pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & (pl.col("dist") <= max_bin_distance)
+            (pl.col("dist") <= max_bin_distance)
             & (
                 pl.col("BinID1").is_in(anchor_bin_ids)
                 | pl.col("BinID2").is_in(anchor_bin_ids)

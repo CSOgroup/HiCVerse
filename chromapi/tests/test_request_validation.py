@@ -27,7 +27,7 @@ def test_pixel_request_defaults():
 
 def test_chromosome_export_defaults():
     req = ChromosomeExportRequest(resolution="50kbp", chrom="chr1", atlas_ids=["SCA1"])
-    assert req.values == ["RawCount", "BalancedCount", "KR_OE"]
+    assert req.values == ["raw_count", "balanced", "oe"]
     assert req.resolve_loci is True
 
 

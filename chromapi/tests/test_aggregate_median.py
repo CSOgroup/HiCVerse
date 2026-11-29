@@ -1,7 +1,7 @@
 """aggregate_region_contacts: median over the whole group, absent pixels as zero.
 
-Mocked at the shard scan, NOT at query_region_contacts: the earlier version of these tests
-replaced query_region_contacts and so skipped _clean_numeric, which fills null KR_OE with
+Mocked at the contact-table scan, NOT at query_region_contacts: the earlier version of these
+tests replaced query_region_contacts and so skipped _clean_numeric, which fills null oe with
 0.0. The tests passed while production counted unbalanced samples as zeros. Everything
 between the scan and the aggregate now runs for real.
 """
@@ -17,16 +17,16 @@ NAN = float("nan")
 
 
 def _scan(rows):
-    """rows: (BinID1, BinID2, sample, KR_OE) -> the frame _scan_region_data would yield."""
+    """rows: (BinID1, BinID2, sample, oe) -> the frame _scan_region_data would yield."""
     return pl.DataFrame({
         "BinID1": [r[0] for r in rows], "BinID2": [r[1] for r in rows],
         "dist": [r[1] - r[0] for r in rows], "band_id": [0] * len(rows),
         "band_bucket": [0] * len(rows),
-        "RawCount": [None if r[3] is None or r[3] != r[3] else int(r[3] * 10) for r in rows],
-        "BalancedCount": [r[3] for r in rows], "KR_OE": [r[3] for r in rows],
+        "raw_count": [None if r[3] is None or r[3] != r[3] else int(r[3] * 10) for r in rows],
+        "balanced": [r[3] for r in rows], "oe": [r[3] for r in rows],
         "ChromAPI_ID": [IDS[r[2]] for r in rows],
-    }, schema_overrides={"KR_OE": pl.Float32, "BalancedCount": pl.Float32,
-                         "RawCount": pl.Int32, "BinID1": pl.Int32, "BinID2": pl.Int32,
+    }, schema_overrides={"oe": pl.Float32, "balanced": pl.Float32,
+                         "raw_count": pl.Int32, "BinID1": pl.Int32, "BinID2": pl.Int32,
                          "dist": pl.Int32, "ChromAPI_ID": pl.Int32})
 
 
@@ -49,12 +49,11 @@ def aggregate(monkeypatch):
                             lambda *a, **kw: (list(samples), [IDS[s] for s in samples]))
         monkeypatch.setattr(region, "get_region_bin_bounds", lambda **kw: (0, 19))
         monkeypatch.setattr(region, "get_region_max_dist_and_band", lambda a, b: (19, 1))
-        monkeypatch.setattr(region, "get_group_files", lambda **kw: ["shard"])
         monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(rows).lazy())
         monkeypatch.setattr(region, "get_bin_table", lambda res: bins)
         monkeypatch.setattr(region, "get_meta_small", lambda: meta)
         df, stats = region.aggregate_region_contacts("chr1", 0, 200_000, list(samples),
-                                                     "10kbp", "KR_OE")
+                                                     "10kbp", "oe")
         return {(r["BinID1"], r["BinID2"]): r for r in df.to_dicts()}, stats
     return run
 
@@ -128,8 +127,8 @@ def test_default_query_path_still_fills_nulls(aggregate, monkeypatch):
     aggregate(BASE, ["S1", "S2", "S3", "S4"])              # installs the mocks
     monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(UNBAL).lazy())
     monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: (["S5"], [5]))
-    df = region.query_region_contacts("chr1", 0, 200_000, ["S5"], "10kbp", value_col="KR_OE")
-    assert df["KR_OE"].null_count() == 0 and (df["KR_OE"] == 0.0).all()
+    df = region.query_region_contacts("chr1", 0, 200_000, ["S5"], "10kbp", value_col="oe")
+    assert df["oe"].null_count() == 0 and (df["oe"] == 0.0).all()
 
 
 def test_unbalanced_sample_with_no_rows_in_window_is_still_left_out(aggregate):
@@ -163,16 +162,16 @@ def test_pixel_masked_for_every_sample_has_no_median(aggregate):
 
 
 def test_balance_probe_reads_the_diagonal_per_chromosome(tmp_path, monkeypatch):
-    # Real parquet: sample 1 balanced (diagonal has values), 2 KR-null throughout, 3 has
-    # off-diagonal NaNs only. 4 has no rows at all: cannot tell, so it is kept.
+    # Real parquet: sample 1 balanced (diagonal has values), 2 null throughout (not balanced),
+    # 3 has off-diagonal NaNs only. 4 has no rows at all: cannot tell, so it is kept.
     f = tmp_path / "group_000.parquet"
     pl.DataFrame({
         "ChromAPI_ID": [1, 1, 2, 2, 3, 3], "dist": [0, 4, 0, 4, 0, 4],
-        "KR_OE": [1.5, NAN, None, None, 2.0, NAN],
+        "oe": [1.5, NAN, None, None, 2.0, NAN],
     }).write_parquet(f)
-    monkeypatch.setattr(region, "get_group_files", lambda **kw: [str(f)])
-    monkeypatch.setattr(region, "USE_S3", False)
+    monkeypatch.setattr(region, "scan_contacts",
+                        lambda res, chrom, ids: pl.scan_parquet(f).filter(pl.col("ChromAPI_ID").is_in(ids)))
     region._BALANCED.clear()
-    assert region._balanced_on_chromosome("chr1", "10kbp", "KR_OE", [1, 2, 3, 4]) == \
+    assert region._balanced_on_chromosome("chr1", "10kbp", "oe", [1, 2, 3, 4]) == \
         {1: True, 2: False, 3: True, 4: True}
     region._BALANCED.clear()

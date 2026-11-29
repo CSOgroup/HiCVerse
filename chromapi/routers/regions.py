@@ -103,7 +103,7 @@ def _group_counts(stats: dict) -> dict:
     summary="Compare aggregated Hi-C contacts between two sample groups",
     description=(
         "Aggregate contacts for a genomic region across two independently filtered "
-        "groups of samples and return both as log2-median KR OE matrices for "
+        "groups of samples and return both as log2-median O/E matrices for "
         "split-diamond visualisation."
     ),
     dependencies=[Depends(require_read_key)],
@@ -113,7 +113,7 @@ async def compare_groups(
     start: int = Query(...),
     end: int = Query(...),
     resolution: Literal["10kbp", "50kbp", "100kbp"] = Query("50kbp"),
-    value_col: Literal["KR_OE", "BalancedCount"] = Query("KR_OE"),
+    value_col: Literal["oe", "balanced"] = Query("oe"),
     # Group A filters
     AtlasCellLineage_A: str | None = Query(None),
     AtlasCellType_A: str | None = Query(None),

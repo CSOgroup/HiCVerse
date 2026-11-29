@@ -16,16 +16,14 @@ from typing import Iterable
 import polars as pl
 from fastapi import HTTPException
 
-from config import PARQUET_GROUP_SIZE, PQ_DB, POLARS_S3_OPTIONS, USE_S3
 from services.common import (
     ensure_metadata_loaded,
-    join_uri,
     parse_samples,
     parse_allowed_columns,
     band_expressions,
     validate_max_bin_distance,
-    grouped_parquet_path,
 )
+from services.contacts import scan_contacts
 from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
 from state import state
 
@@ -36,17 +34,8 @@ MAX_CONCURRENT_SCANS = 20
 # --------------------------------------------------
 # HELPERS
 # --------------------------------------------------
-CIS_10KBP = join_uri(PQ_DB, "10kbp")
-
-def group_path(chrom: str, chromapi_id: int) -> str:
-    return grouped_parquet_path(
-        CIS_10KBP,
-        chrom,
-        chromapi_id,
-        # This service is 10kbp-only (CIS_10KBP above), so it reads that one entry
-        # rather than keeping its own copy of the number.
-        group_size=PARQUET_GROUP_SIZE["10kbp"],
-    )
+# This service reads the 10 kb contacts only.
+PROMOTER_RESOLUTION = "10kbp"
 # --------------------------------------------------
 # MAIN QUERY FUNCTIONS
 # --------------------------------------------------
@@ -91,23 +80,6 @@ def query_promoter_contacts(
     validate_max_bin_distance(max_bin_distance)
 
     
-    # Local filesystem: keep only existing parquet groups.
-    # S3: existence checks are expensive / unavailable, so trust path generation.
-    if USE_S3:
-        paths = sorted({
-            group_path(chrom, cid)
-            for cid in chromapi_ids
-        })
-    else:
-        paths = sorted({
-            str(p)
-            for cid in chromapi_ids
-            for p in [Path(group_path(chrom, cid))]
-            if p.exists()
-        })
-    
-    if not paths:
-        return pl.DataFrame()
 
     meta_lf = (
         state.M_main
@@ -153,17 +125,13 @@ def query_promoter_contacts(
     ]
 
     out = (
-        pl.scan_parquet(
-            paths,
-            storage_options=POLARS_S3_OPTIONS if USE_S3 else None,
-        )
+        scan_contacts(PROMOTER_RESOLUTION, chrom, chromapi_ids)
         .filter(
             # No band_id predicate: `band_id` is `dist // 10`, so `dist <= max_bin_distance`
             # already implies `band_id <= max_bin_distance` — the band clause that used to
             # sit here selected nothing extra. It also read a stored column that release 2
             # does not have, which made this query fail outright against db_parquet_v2.
-            pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & (pl.col("dist") <= max_bin_distance)
+            (pl.col("dist") <= max_bin_distance)
             & (
                 pl.col("BinID1").is_in(prom_bins)
                 | pl.col("BinID2").is_in(prom_bins)
@@ -210,7 +178,7 @@ def query_promoter_contact_profile(
     max_bin_distance: int = 100,
 ) -> pl.DataFrame:
     """Query promoter contact profile for a given gene and samples.
-    For visualization. Uses KR_OE as the default value column, but can be extended to support others in the future.
+    For visualization. Uses oe as the default value column, but can be extended to support others in the future.
     """
     contacts = query_promoter_contacts(
         gene_id=gene_id,
@@ -256,16 +224,16 @@ def query_promoter_contact_profile(
         ])
         .group_by(["target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
         .agg([
-            pl.col("KR_OE").median().alias("median_KR_OE"),
-            pl.col("KR_OE").count().alias("n_contacts"),
+            pl.col("oe").median().alias("median_oe"),
+            pl.col("oe").count().alias("n_contacts"),
             pl.col("AtlasID").n_unique().alias("n_samples"),
         ])
         .sort("relative_bin")
     ).with_columns([
-        pl.when(pl.col("median_KR_OE") > 0)
-        .then(pl.col("median_KR_OE").log(base=2))
+        pl.when(pl.col("median_oe") > 0)
+        .then(pl.col("median_oe").log(base=2))
         .otherwise(None)
-        .alias("log2_median_KR_OE")
+        .alias("log2_median_oe")
     ])
 
     # Fill missing bins with 0 so the profile line has no gaps (data sparsity)
@@ -274,8 +242,8 @@ def query_promoter_contact_profile(
         full_range
         .join(out, on="relative_bin", how="left")
         .with_columns([
-            pl.col("log2_median_KR_OE").fill_null(0.0),
-            pl.col("median_KR_OE").fill_null(0.0),
+            pl.col("log2_median_oe").fill_null(0.0),
+            pl.col("median_oe").fill_null(0.0),
             pl.col("n_contacts").fill_null(0),
             pl.col("n_samples").fill_null(0),
         ])
@@ -288,7 +256,7 @@ def query_promoter_sample_heatmap(
     gene_id: str,
     samples: str | list[str],
     max_bin_distance: int = 100,
-    value: str = "KR_OE",
+    value: str = "oe",
 ) -> pl.DataFrame:
     contacts = query_promoter_contacts(
         gene_id=gene_id,

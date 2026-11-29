@@ -73,12 +73,16 @@ def restored_state():
     """Undo whatever load() writes onto the shared AppState singleton.
 
     Split out of `loaded_state` so tests that call `state.load()` themselves — the ones
-    that need to monkeypatch PQ_DB as well — get the same protection.
+    that need to monkeypatch the contact table as well — get the same protection.
     """
+    from services import contacts
     snapshot = {k: getattr(state, k) for k in vars(state)}
     yield state
+    for k in set(vars(state)) - set(snapshot):      # attributes load() added (CONTACT_SAMPLES)
+        delattr(state, k)
     for k, v in snapshot.items():
         setattr(state, k, v)
+    contacts.reset()                                  # forget a table a test pointed at
 
 
 @pytest.fixture
@@ -229,71 +233,100 @@ def test_loops_id_map_matches_the_lookup_table(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# ChromAPI_ID map / contact database agreement
+# ChromAPI_ID map / contact table agreement
 # ---------------------------------------------------------------------------
 #
-# ChromAPI_ID addresses the parquet shards (`ChromAPI_ID // group_size` picks the file,
-# and services/region.py then filters inside it on the same value), so PQ_DB, the master
-# and lookup_tables/AtlasID_to_chromAPI.json have to be swapped together at a release
-# cutover. Getting it wrong never raises on its own: a valid shard opens, rows with that
-# ID are found, metadata joins on, and one sample's contacts come back under another
-# sample's name. state.load() refuses to start instead.
+# The contact table stores rows under ChromAPI_ID, so the table (with its sample lookup),
+# the master and lookup_tables/AtlasID_to_chromAPI.json are swapped together at a release
+# cutover. Getting it wrong never raises on its own — one sample's contacts would come back
+# under another sample's name — so state.load() refuses to start instead.
 
-def _write_probe_shard(root, chromapi_ids):
-    """Write the shard state._probe_id_shard() reads (100kbp / chr22 / group_000)."""
-    shard_dir = root / "100kbp" / "chr22"
-    shard_dir.mkdir(parents=True)
-    pl.DataFrame({
-        "BinID1": [0] * len(chromapi_ids),
-        "BinID2": [0] * len(chromapi_ids),
-        "ChromAPI_ID": list(chromapi_ids),
-    }).write_parquet(shard_dir / "group_000.parquet")
-    return root
+def _write_contact_table(root, rows, lookup):
+    """A tiny contact table (100kbp / chr22) and its sample lookup, as the release build writes them.
+
+    rows:   [(ChromAPI_ID, lineage, grp)]   one contact row each, in the table
+    lookup: [(ChromAPI_ID, AtlasID, lineage, grp)]
+    """
+    from deltalake import write_deltalake
+    table = root / "pq_db_ice"
+    write_deltalake(str(table), pl.DataFrame({
+        "ChromAPI_ID": pl.Series([r[0] for r in rows], dtype=pl.Int32),
+        "BinID1": pl.Series([0] * len(rows), dtype=pl.Int32),
+        "BinID2": pl.Series([1] * len(rows), dtype=pl.Int32),
+        "dist": pl.Series([1] * len(rows), dtype=pl.Int32),
+        "raw_count": pl.Series([3.0] * len(rows), dtype=pl.Float32),
+        "balanced": pl.Series([1.0] * len(rows), dtype=pl.Float32),
+        "oe": pl.Series([0.5] * len(rows), dtype=pl.Float32),
+        "grp": pl.Series([r[2] for r in rows], dtype=pl.Int16),
+        "resolution": ["100kbp"] * len(rows),
+        "chrom": ["chr22"] * len(rows),
+        "lineage": [r[1] for r in rows],
+    }).to_arrow(), partition_by=["resolution", "chrom", "lineage"])
+    lookup_path = root / "pq_db_ice_sample_blocks.parquet"
+    pl.DataFrame({"ChromAPI_ID": pl.Series([l[0] for l in lookup], dtype=pl.Int32),
+                  "AtlasID": [l[1] for l in lookup], "lineage": [l[2] for l in lookup],
+                  "grp": pl.Series([l[3] for l in lookup], dtype=pl.Int16)}).write_parquet(lookup_path)
+    return table, lookup_path
+
+
+def _point_at(monkeypatch, table, lookup_path):
+    import config
+    from services import contacts
+    monkeypatch.setattr(config, "CONTACTS_DB", table)
+    monkeypatch.setattr(config, "CONTACTS_SAMPLES", str(lookup_path))
+    contacts.reset()
 
 
 def test_load_survives_without_a_contact_database(loaded_state):
-    """Dataless is not a mismatch — the whole suite (and CI) runs with no PQ_DB.
+    """Dataless is not a mismatch — the whole suite (and CI) runs with no contact table.
 
-    An unreadable shard means the check could not run, which says nothing about whether
-    the map is right. Only a shard that was read and disagreed is evidence.
+    An unreadable table means the check could not run, which says nothing about whether
+    the map is right. Only a table that was read and disagreed is evidence.
     """
     s = loaded_state(with_mcool_table=True)
 
     assert s.SAMPLE_TO_ID == {"SCA1": 0, "SCA2": 1}
 
 
-def test_load_refuses_a_map_that_disagrees_with_the_shards(tmp_path, monkeypatch):
-    """The release-swap guard: the shard holds ID 0, the map assigns it 0 and 1."""
-    import config
-
+def test_load_refuses_a_table_that_disagrees_with_its_lookup(tmp_path, monkeypatch, restored_state):
+    """The lookup files SCA1 and SCA2 under lineage 'a', but the table only holds SCA1 there."""
     paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
     for name, value in paths.items():
         monkeypatch.setattr(state_module, name, value)
-    monkeypatch.setattr(
-        config, "PQ_DB", _write_probe_shard(tmp_path / "pq_db", [0]),
-    )
+    _point_at(monkeypatch, *_write_contact_table(
+        tmp_path, rows=[(0, "a", 3)], lookup=[(0, "SCA1", "a", 3), (1, "SCA2", "a", 3)]))
 
     with pytest.raises(RuntimeError) as excinfo:
         state.load()
 
-    message = str(excinfo.value)
-    assert "1 only in the map" in message
-    assert "group_000.parquet" in message
+    assert "1 only in the lookup" in str(excinfo.value)
 
 
-def test_load_accepts_a_map_that_matches_the_shards(tmp_path, monkeypatch, restored_state):
-    import config
-
+def test_load_refuses_a_lookup_that_disagrees_with_the_id_map(tmp_path, monkeypatch, restored_state):
+    """The id map says SCA2 -> 1; a lookup claiming SCA2 -> 7 would serve the wrong rows."""
     paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
     for name, value in paths.items():
         monkeypatch.setattr(state_module, name, value)
-    monkeypatch.setattr(
-        config, "PQ_DB", _write_probe_shard(tmp_path / "pq_db", [0, 1]),
-    )
+    _point_at(monkeypatch, *_write_contact_table(
+        tmp_path, rows=[(0, "a", 3), (7, "a", 3)], lookup=[(0, "SCA1", "a", 3), (7, "SCA2", "a", 3)]))
+
+    with pytest.raises(RuntimeError) as excinfo:
+        state.load()
+
+    assert "different ChromAPI_ID in the contact lookup" in str(excinfo.value)
+
+
+def test_load_accepts_a_table_that_matches(tmp_path, monkeypatch, restored_state):
+    paths = _write_fixture_root(tmp_path / "data", with_mcool_table=True)
+    for name, value in paths.items():
+        monkeypatch.setattr(state_module, name, value)
+    _point_at(monkeypatch, *_write_contact_table(
+        tmp_path, rows=[(0, "a", 3), (1, "b", 5)], lookup=[(0, "SCA1", "a", 3), (1, "SCA2", "b", 5)]))
 
     state.load()
 
     assert state.SAMPLE_TO_ID == {"SCA1": 0, "SCA2": 1}
+    assert state.ID_TO_LINEAGE == {0: "a", 1: "b"} and state.ID_TO_GRP == {0: 3, 1: 5}
 
 
 def test_load_refuses_a_master_sample_with_no_chromapi_id(tmp_path, monkeypatch):

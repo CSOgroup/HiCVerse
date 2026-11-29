@@ -46,14 +46,14 @@ def test_pixel_neighborhood_serializes_200(client, monkeypatch):
             "chrom1": ["chr1"], "start1": [0], "end1": [10],
             "chrom2": ["chr1"], "start2": [50], "end2": [60],
             "dist": [5], "band_id": [5],
-            "RawCount": [3.0], "BalancedCount": [1.1], "KR_OE": [0.9],
+            "raw_count": [3.0], "balanced": [1.1], "oe": [0.9],
         }),
     )
     r = client.post("/api/v1/regions/pixels/neighborhood",
                     json={"anchor": {"chrom": "chr1", "start": 0, "end": 10},
                           "samples": ["SCA1"]})
     assert r.status_code == 200
-    assert r.json()[0]["KR_OE"] == 0.9
+    assert r.json()[0]["oe"] == 0.9
 
 
 def test_bins_chromosomes_lists_the_query_set(client):

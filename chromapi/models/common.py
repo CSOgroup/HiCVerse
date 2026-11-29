@@ -16,7 +16,7 @@ Resolution = Literal["10kbp", "50kbp", "100kbp"]
 
 # One value-column type. These match the Hi-C contact parquet column names verbatim
 # (PascalCase passthrough — see PassthroughModel below).
-ValueColumn = Literal["RawCount", "BalancedCount", "KR_OE"]
+ValueColumn = Literal["raw_count", "balanced", "oe"]
 
 
 class TableFormat(str, Enum):
@@ -30,7 +30,7 @@ class PassthroughModel(BaseModel):
     """Base for response models whose rows pass DataFrame columns through verbatim.
 
     Naming convention (API-wide): Hi-C DataFrame columns keep their PascalCase names
-    on the wire (`AtlasID`, `RawCount`, `KR_OE`); only API-derived / wrapper fields
+    on the wire (`AtlasID`, `raw_count`, `oe`); only API-derived / wrapper fields
     are snake_case (`gene_id`, `n_samples`, `data`). The frontend reads these column
     names directly, so the contract is documented, not rewritten.
 

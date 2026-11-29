@@ -14,40 +14,31 @@ from constants.hic import VALUE_COLUMN_DTYPES
 from services.common import (
     band_expressions,
     ensure_state_loaded,
-    grouped_parquet_path,
-    join_uri,
     validate_query_chrom,
 )
+from services.contacts import scan_contacts
 from config import (
-    PQ_DB,
     JOBS_DIR,
     CHR_EXPORT_LIMITS,
     EXPORT_ROW_GROUP_SIZE,
     EXPORT_COMPRESSION,
     BASE_COLUMNS,
-    PARQUET_GROUP_SIZE,
-    USE_S3,
-    POLARS_S3_OPTIONS,
 )
 
-def get_chrom_parquet_files(resolution: str, chrom: str, chromapi_ids: List[int]) -> List[str]:
-    """Group-shard files that hold the requested samples for this chromosome.
+# Samples read per step of an export. The export streams batch by batch into one Parquet
+# writer, so memory stays at one batch whatever the resolution or cohort size.
+EXPORT_BATCH_SAMPLES = 10
 
-    Builds explicit paths (no glob / .exists) so it works on S3 as well as local —
-    the same pattern used by the region / promoter / pixel query services. Only the
-    shards containing the requested ChromAPI_IDs are read.
-    """
+def export_batches(chrom: str, chromapi_ids: List[int]) -> List[List[int]]:
+    """The requested samples in read order: grouped by their block in the contact table
+    (lineage x cell type x disease), so consecutive batches read neighbouring row groups,
+    then cut into batches of EXPORT_BATCH_SAMPLES."""
     # `req.chrom` is a bare str on the request model and reaches this without a bin-table
-    # lookup first, unlike the region/promoter paths. Read impact is nil today (only files
-    # literally named group_NNN.parquet with the contact schema are opened), but the export
-    # also builds an output filename from `chrom` — one refactor away from a write primitive.
-    chrom = validate_query_chrom(chrom)
-    group_size = PARQUET_GROUP_SIZE[resolution]
-    base = join_uri(PQ_DB, resolution)   # layout is {PQ_DB}/{resolution}/{chrom}/group_NNN.parquet
-    return sorted({
-        grouped_parquet_path(base, chrom, cid, group_size)
-        for cid in chromapi_ids
-    })
+    # lookup first; the export also builds an output filename from it, so validate here.
+    validate_query_chrom(chrom)
+    ordered = sorted({int(i) for i in chromapi_ids},
+                     key=lambda i: (state.ID_TO_LINEAGE.get(i, ""), state.ID_TO_GRP.get(i, -1), i))
+    return [ordered[k:k + EXPORT_BATCH_SAMPLES] for k in range(0, len(ordered), EXPORT_BATCH_SAMPLES)]
 
 def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     ensure_state_loaded()
@@ -88,10 +79,10 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     chromapi_ids = found["ChromAPI_ID"].to_list()
 
     value_cols = list(req.values)
-    # Scan only what the shard has; band_id / band_bucket are derived below.
+    # Scan only what the table stores; band_id / band_bucket are derived below.
     columns = BASE_COLUMNS + value_cols
 
-    files = get_chrom_parquet_files(resolution, chrom, chromapi_ids)
+    batches = export_batches(chrom, chromapi_ids)
 
     if req.resolve_loci:
         bins = state.BIN_TABLES.get(resolution)
@@ -131,14 +122,10 @@ def chromosome_export_to_parquet(req: ChromosomeExportRequest) -> dict:
     total_rows = 0
 
     try:
-        for file_path in files:
+        for batch in batches:
             df = (
-                pl.scan_parquet(file_path,
-                                storage_options=POLARS_S3_OPTIONS
-                                if USE_S3 else None
-                                )
+                scan_contacts(resolution, chrom, batch)
                 .select(columns)
-                .filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
                 .with_columns(band_expressions())
                 .collect(engine="streaming")
             )

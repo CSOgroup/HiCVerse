@@ -39,7 +39,7 @@ def query_l1intact_contact_profile(
     uid: str,
     samples: str | Iterable[str],
     max_bin_distance: int = 100,
-    value: str = "KR_OE",
+    value: str = "oe",
 ) -> pl.DataFrame:
 
     chrom, anchor_bins = resolve_l1intact_anchor(uid)

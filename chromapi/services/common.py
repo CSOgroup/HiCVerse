@@ -210,8 +210,8 @@ def band_expressions() -> list[Any]:
     ]
 
 
-# Chromosome names are interpolated into filesystem paths ({SUB_PQ}/{res}/{chrom}.parquet,
-# {PQ_DB}/{res}/{chrom}/group_NNN.parquet), so anything that is not a plain chromosome name
+# Chromosome names are interpolated into filesystem paths ({SUB_PQ}/{res}/{chrom}.parquet)
+# and export file names, so anything that is not a plain chromosome name
 # is a path-traversal primitive. Most callers happen to resolve `chrom` against the in-memory
 # bin table first and bail out before touching a path, but that is an accident of call order,
 # not a guarantee — /compartments passed the raw query value straight through, which made
@@ -250,14 +250,3 @@ def validate_query_chrom(chrom: str) -> str:
     return chrom
 
 
-def grouped_parquet_path(
-    base: Any,
-    chrom: str,
-    chromapi_id: int,
-    group_size: int,
-) -> str:
-    group_num = chromapi_id // group_size
-    base_str = str(base)
-    if base_str.startswith("s3://"):
-        return f"{base_str.rstrip('/')}/{chrom}/group_{group_num:03d}.parquet"
-    return str(Path(base) / chrom / f"group_{group_num:03d}.parquet")
