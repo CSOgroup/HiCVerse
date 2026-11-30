@@ -48,13 +48,16 @@ class RegionAggregateRecord(PassthroughModel):
     end2: int | None = None
     dist: int | None = None
     n_contacts: int | None = None
-    n_samples: int | None = None
-    log2_median: float | None = None
+    n_samples: int | None = None      # samples that observed a contact at this pixel
+    median: float | None = None       # group median, linear; 0 = most samples saw nothing
+    log2_median: float | None = None  # null when median is 0
 
 
 class RegionGroup(PassthroughModel):
     label: str
-    n_samples: int
+    n_samples: int          # samples the medians were taken over
+    n_requested: int | None = None
+    n_unbalanced: int | None = None   # requested samples left out: KR null on this chromosome
     filters: dict[str, str | None]
     data: list[RegionAggregateRecord]
 
