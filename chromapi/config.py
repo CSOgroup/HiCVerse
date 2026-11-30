@@ -56,11 +56,36 @@ CONTACTS_VERSION = int(_contacts_version) if _contacts_version else None
 if USE_S3:
     CONTACTS_DB = os.environ.get("CONTACTS_DB") or f"s3://{S3HV_BUCKET}/hot/db_delta_ice"
     # delta-rs reads S3 itself (not through Polars' options), with object_store keys.
+    # object_store does not read ~/.aws profiles: given only AWS_PROFILE it falls back to the
+    # instance-metadata endpoint and times out (measured on scl-s3, 30 Nov). So the keys are
+    # taken from the environment if set, otherwise resolved from the read-only profile once,
+    # here, with boto3 (already a dependency). Never logged.
+    def _contacts_s3_credentials() -> dict:
+        if os.environ.get("AWS_ACCESS_KEY_ID") and os.environ.get("AWS_SECRET_ACCESS_KEY"):
+            keys = {"AWS_ACCESS_KEY_ID": os.environ["AWS_ACCESS_KEY_ID"],
+                    "AWS_SECRET_ACCESS_KEY": os.environ["AWS_SECRET_ACCESS_KEY"]}
+            if os.environ.get("AWS_SESSION_TOKEN"):
+                keys["AWS_SESSION_TOKEN"] = os.environ["AWS_SESSION_TOKEN"]
+            return keys
+        try:
+            import boto3
+            creds = boto3.Session(profile_name=AWS_HV_PROFILE_R).get_credentials()
+        except Exception:
+            creds = None
+        if creds is None:
+            return {}
+        c = creds.get_frozen_credentials()
+        keys = {"AWS_ACCESS_KEY_ID": c.access_key, "AWS_SECRET_ACCESS_KEY": c.secret_key}
+        if c.token:
+            keys["AWS_SESSION_TOKEN"] = c.token
+        return keys
+
     CONTACTS_STORAGE_OPTIONS = {
         "AWS_ENDPOINT_URL": S3HV_ENDPOINT or "",
         "AWS_ALLOW_HTTP": "true" if (S3HV_ENDPOINT or "").startswith("http://") else "false",
         "AWS_REGION": os.environ.get("AWS_REGION") or "us-east-1",
-        "AWS_PROFILE": AWS_HV_PROFILE_R,
+        "AWS_S3_ADDRESSING_STYLE": "path",
+        **_contacts_s3_credentials(),
     }
     # Calder subcompartments (services/subcomp.py) are still plain Parquet read by Polars.
     POLARS_S3_OPTIONS = {
