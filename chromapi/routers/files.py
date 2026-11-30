@@ -26,9 +26,13 @@ router = APIRouter(tags=["files"])
 
 ATLAS_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
-S3_BUCKET = os.environ.get("S3HV_BUCKET", "")
-S3_ENDPOINT = os.environ.get("S3HV_ENDPOINT", "")
-S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R", "hicverse-r")
+S3_BUCKET = os.environ.get("S3HV_BUCKET") or ""
+S3_ENDPOINT = os.environ.get("S3HV_ENDPOINT") or ""
+# `or`, not a .get() default: compose passes AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}, so a
+# .env.prod without the line hands the container "", which .get() returns verbatim and
+# boto3 rejects as a profile name. config.py already read it this way (so Polars kept
+# working) while every download here returned 500 -- seen in production, Nov 2026.
+S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 
 # Release 2 addresses .mcool objects by AtlasID: the key is `{prefix}{AtlasID}.mcool`
 # and nothing has to be looked up to build it.

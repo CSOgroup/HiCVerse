@@ -51,8 +51,10 @@ def test_mcool_prefix_treats_empty_env_as_unset(monkeypatch):
     monkeypatch.setenv("MCOOL_PREFIX", "")
     monkeypatch.setenv("SUBCOMP_PREFIX", "")
     monkeypatch.setenv("MCOOL_HEAD_WORKERS", "")
+    monkeypatch.setenv("AWS_HV_PROFILE_R", "")   # same trap: empty broke every download
     from routers import files
     importlib.reload(files)
+    assert files.S3_PROFILE == "hicverse-r"
     assert files.MCOOL_PREFIX == "cold/v2/mcool/"
     assert files.SUBCOMP_PREFIX == "cold/v2/subcomp/"
     assert files.MCOOL_HEAD_WORKERS == 16
