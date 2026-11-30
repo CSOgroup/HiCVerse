@@ -596,7 +596,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     for (const d of dataA) mapA.set(`${d.start1}|${d.start2}`, d);
     for (const d of dataB) mapB.set(`${d.start1}|${d.start2}`, d);
 
-    interface DiffCell { i: number; j: number; diff: number | null; aVal: number | null; bVal: number | null; aZero: boolean; bZero: boolean }
+    // A − B is a log ratio, so it is undefined where either median is 0. Those pixels are
+    // not all alike: "A has contacts, B has none" is often the strongest difference in the
+    // map, and must not look like "neither has contacts". `kind` keeps them apart.
+    type DiffKind = 'value' | 'aOnly' | 'bOnly' | 'bothZero' | 'missing';
+    interface DiffCell { i: number; j: number; diff: number | null; aVal: number | null; bVal: number | null; aZero: boolean; bZero: boolean; kind: DiffKind }
     const allKeys = new Set([...mapA.keys(), ...mapB.keys()]);
     const diffData: DiffCell[] = [];
     for (const key of allKeys) {
@@ -605,8 +609,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       const i = ci(ref); const j = cj(ref);
       const aVal = a?.log2_median ?? null;
       const bVal = b?.log2_median ?? null;
-      diffData.push({ i, j, diff: (aVal !== null && bVal !== null) ? aVal - bVal : null, aVal, bVal,
-                      aZero: isZero(a), bZero: isZero(b) });
+      const diff = (aVal !== null && bVal !== null) ? aVal - bVal : null;
+      const aZero = isZero(a); const bZero = isZero(b);
+      const kind: DiffKind = diff !== null ? 'value'
+        : aZero && bZero ? 'bothZero'
+        : bZero && aVal !== null ? 'aOnly'
+        : aZero && bVal !== null ? 'bOnly'
+        : 'missing';
+      diffData.push({ i, j, diff, aVal, bVal, aZero, bZero, kind });
     }
 
     // For diff mode, recompute maxAbs from diff values if not user-overridden
@@ -636,13 +646,30 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     // happening to be stored with start1 <= start2.
     const upper = diffData.filter(d => d.j >= d.i);
 
-    // Fill each triangle with the no-data grey *before* the cells. The backend drops bin
-    // pairs whose aggregated value is not > 0, so those never reach the client and the page
-    // background used to show through as holes. They cluster at maximum genomic separation
-    // — the far corner — which is why they are obvious at 50kbp (10 Mb region cap) and rare
-    // at 10kbp (2 Mb). One polygon per triangle rather than a grid of empty cells: the
-    // visual is identical and it costs two elements instead of nBins squared.
+    // Fill the triangle with the no-data grey *before* the cells. The backend now returns
+    // every pixel of the window (median 0 where no sample saw a contact), so this only shows
+    // through where a group has no median at all -- every sample masked there. One polygon
+    // rather than a grid of empty cells: same visual, one element.
     const noData = '#6b7280';
+
+    // One-sided zeros: stripes in the colour of the group that does have contacts. A plain
+    // group colour would read as a value on the diff scale; stripes cannot.
+    const stripe = (id: string, colour: string) => {
+      const pat = defs.append('pattern').attr('id', id).attr('patternUnits', 'userSpaceOnUse')
+        .attr('width', 4).attr('height', 4).attr('patternTransform', 'rotate(45)');
+      pat.append('rect').attr('width', 4).attr('height', 4).attr('fill', ZERO_FILL);
+      pat.append('rect').attr('width', 2).attr('height', 4).attr('fill', colour);
+      return `url(#${id})`;
+    };
+    const onlyFill: Record<'aOnly' | 'bOnly', string> = {
+      aOnly: stripe('rc-a-only', this.TC.groupA),
+      bOnly: stripe('rc-b-only', this.TC.groupB),
+    };
+    const fillFor = (d: DiffCell): string =>
+      d.kind === 'value' ? colorFn(d.diff)
+        : d.kind === 'aOnly' || d.kind === 'bOnly' ? onlyFill[d.kind]
+        : d.kind === 'bothZero' ? ZERO_FILL
+        : noData;
     g.append('polygon')
       .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
       .attr('fill', noData).attr('opacity', 0.5);
@@ -652,7 +679,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
       .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
       .attr('width', cellDraw).attr('height', cellDraw)
-      .attr('fill', d => d.diff === null && (d.aZero || d.bZero) ? ZERO_FILL : colorFn(d.diff));
+      .attr('fill', fillFor);
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 1);
@@ -666,6 +693,22 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('text-anchor', 'middle').attr('font-size', 16).attr('font-weight', 700)
       .attr('font-family', 'Inter, system-ui, sans-serif').attr('fill', this.TC.groupA)
       .text(`A (${labelA}) − B (${labelB})`);
+
+    // Key for the pixels the colour scale cannot express.
+    const keyItems: [string, string][] = [
+      [onlyFill.aOnly, `contacts in A only (${labelA})`],
+      [onlyFill.bOnly, `contacts in B only (${labelB})`],
+      [ZERO_FILL, 'no contacts in either'],
+      [noData, 'no data'],
+    ];
+    const key = g.append('g').attr('transform', `translate(${matrixPx * 0.06},${matrixPx * 0.80})`)
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('font-size', 11);
+    keyItems.forEach(([fill, text], k) => {
+      const row = key.append('g').attr('transform', `translate(0,${k * 18})`);
+      row.append('rect').attr('width', 12).attr('height', 12).attr('fill', fill)
+        .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 0.5);
+      row.append('text').attr('x', 18).attr('y', 10).attr('fill', this.TC.textFaint).text(text);
+    });
 
     const tooltip = this.appendTooltip(el);
     g.append('rect').attr('x', 0).attr('y', 0).attr('width', matrixPx).attr('height', matrixPx)
@@ -682,8 +725,13 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         if (!cell) { tooltip.style('display', 'none'); return; }
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
         const fmt = (v: number | null, zero = false) => v !== null ? v.toFixed(3) : zero ? '0 contacts' : 'n/a';
-        const diffStr = cell.diff !== null ? cell.diff.toFixed(3)
-          : (cell.aZero || cell.bZero) ? 'undefined — zero in one group' : 'n/a';
+        const diffStr = {
+          value: cell.diff?.toFixed(3) ?? 'n/a',
+          aOnly: 'undefined — contacts in A, none in B',
+          bOnly: 'undefined — contacts in B, none in A',
+          bothZero: 'undefined — no contacts in either group',
+          missing: 'n/a',
+        }[cell.kind];
         tooltip.style('display', 'block').html(
           `<b style="color:#a78bfa">A − B diff</b><br>` +
           `${escapeHtml(chrom)}:${mbF(s1)} × ${mbF(s2)}<br>` +
