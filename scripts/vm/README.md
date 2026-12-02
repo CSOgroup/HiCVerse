@@ -61,7 +61,9 @@ HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb   # only after hg_tracks_sync.sh ha
 HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
 HG_S3_CACHE_MAX_GB=20                   # per worker; total cache <= WORKERS x 20 GB (default 4 x 20)
 
-docker compose --env-file .env.prod up -d --build higlass-api
+# production uses BOTH compose files: the prod file holds the HTTPS routes, TLS and middlewares.
+# Without it the recreated container loses its public route (and /api, /hg answer with the page HTML).
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d --build higlass-api
 ```
 
 SELinux (Rocky): if hgapi gets "permission denied" on these folders, label them once:
