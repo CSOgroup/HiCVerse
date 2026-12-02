@@ -362,6 +362,11 @@ services:
       # per gunicorn worker, ~30 MB per browsed sample. Unused unless HG_MCOOL_S3_URL is set.
       # Prod: a folder on the VM's data disk, e.g. HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
       - "${HG_S3_CACHE_HOST_DIR:-./hgapi/s3_cache}:/cache"
+      # beddb tracks from local disk, mounted OVER the /data mount's media/beddb, so the rest of
+      # /data (release-1 uploads/ on the NAS) keeps coming from HG_DATA_DIR. Filled from S3 by
+      # scripts/vm/hg_tracks_sync.sh. Prod: HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb.
+      # Default = the same folder inside HG_DATA_DIR, i.e. no change.
+      - "${HG_BEDDB_HOST_DIR:-${HG_DATA_DIR:-./hgapi/data}/media/beddb}:/data/media/beddb:ro"
     environment:
       # BASE_DIR drives db.sqlite3, log/hgs.log and config.json -> writable /state.
       - "HIGLASS_SERVER_BASE_DIR=/state"
