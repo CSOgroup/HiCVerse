@@ -15,7 +15,7 @@ size — the other 437 were reprocessed.
 Resumable: an object already present with a matching size is skipped, so an interrupted
 run picks up where it stopped. Run --dry-run first; it prints exactly what would move.
 
-Release 2 is already published — all 1040 are under cold/v2/mcool/ and match the NAS
+Release 2 is already published — all 1040 are under samples/maps/mcool/ and match the NAS
 byte for byte — so today this is a top-up tool for samples added later, and a dry run
 is the cheapest way to confirm the store is still complete.
 
@@ -63,7 +63,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, default=DEFAULT_SRC)
     ap.add_argument("--master", type=Path, default=DEFAULT_MASTER)
-    ap.add_argument("--prefix", default=os.environ.get("MCOOL_PREFIX", "cold/v2/mcool/"))
+    ap.add_argument("--prefix", default=os.environ.get("MCOOL_PREFIX", "samples/maps/mcool/"))
     ap.add_argument("--bucket", default=os.environ.get("S3HV_BUCKET", ""))
     ap.add_argument("--endpoint", default=os.environ.get("S3HV_ENDPOINT", ""))
     ap.add_argument("--profile", default=os.environ.get("AWS_HV_PROFILE_RW", "hicverse-rw"))

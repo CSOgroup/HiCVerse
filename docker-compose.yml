@@ -358,6 +358,18 @@ services:
       #          file locking, which corrupts SQLite rather than failing cleanly.
       - "${HG_DATA_DIR:-./hgapi/data}:/data:ro"
       - "${HG_STATE_DIR:-./hgapi/state}:/state"
+      # Block cache for .mcool served from S3 (tilesets/s3_cooler.py): local disk, one folder
+      # per gunicorn worker, ~30 MB per browsed sample. Unused unless HG_MCOOL_FROM_S3=yes.
+      # Prod: a folder on the VM's data disk, e.g. HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
+      - "${HG_S3_CACHE_HOST_DIR:-./hgapi/s3_cache}:/cache"
+      # Read-only S3 profile for HG_MCOOL_FROM_S3, the same mount chromapi uses (point
+      # AWS_PROFILE_DIR at a directory holding ONLY the read-only profile).
+      - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
+      # beddb tracks from local disk, mounted OVER the /data mount's media/beddb, so the rest of
+      # /data (release-1 uploads/ on the NAS) keeps coming from HG_DATA_DIR. Filled from S3 by
+      # scripts/vm/hg_tracks_sync.sh. Prod: HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb.
+      # Default = the same folder inside HG_DATA_DIR, i.e. no change.
+      - "${HG_BEDDB_HOST_DIR:-${HG_DATA_DIR:-./hgapi/data}/media/beddb}:/data/media/beddb:ro"
     environment:
       # BASE_DIR drives db.sqlite3, log/hgs.log and config.json -> writable /state.
       - "HIGLASS_SERVER_BASE_DIR=/state"
@@ -394,6 +406,20 @@ services:
       # :8080, where a Secure cookie is never stored — set SECURE_COOKIES=False there
       # if you need a working local login.
       - "SECURE_COOKIES=${SECURE_COOKIES:-True}"
+      # .mcool straight from S3, no FUSE mount (tilesets/s3_cooler.py). HG_MCOOL_FROM_S3 is
+      # HiGlass's own switch (default no = tiles from /data/media as before); everything else is
+      # chromAPI's S3 config, read from the same env file: a registered datafile
+      # mcool/<AtlasID>.mcool is read from s3://$S3HV_BUCKET/$MCOOL_PREFIX<AtlasID>.mcool with
+      # the read-only profile $AWS_HV_PROFILE_R (credentials: the AWS_PROFILE_DIR mount).
+      - "HG_MCOOL_FROM_S3=${HG_MCOOL_FROM_S3:-no}"
+      - "S3HV_BUCKET=${S3HV_BUCKET:-}"
+      - "S3HV_ENDPOINT=${S3HV_ENDPOINT:-}"
+      - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
+      - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R:-}"
+      - "HG_S3_CACHE_DIR=/cache/mcool"
+      # Per-worker cache cap (real disk use): over it, a worker closes its S3 maps and empties its
+      # folder. Total cache <= WORKERS x this. Flushes are logged to /state/log/hgs.log.
+      - "HG_S3_CACHE_MAX_GB=${HG_S3_CACHE_MAX_GB:-20}"
     # Bounded so cAdvisor reports a spec limit for the tile server — this makes the
     # "Memory vs limit (%)" panel and the ContainerMemoryNearLimit alert (both keyed
     # on container_spec_memory_limit_bytes > 0) apply to higlass, not just chromapi.
