@@ -89,10 +89,9 @@ _sub_pq_env = os.environ.get("SUB_PQ")
 if _sub_pq_env:
     SUB_PQ = _sub_pq_env if _sub_pq_env.startswith("s3://") else Path(_sub_pq_env)
 elif USE_S3:
-    # _v2 matches how the contact database is versioned in the same bucket
-    # (hot/db_parquet is release 1, hot/db_parquet_v2 is release 2), so the two halves of
-    # a release are named alike rather than one being versioned and the other not.
-    SUB_PQ = f"s3://{S3HV_BUCKET}/hot/db_calder_v2"
+    # The bucket mirrors the versioned database (2026-12-02): the CALDER parquet db is a
+    # release-level product. Was hot/db_calder_v2 (removed after production moved here).
+    SUB_PQ = f"s3://{S3HV_BUCKET}/releases/r2.0/compartments/calder/parquet_db"
 else:
     SUB_PQ = DATA_ROOT / "parquet_calder"
 print(f"SUB_PQ: {SUB_PQ}")
