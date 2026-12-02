@@ -1,6 +1,6 @@
 """Serve registered .mcool tilesets straight from S3 (private bucket), no FUSE mount.
 
-Enabled only when HG_MCOOL_S3_URL is set; otherwise every function here returns the local
+Enabled only when HG_MCOOL_FROM_S3=yes; otherwise every function here returns the local
 path unchanged and nothing else happens.
 
 How it works
@@ -9,7 +9,7 @@ clodius opens a cooler file once per process (``clodius.tiles.cooler.make_mats``
 ``mats[path] = [h5py.File, tileset_info]``; every later tile or tileset_info call for that path
 reuses the open handle. h5py accepts a Python file object, so for a tileset whose registered
 datafile is ``<HG_MCOOL_S3_MATCH><AtlasID>.mcool`` (default ``mcool/``) we open
-``<HG_MCOOL_S3_URL>/<AtlasID>.mcool`` through fsspec (s3) with an on-disk block cache, let
+``s3://<S3HV_BUCKET>/<MCOOL_PREFIX><AtlasID>.mcool`` through fsspec (s3) with an on-disk block cache, let
 clodius build its entry from that object, and file it under the registered path. The registry
 (SQLite, uids, datafile names) is not touched.
 
@@ -23,15 +23,18 @@ Each gunicorn worker gets its own cache folder (``<HG_S3_CACHE_DIR>/w<pid>``): f
 cache keeps its index per process, and two processes writing one cache folder could clobber
 each other's index. gunicorn_conf.child_exit removes a dead worker's folder.
 
-Environment
+Environment (shared with chromAPI, from the same env file)
 -----------
-HG_MCOOL_S3_URL     s3://<bucket>/<prefix>          e.g. s3://recn-fac-fbm-dbc-gciriell-hicverse/cold/maps_mcool
-HG_MCOOL_S3_MATCH   registered datafile prefix      [mcool/]
-HG_S3_ENDPOINT      S3 endpoint URL                 e.g. http://scl-s3.unil.ch
-HG_S3_CACHE_DIR     block-cache root (local disk)   [/cache/mcool]
-HG_S3_BLOCK_SIZE    bytes per cached block          [1048576]
-Credentials: the standard AWS variables (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, or
-AWS_PROFILE with a mounted credentials file). Use the read-only key (hicverse-r).
+HG_MCOOL_FROM_S3    yes|no -- HiGlass's own switch [no]. Deliberately not USE_S3: that one is
+                    already on for chromAPI, and maps must not move before they are on S3.
+S3HV_BUCKET         bucket                           (chromAPI's variable)
+MCOOL_PREFIX        key prefix of the maps [samples/maps/mcool/] (chromAPI's download variable;
+                    a missing trailing "/" is added)
+S3HV_ENDPOINT       S3 endpoint URL                  (chromAPI's variable)
+AWS_HV_PROFILE_R    read-only profile [hicverse-r], from the AWS_PROFILE_DIR mount at /root/.aws
+HG_MCOOL_S3_MATCH   registered datafile prefix served from S3 [mcool/]
+HG_S3_CACHE_DIR     block-cache root (local disk)    [/cache/mcool]
+HG_S3_BLOCK_SIZE    bytes per cached block           [1048576]
 """
 import os
 import shutil
@@ -39,11 +42,17 @@ import threading
 
 import clodius.tiles.cooler as hgco
 
-S3_URL = os.environ.get("HG_MCOOL_S3_URL", "").rstrip("/")
-MATCH = os.environ.get("HG_MCOOL_S3_MATCH", "mcool/")
-ENDPOINT = os.environ.get("HG_S3_ENDPOINT") or None
-CACHE_ROOT = os.environ.get("HG_S3_CACHE_DIR", "/cache/mcool")
-BLOCK_SIZE = int(os.environ.get("HG_S3_BLOCK_SIZE", 1 << 20))
+ENABLED = (os.environ.get("HG_MCOOL_FROM_S3") or "no").strip().lower() in ("yes", "true", "1", "on")
+BUCKET = os.environ.get("S3HV_BUCKET") or ""
+PREFIX = (os.environ.get("MCOOL_PREFIX") or "samples/maps/mcool/").strip("/") + "/"
+ENDPOINT = os.environ.get("S3HV_ENDPOINT") or None
+PROFILE = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
+MATCH = os.environ.get("HG_MCOOL_S3_MATCH") or "mcool/"
+CACHE_ROOT = os.environ.get("HG_S3_CACHE_DIR") or "/cache/mcool"
+BLOCK_SIZE = int(os.environ.get("HG_S3_BLOCK_SIZE") or 1 << 20)
+
+if ENABLED and not BUCKET:
+    raise RuntimeError("HG_MCOOL_FROM_S3 is on but S3HV_BUCKET is empty")
 
 _lock = threading.Lock()
 _fs = None
@@ -51,7 +60,7 @@ _fs_pid = None
 
 
 def enabled():
-    return bool(S3_URL)
+    return ENABLED
 
 
 def worker_cache_dir(pid=None):
@@ -70,7 +79,7 @@ def _filesystem():
     pid = os.getpid()
     if _fs is None or _fs_pid != pid:
         import fsspec
-        target = {"default_block_size": BLOCK_SIZE, "default_cache_type": "none"}
+        target = {"default_block_size": BLOCK_SIZE, "default_cache_type": "none", "profile": PROFILE}
         if ENDPOINT:
             target["client_kwargs"] = {"endpoint_url": ENDPOINT}
         _fs = fsspec.filesystem(
@@ -81,9 +90,8 @@ def _filesystem():
 
 
 def s3_key(datafile_name):
-    """mcool/SCA00001.mcool -> <bucket>/<prefix>/SCA00001.mcool"""
-    base = S3_URL[len("s3://"):] if S3_URL.startswith("s3://") else S3_URL
-    return f"{base}/{datafile_name[len(MATCH):]}"
+    """mcool/SCA00001.mcool -> <bucket>/<MCOOL_PREFIX>SCA00001.mcool"""
+    return f"{BUCKET}/{PREFIX}{datafile_name[len(MATCH):]}"
 
 
 def cooler_path(tileset):
@@ -94,7 +102,7 @@ def cooler_path(tileset):
     """
     path = tileset.datafile.path
     name = tileset.datafile.name
-    if not S3_URL or not name.startswith(MATCH) or path in hgco.mats:
+    if not ENABLED or not name.startswith(MATCH) or path in hgco.mats:
         return path
     with _lock:
         if path not in hgco.mats:

@@ -58,11 +58,15 @@ S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 # every in-process test, with the variable simply absent, got the right prefix. Same
 # trap config.py already sidesteps for SUB_PQ, for the same reason.
 MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX") or "cold/v2/mcool/"
+# The key is prefix + AtlasID with nothing in between, so "samples/maps/mcool" (no slash) would
+# address samples/maps/mcoolSCA00001.mcool and every download would 404. Normalise it.
+MCOOL_PREFIX = MCOOL_PREFIX.rstrip("/") + "/"
 
 # Calder subcompartment calls, one bgzipped BED per sample, addressed the same way.
 # These are what the compartment endpoints serve as parquet — the .bed.gz is the same
 # calls in the form a genome browser or bedtools will take.
 SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX") or "cold/v2/subcomp/"
+SUBCOMP_PREFIX = SUBCOMP_PREFIX.rstrip("/") + "/"   # same reason as MCOOL_PREFIX
 SUBCOMP_SUFFIX = ".bed.gz"
 
 # Bounded fan-out for the per-sample HEADs a manifest needs. Manifests are capped at

@@ -10,7 +10,7 @@ import clodius.tiles.bigwig as hgbi
 import clodius.tiles.fasta as hgfa
 import clodius.tiles.bigbed as hgbb
 import clodius.tiles.cooler as hgco
-import tilesets.s3_cooler as s3c   # .mcool from S3 when HG_MCOOL_S3_URL is set
+import tilesets.s3_cooler as s3c   # .mcool from S3 when HG_MCOOL_FROM_S3=yes
 import clodius.tiles.geo as hggo
 import clodius.tiles.imtiles as hgim
 

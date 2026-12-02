@@ -5,7 +5,7 @@ nothing on the VM mounts neutrino or the NAS for these files.
 
 | files | how the VM gets them |
 |---|---|
-| `.mcool` maps (1.4 TB) | streamed by hgapi from `samples/maps/mcool/` (`tilesets/s3_cooler.py`, `HG_MCOOL_S3_URL`) |
+| `.mcool` maps (1.4 TB) | streamed by hgapi from `samples/maps/mcool/` (`tilesets/s3_cooler.py`, `HG_MCOOL_FROM_S3=yes`) |
 | beddb tracks (2.2 GB, SQLite) | copied to local disk by `hg_tracks_sync.sh` (nightly timer) |
 | HiGlass registry (`db.sqlite3`) | local (`HG_STATE_DIR`), unchanged |
 | release-1 `uploads/` tilesets | still from `HG_DATA_DIR` (NAS) until decided |
@@ -53,11 +53,11 @@ Run it on demand after a release: `sudo systemctl start hicverse-hg-tracks-sync.
 ## 4. Point hgapi at it (`.env.prod`), then restart only HiGlass
 
 ```bash
-HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb
-HG_MCOOL_S3_URL=s3://recn-fac-fbm-dbc-gciriell-hicverse/samples/maps/mcool   # after the move from cold/maps_mcool
-HG_S3_ENDPOINT=http://scl-s3.unil.ch
-HG_S3_ACCESS_KEY=<hicverse-r access key>
-HG_S3_SECRET_KEY=<hicverse-r secret key>
+# already there for chromAPI (reused by HiGlass):
+#   S3HV_BUCKET, S3HV_ENDPOINT, AWS_HV_PROFILE_R=hicverse-r, AWS_PROFILE_DIR (read-only profile)
+MCOOL_PREFIX=samples/maps/mcool/        # downloads AND HiGlass; only after the copy email
+HG_MCOOL_FROM_S3=yes                    # HiGlass's own switch; only after the copy email
+HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb   # only after hg_tracks_sync.sh has run once
 HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
 
 docker compose --env-file .env.prod up -d --build higlass-api
