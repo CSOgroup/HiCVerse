@@ -49,15 +49,15 @@ S3_PROFILE = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 # bucket scan. AtlasEntry is still what the *user* sees — it is the download filename and
 # a manifest field — it is just no longer how the object is found.
 #
-# cold/v2/ holds release 2: 1040 .mcool under mcool/ and 1040 subcompartment .bed.gz
-# under subcomp/, every one byte-size-identical to the NAS copy HiGlass serves. Release
-# 1's cold/mcool/{4DN,ENCODE,NCBI,other}/ stays until release 1 retires; nothing reads it.
+# The bucket mirrors the versioned database (2026-12-02): samples/maps/mcool/ holds the 1040
+# release-2 .mcool (weight -> cis ICE), samples/compartments/calder/subcomp/domains/ the 1040
+# subcompartment .bed.gz. (Formerly cold/v2/, removed.)
 # `or`, not a get() default: docker-compose passes every declared variable, and an
 # unset one arrives as the empty string — which get() happily returns instead of the
 # default. That made the container look for "SCA00801.mcool" at the bucket root while
 # every in-process test, with the variable simply absent, got the right prefix. Same
 # trap config.py already sidesteps for SUB_PQ, for the same reason.
-MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX") or "cold/v2/mcool/"
+MCOOL_PREFIX = os.environ.get("MCOOL_PREFIX") or "samples/maps/mcool/"
 # The key is prefix + AtlasID with nothing in between, so "samples/maps/mcool" (no slash) would
 # address samples/maps/mcoolSCA00001.mcool and every download would 404. Normalise it.
 MCOOL_PREFIX = MCOOL_PREFIX.rstrip("/") + "/"
@@ -65,7 +65,7 @@ MCOOL_PREFIX = MCOOL_PREFIX.rstrip("/") + "/"
 # Calder subcompartment calls, one bgzipped BED per sample, addressed the same way.
 # These are what the compartment endpoints serve as parquet — the .bed.gz is the same
 # calls in the form a genome browser or bedtools will take.
-SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX") or "cold/v2/subcomp/"
+SUBCOMP_PREFIX = os.environ.get("SUBCOMP_PREFIX") or "samples/compartments/calder/subcomp/domains/"
 SUBCOMP_PREFIX = SUBCOMP_PREFIX.rstrip("/") + "/"   # same reason as MCOOL_PREFIX
 SUBCOMP_SUFFIX = ".bed.gz"
 
