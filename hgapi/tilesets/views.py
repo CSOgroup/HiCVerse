@@ -28,6 +28,7 @@ import tilesets.json_schemas as tjs
 
 import clodius.tiles.bam as ctb
 import clodius.tiles.cooler as hgco
+import tilesets.s3_cooler as s3c   # .mcool from S3 when HG_MCOOL_S3_URL is set
 import clodius.tiles.bigwig as hgbi
 import clodius.tiles.fasta as hgfa
 import clodius.tiles.bigbed as hgbb
@@ -198,7 +199,11 @@ def sizes(request):
         elif tgt.get_tileset_filetype(chrom_sizes) == 'bigbed':
             data = hgbb.chromsizes(chrom_sizes.datafile.path)
         elif tgt.get_tileset_filetype(chrom_sizes) == 'cooler':
-            data = tcs.get_cooler_chromsizes(chrom_sizes.datafile.path)
+            # An S3-served .mcool has no local file; its open handle already carries the
+            # sizes (same [[name, size], ...] form as get_cooler_chromsizes).
+            p = s3c.cooler_path(chrom_sizes)
+            data = (hgco.tileset_info(p)["chromsizes"] if p in hgco.mats
+                    else tcs.get_cooler_chromsizes(p))
         elif tgt.get_tileset_filetype(chrom_sizes) == 'chromsizes-tsv':
             data = tcs.get_tsv_chromsizes(chrom_sizes.datafile.path)
         elif tgt.get_tileset_filetype(chrom_sizes) == 'multivec':
@@ -694,7 +699,7 @@ def tileset_info(request):
             )
         elif tileset_object.filetype == 'cooler':
             tileset_infos[tileset_uuid] = hgco.tileset_info(
-                    tileset_object.datafile.path
+                    s3c.cooler_path(tileset_object)
             )
         elif tileset_object.filetype == 'time-interval-json':
             tileset_infos[tileset_uuid] = hgti.tileset_info(

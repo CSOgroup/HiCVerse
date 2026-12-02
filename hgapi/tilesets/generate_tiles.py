@@ -10,6 +10,7 @@ import clodius.tiles.bigwig as hgbi
 import clodius.tiles.fasta as hgfa
 import clodius.tiles.bigbed as hgbb
 import clodius.tiles.cooler as hgco
+import tilesets.s3_cooler as s3c   # .mcool from S3 when HG_MCOOL_S3_URL is set
 import clodius.tiles.geo as hggo
 import clodius.tiles.imtiles as hgim
 
@@ -527,7 +528,7 @@ def generate_tiles(tileset_tile_ids):
     elif tileset.filetype == 'hibed':
         return generate_hibed_tiles(tileset, tile_ids)
     elif tileset.filetype == 'cooler':
-        return hgco.generate_tiles(tileset.datafile.path, tile_ids)
+        return hgco.generate_tiles(s3c.cooler_path(tileset), tile_ids)
     elif tileset.filetype == 'bigwig':
         chromsizes = get_chromsizes(tileset)
         return hgbi.tiles(tileset.datafile.path, tile_ids, chromsizes=chromsizes)
