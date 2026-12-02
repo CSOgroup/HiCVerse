@@ -10,7 +10,7 @@ nothing on the VM mounts neutrino or the NAS for these files.
 | HiGlass registry (`db.sqlite3`) | local (`HG_STATE_DIR`), unchanged |
 | release-1 `uploads/` tilesets | still from `HG_DATA_DIR` (NAS) until decided |
 
-Prerequisite: the data disk mounted at `/srv/hvdata` (see `data/notes/vm_tmp_instructions.org`).
+Prerequisite: the data disk mounted at `/srv/hv_data` (see `data/notes/vm_tmp_instructions.org`).
 
 ## 1. Read-only key, once
 
@@ -28,9 +28,9 @@ EOF
 ```bash
 sudo dnf install -y epel-release && sudo dnf install -y rclone     # or the static binary from rclone.org
 sudo install -D -m 755 scripts/vm/hg_tracks_sync.sh /opt/hicverse/hg_tracks_sync.sh
-mkdir -p /srv/hvdata/hg_media /srv/hvdata/hg_s3_cache
+mkdir -p /srv/hv_data/hg_media /srv/hv_data/hg_s3_cache
 /opt/hicverse/hg_tracks_sync.sh --dry-run      # lists what it would copy, writes nothing
-/opt/hicverse/hg_tracks_sync.sh                # ~10 s: 1,040 beddb -> /srv/hvdata/hg_media/beddb
+/opt/hicverse/hg_tracks_sync.sh                # ~10 s: 1,040 beddb -> /srv/hv_data/hg_media/beddb
 ```
 
 Tested on neutrino (2026-12-02): 1,040 files in 7 s, a second run copies nothing, files
@@ -53,18 +53,18 @@ Run it on demand after a release: `sudo systemctl start hicverse-hg-tracks-sync.
 ## 4. Point hgapi at it (`.env.prod`), then restart only HiGlass
 
 ```bash
-HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb
+HG_BEDDB_HOST_DIR=/srv/hv_data/hg_media/beddb
 HG_MCOOL_S3_URL=s3://recn-fac-fbm-dbc-gciriell-hicverse/samples/maps/mcool   # after the move from cold/maps_mcool
 HG_S3_ENDPOINT=http://scl-s3.unil.ch
 HG_S3_ACCESS_KEY=<hicverse-r access key>
 HG_S3_SECRET_KEY=<hicverse-r secret key>
-HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
+HG_S3_CACHE_HOST_DIR=/srv/hv_data/hg_s3_cache
 
 docker compose --env-file .env.prod up -d --build higlass-api
 ```
 
 SELinux (Rocky): if hgapi gets "permission denied" on these folders, label them once:
-`sudo chcon -Rt container_file_t /srv/hvdata` (new files inherit the label).
+`sudo chcon -Rt container_file_t /srv/hv_data` (new files inherit the label).
 
 ## Safety in the script
 
