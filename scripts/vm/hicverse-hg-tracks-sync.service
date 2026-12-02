@@ -1,12 +1,12 @@
 [Unit]
 Description=HiCVerse: pull HiGlass track files (beddb) from S3 to local disk
 Wants=network-online.target
-After=network-online.target srv-hv_data.mount
-RequiresMountsFor=/srv/hv_data
+After=network-online.target srv-hvdata.mount
+RequiresMountsFor=/srv/hvdata
 
 [Service]
 Type=oneshot
-# The user that runs the docker stack (owns /srv/hv_data). Edit before installing.
+# The user that runs the docker stack (owns /srv/hvdata). Edit before installing.
 User=REPLACE_WITH_DEPLOY_USER
 Environment=HG_SYNC_ENV=/etc/hicverse/s3-ro.env
 ExecStart=/opt/hicverse/hg_tracks_sync.sh

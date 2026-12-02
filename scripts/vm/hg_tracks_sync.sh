@@ -28,7 +28,7 @@ set -a; . "$ENV_FILE"; set +a
 
 S3_ENDPOINT=${S3_ENDPOINT:-http://scl-s3.unil.ch}
 S3_BUCKET=${S3_BUCKET:-recn-fac-fbm-dbc-gciriell-hicverse}
-HG_MEDIA_DIR=${HG_MEDIA_DIR:-/srv/hv_data/hg_media}
+HG_MEDIA_DIR=${HG_MEDIA_DIR:-/srv/hvdata/hg_media}
 MAX_DELETE=${MAX_DELETE:-50}
 DRY=()
 [[ "${1:-}" == "--dry-run" ]] && DRY=(--dry-run)
