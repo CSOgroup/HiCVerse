@@ -35,10 +35,14 @@ AWS_HV_PROFILE_R    read-only profile [hicverse-r], from the AWS_PROFILE_DIR mou
 HG_MCOOL_S3_MATCH   registered datafile prefix served from S3 [mcool/]
 HG_S3_CACHE_DIR     block-cache root (local disk)    [/cache/mcool]
 HG_S3_BLOCK_SIZE    bytes per cached block           [1048576]
+HG_S3_CACHE_MAX_GB  per-worker cache cap, real disk use [20]; total <= WORKERS x this
+HG_S3_CACHE_CHECK_S how often a worker checks its cache size, seconds [60]
 """
+import logging
 import os
 import shutil
 import threading
+import time
 
 import clodius.tiles.cooler as hgco
 
@@ -50,6 +54,13 @@ PROFILE = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 MATCH = os.environ.get("HG_MCOOL_S3_MATCH") or "mcool/"
 CACHE_ROOT = os.environ.get("HG_S3_CACHE_DIR") or "/cache/mcool"
 BLOCK_SIZE = int(os.environ.get("HG_S3_BLOCK_SIZE") or 1 << 20)
+# Per-worker cap: once a worker's cache folder holds more than this (real disk use), the worker
+# closes its S3 files and empties the folder; the next view reopens from S3 (~1 s, once).
+# Disk use is therefore bounded by WORKERS x HG_S3_CACHE_MAX_GB.
+MAX_BYTES = int(float(os.environ.get("HG_S3_CACHE_MAX_GB") or 20) * 1e9)
+CHECK_EVERY_S = float(os.environ.get("HG_S3_CACHE_CHECK_S") or 60)
+
+logger = logging.getLogger(__name__)
 
 if ENABLED and not BUCKET:
     raise RuntimeError("HG_MCOOL_FROM_S3 is on but S3HV_BUCKET is empty")
@@ -57,6 +68,8 @@ if ENABLED and not BUCKET:
 _lock = threading.Lock()
 _fs = None
 _fs_pid = None
+_opened = {}          # registered path -> fsspec file object, this process
+_last_check = 0.0
 
 
 def enabled():
@@ -84,7 +97,8 @@ def _filesystem():
             target["client_kwargs"] = {"endpoint_url": ENDPOINT}
         _fs = fsspec.filesystem(
             "blockcache", target_protocol="s3", target_options=target,
-            cache_storage=worker_cache_dir(pid), check_files=False, expiry_time=False)
+            cache_storage=worker_cache_dir(pid), check_files=False, expiry_time=False,
+            skip_instance_cache=True)   # a fresh instance after a flush, not fsspec's cached one
         _fs_pid = pid
     return _fs
 
@@ -92,6 +106,48 @@ def _filesystem():
 def s3_key(datafile_name):
     """mcool/SCA00001.mcool -> <bucket>/<MCOOL_PREFIX>SCA00001.mcool"""
     return f"{BUCKET}/{PREFIX}{datafile_name[len(MATCH):]}"
+
+
+def cache_bytes(folder=None):
+    """Real disk use of a cache folder. Block-cache files are sparse (they have the size of the
+    whole .mcool but only the fetched blocks are allocated), so count allocated blocks."""
+    total = 0
+    for root, _, files in os.walk(folder or worker_cache_dir()):
+        for f in files:
+            try:
+                total += os.stat(os.path.join(root, f)).st_blocks * 512
+            except FileNotFoundError:
+                pass
+    return total
+
+
+def _flush():
+    """Close every S3-backed file this worker opened and empty its cache folder."""
+    global _fs
+    for path, fobj in list(_opened.items()):
+        entry = hgco.mats.pop(path, None)
+        for handle in ((entry[0],) if entry else ()) + (fobj,):
+            try:
+                handle.close()
+            except Exception:
+                pass
+    _opened.clear()
+    _fs = None
+    shutil.rmtree(worker_cache_dir(), ignore_errors=True)
+
+
+def _maybe_trim():
+    """At most every CHECK_EVERY_S seconds: flush if the cache is over MAX_BYTES."""
+    global _last_check
+    now = time.monotonic()
+    if now - _last_check < CHECK_EVERY_S:
+        return
+    _last_check = now
+    used = cache_bytes()
+    if used > MAX_BYTES:
+        logger.warning("s3_cooler: worker %s cache %.0f MB > %.0f MB cap, flushing %d open maps",
+                       os.getpid(), used / 1e6, MAX_BYTES / 1e6, len(_opened))
+        _flush()
 
 
 def cooler_path(tileset):
@@ -102,11 +158,13 @@ def cooler_path(tileset):
     """
     path = tileset.datafile.path
     name = tileset.datafile.name
-    if not ENABLED or not name.startswith(MATCH) or path in hgco.mats:
+    if not ENABLED or not name.startswith(MATCH):
         return path
     with _lock:
+        _maybe_trim()
         if path not in hgco.mats:
             fobj = _filesystem().open(s3_key(name), "rb")
             hgco.make_mats(fobj)                       # keyed by the file object ...
             hgco.mats[path] = hgco.mats.pop(fobj)      # ... re-filed under the registered path
+            _opened[path] = fobj
     return path

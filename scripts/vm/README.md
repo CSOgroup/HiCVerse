@@ -59,12 +59,22 @@ MCOOL_PREFIX=samples/maps/mcool/        # downloads AND HiGlass; only after the 
 HG_MCOOL_FROM_S3=yes                    # HiGlass's own switch; only after the copy email
 HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb   # only after hg_tracks_sync.sh has run once
 HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
+HG_S3_CACHE_MAX_GB=20                   # per worker; total cache <= WORKERS x 20 GB (default 4 x 20)
 
 docker compose --env-file .env.prod up -d --build higlass-api
 ```
 
 SELinux (Rocky): if hgapi gets "permission denied" on these folders, label them once:
 `sudo chcon -Rt container_file_t /srv/hvdata` (new files inherit the label).
+
+## Cache size
+
+The S3 block cache cannot grow without bound: each worker checks its folder at most once a
+minute and, above `HG_S3_CACHE_MAX_GB` (real disk use), closes its S3 maps and empties it; the
+next view of a sample reopens from S3 (~1 s, once). At container start leftover folders are
+wiped, and a worker's folder is removed when it exits. Flushes are logged to
+`$HG_STATE_DIR/log/hgs.log` (`grep "cap, flushing"`). Check the disk with
+`du -sh /srv/hvdata/hg_s3_cache`.
 
 ## Safety in the script
 

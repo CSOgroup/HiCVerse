@@ -417,6 +417,9 @@ services:
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
       - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R:-}"
       - "HG_S3_CACHE_DIR=/cache/mcool"
+      # Per-worker cache cap (real disk use): over it, a worker closes its S3 maps and empties its
+      # folder. Total cache <= WORKERS x this. Flushes are logged to /state/log/hgs.log.
+      - "HG_S3_CACHE_MAX_GB=${HG_S3_CACHE_MAX_GB:-20}"
     # Bounded so cAdvisor reports a spec limit for the tile server — this makes the
     # "Memory vs limit (%)" panel and the ContainerMemoryNearLimit alert (both keyed
     # on container_spec_memory_limit_bytes > 0) apply to higlass, not just chromapi.
