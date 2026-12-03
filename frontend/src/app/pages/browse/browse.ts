@@ -46,18 +46,17 @@ type BrowseRow = {
   total_cis_contacts: number | null;
   total_long_range_gt20kb: number | null;
   short_long_ratio: number | null;
-  cis_qc: string;
   trans_total: number | null;
   PaperDOI: string;
   InputHicData: string;
-  n_failed_chroms: number | null;
-  best_ref: string;
+  Perturbed: string;
   // From the mcool file-attribute table, joined onto the master by chromapi. NOT the
   // master's own Resolutions_MCOOL / Normalizations_MCOOL, which were generated before
   // the 73 reharmonised samples were rebuilt and still describe their .hic inputs.
   AvailableResolutions: string;
   Normalizations: string;
   NormalizationsAllRes: string;
+  weight_points_to: string;
   ChromNaming: string;
   nChromosomes: number | null;
   HiGlassUID: string;
@@ -78,7 +77,9 @@ type BrowseRow = {
  * curation, which are QC and which describe the file — so people scan the whole list
  * every time. The order here is the order they appear.
  */
-const COLUMN_GROUPS = ['Main curation', 'QC', 'File attributes', 'Downloads'] as const;
+// Contact measurements only: the platform shows measurements and leaves pass/fail to the user
+// (QC verdicts and compartment QC live in the analysis-paper table, not in the served metadata).
+const COLUMN_GROUPS = ['Main curation', 'Contact measurements', 'File attributes', 'Downloads'] as const;
 type ColumnGroup = (typeof COLUMN_GROUPS)[number];
 
 type ColumnDef = {
@@ -189,18 +190,18 @@ export class Browse implements OnInit {
     { key: 'TCGAcode', label: 'TCGA code', visible: false, always: false, group: 'Main curation' },
     { key: 'LabOfOrigin', label: 'Lab of origin', visible: false, always: false, group: 'Main curation' },
     { key: 'GeneticMod', label: 'Genetic mod.', visible: false, always: false, group: 'Main curation' },
+    { key: 'Perturbed', label: 'Perturbed', visible: false, always: false, group: 'Main curation' },
     { key: 'Source', label: 'Source', visible: false, always: false, group: 'Main curation' },
     { key: 'PaperDOI', label: 'Paper DOI', visible: false, link: true, always: false, group: 'Main curation' },
     { key: 'Assay', label: 'Assay', visible: false, always: false, group: 'Main curation' },
     { key: 'RE_type', label: 'RE type', visible: false, always: false, group: 'Main curation' },
 
     // ---- QC ---------------------------------------------------------------------
-    { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false, group: 'QC' },
-    { key: 'total_long_range_gt20kb', label: 'Long range >20kb', visible: false, numeric: true, always: false, group: 'QC' },
-    { key: 'short_long_ratio', label: 'Short/long ratio', visible: false, numeric: true, always: false, group: 'QC' },
-    { key: 'cis_qc', label: 'cis QC', visible: false, always: false, group: 'QC' },
-    { key: 'trans_total', label: 'Total trans contacts', visible: false, numeric: true, always: false, group: 'QC' },
-    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', visible: false, always: false, group: 'QC' },
+    { key: 'total_cis_contacts', label: 'Total cis contacts', visible: false, numeric: true, always: false, group: 'Contact measurements' },
+    { key: 'total_long_range_gt20kb', label: 'Long range >20kb', visible: false, numeric: true, always: false, group: 'Contact measurements' },
+    { key: 'short_long_ratio', label: 'Short/long ratio', visible: false, numeric: true, always: false, group: 'Contact measurements' },
+    { key: 'trans_total', label: 'Total trans contacts', visible: false, numeric: true, always: false, group: 'Contact measurements' },
+    { key: 'Included_Trans_Contacts', label: 'Trans contacts included', visible: false, always: false, group: 'Contact measurements' },
 
     // ---- File attributes --------------------------------------------------------
     // Read from the mcool file table, which is rebuilt from the files themselves
@@ -208,6 +209,8 @@ export class Browse implements OnInit {
     // Normalizations_MCOOL, which are stale for the 73 reharmonised samples.
     { key: 'AvailableResolutions', label: 'MCOOL resolutions', visible: false, always: false, group: 'File attributes' },
     { key: 'Normalizations', label: 'MCOOL normalizations', visible: false, always: false, group: 'File attributes' },
+    { key: 'NormalizationsAllRes', label: 'Normalizations (every resolution)', visible: false, always: false, group: 'File attributes' },
+    { key: 'weight_points_to', label: 'weight → (default balancing)', visible: false, always: false, group: 'File attributes' },
     { key: 'ChromNaming', label: 'Chrom. naming', visible: false, always: false, group: 'File attributes' },
     { key: 'nChromosomes', label: 'Chromosomes', visible: false, numeric: true, always: false, group: 'File attributes' },
 
@@ -295,15 +298,14 @@ export class Browse implements OnInit {
           total_cis_contacts: this.toNumber(row.total_cis_contacts),
           total_long_range_gt20kb: this.toNumber(row.total_long_range_gt20kb),
           short_long_ratio: this.toNumber(row.short_long_ratio),
-          cis_qc: row.cis_qc ?? '',
           trans_total: this.toNumber(row.trans_total ?? row.total_trans_contacts),
           PaperDOI: row.PaperDOI ?? '',
           InputHicData: row.InputHicData ?? '',
-          n_failed_chroms: this.toNumber(row.n_failed_chroms),
-          best_ref: row.best_ref ?? '',
+          Perturbed: row.Perturbed ?? '',
           AvailableResolutions: row.AvailableResolutions ?? row.Resolutions_MCOOL ?? '',
           Normalizations: row.Normalizations ?? row.Normalizations_MCOOL ?? '',
           NormalizationsAllRes: row.NormalizationsAllRes ?? '',
+          weight_points_to: row.weight_points_to ?? '',
           ChromNaming: row.ChromNaming ?? '',
           nChromosomes: this.toNumber(row.nChromosomes),
           HiGlassUID: row.HiGlassUID ?? '',

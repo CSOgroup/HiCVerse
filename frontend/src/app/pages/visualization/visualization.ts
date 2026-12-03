@@ -28,7 +28,6 @@ type MetadataRow = {
   AtlasTissue: string;
   total_cis_contacts: number | null;
   short_long_ratio: number | null;
-  cis_qc: string;
 };
 
 @Component({
@@ -168,13 +167,13 @@ export class VisualizationComponent implements OnInit {
     geneSuggestLoading = signal(false);
 
     // ── Heatmap QC filter ──
-    // Which quality metric to filter on: cis-contact depth, short/long ratio, or the cis_qc flag.
-    heatmapQcMetric = signal<'cis' | 'ratio' | 'qc'>('cis');
+    // Which measurement to filter on: cis-contact depth or short/long ratio. The served metadata carries
+    // measurements only (no pass/fail verdicts), so thresholds are the user's choice.
+    heatmapQcMetric = signal<'cis' | 'ratio'>('cis');
     heatmapMinCis = signal<number | null>(null);            // pending cis threshold
     heatmapMinCisApplied = signal<number | null>(null);     // committed cis threshold
     heatmapMinRatio = signal<number | null>(null);          // pending short/long ratio threshold
     heatmapMinRatioApplied = signal<number | null>(null);   // committed ratio threshold
-    heatmapHideQcFail = signal(false);                      // qc-flag mode: drop cis_qc == fail
     cisFormat = signal<'compact' | 'absolute'>('compact');
 
     // Classic cis-contact cutoffs shown as clickable markers on the slider.
@@ -267,14 +266,6 @@ export class VisualizationComponent implements OnInit {
     // AtlasID → numeric metric value (finite only).
     cisLookup = computed<Map<string, number>>(() => this.numericLookup('total_cis_contacts'));
     ratioLookup = computed<Map<string, number>>(() => this.numericLookup('short_long_ratio'));
-    // AtlasID → cis_qc flag (lowercased).
-    qcLookup = computed<Map<string, string>>(() => {
-      const m = new Map<string, string>();
-      for (const row of this.metadata()) {
-        if (row.cis_qc) m.set(row.AtlasID, String(row.cis_qc).toLowerCase());
-      }
-      return m;
-    });
 
     private numericLookup(field: 'total_cis_contacts' | 'short_long_ratio'): Map<string, number> {
       const m = new Map<string, number>();
@@ -313,12 +304,6 @@ export class VisualizationComponent implements OnInit {
     filteredHeatmapData = computed<any[]>(() => {
       const rows: any[] = this.heatmapData()?.data ?? [];
       const metric = this.heatmapQcMetric();
-
-      if (metric === 'qc') {
-        if (!this.heatmapHideQcFail()) return rows;
-        const q = this.qcLookup();
-        return rows.filter(r => (q.get(r.AtlasID) ?? '') !== 'fail');
-      }
 
       const thr = metric === 'ratio' ? this.heatmapMinRatioApplied() : this.heatmapMinCisApplied();
       if (thr === null) return rows;
@@ -500,7 +485,6 @@ export class VisualizationComponent implements OnInit {
           AtlasTissue: row.AtlasTissue ?? '',
           total_cis_contacts: this.toNumber(row.total_cis_contacts),
           short_long_ratio: this.toNumber(row.short_long_ratio),
-          cis_qc: row.cis_qc ?? '',
         }));
 
         this.metadata.set(rows);
@@ -960,10 +944,9 @@ export class VisualizationComponent implements OnInit {
 	this.heatmapMinCisApplied.set(null);
 	this.heatmapMinRatio.set(null);
 	this.heatmapMinRatioApplied.set(null);
-	this.heatmapHideQcFail.set(false);
     }
 
-    setQcMetric(metric: 'cis' | 'ratio' | 'qc') {
+    setQcMetric(metric: 'cis' | 'ratio') {
 	// Clear any pending/applied filter so switching metrics doesn't carry a stale cutoff.
 	this.resetHeatmapQc();
 	this.heatmapQcMetric.set(metric);

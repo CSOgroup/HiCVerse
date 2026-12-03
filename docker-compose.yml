@@ -121,6 +121,11 @@ services:
       # Live metadata root; empty = DATA_ROOT/hv_metadata. Set it to pin the pre-reorg
       # DATA_ROOT/metadata layout. Must match celery-worker — both read the same tables.
       - "META_DIR=${META_DIR:-}"
+      # Release metadata (sample table + .mcool manifest) from the object store, e.g.
+      # s3://<bucket>/releases/r2.0/metadata; backup copy in META_CACHE_DIR (default /data/meta_cache).
+      # Empty = the previous META_DIR files. See chromapi/core/release_meta.py.
+      - "META_URI=${META_URI:-}"
+      - "META_CACHE_DIR=${META_CACHE_DIR:-}"
       - "REDIS_URL=redis://redis:6379/0"
       # Response cache + rate limiter (separate Redis instance — see redis-cache below).
       - "CACHE_REDIS_URL=${CACHE_REDIS_URL:-redis://redis-cache:6379/0}"
@@ -314,6 +319,11 @@ services:
       # runs in each worker process (worker.py), so a divergence here means the API and
       # the worker disagree about which atlas they are serving.
       - "META_DIR=${META_DIR:-}"
+      # Release metadata (sample table + .mcool manifest) from the object store, e.g.
+      # s3://<bucket>/releases/r2.0/metadata; backup copy in META_CACHE_DIR (default /data/meta_cache).
+      # Empty = the previous META_DIR files. See chromapi/core/release_meta.py.
+      - "META_URI=${META_URI:-}"
+      - "META_CACHE_DIR=${META_CACHE_DIR:-}"
       - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
       # Prefix the .mcool objects live under, keyed by AtlasID.
       # Empty = cold/v2/mcool/ (routers/files.py). "Empty" is exactly what the container

@@ -84,8 +84,9 @@ export class CollectionOverviewComponent implements AfterViewInit, OnChanges, On
         { key: 'Assay', label: 'Assay' },
         { key: 'Source', label: 'Source' },
         { key: 'RE_type', label: 'RE type' },
-        { key: 'Normalizations_MCOOL', label: 'Normalizations' },
-        { key: 'Resolutions_MCOOL', label: 'Resolutions' },
+        // File properties come from the release file manifest (attached by chromAPI), not the sample table.
+        { key: 'Normalizations', label: 'Normalizations' },
+        { key: 'AvailableResolutions', label: 'Resolutions' },
       ],
     },
   ];

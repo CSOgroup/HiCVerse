@@ -15,8 +15,9 @@ export type FieldGroupName =
   | 'Disease'
   | 'Provenance'
   | 'Assay'
-  | 'Processing'
-  | 'QC';
+  | 'Contact measurements'
+  | 'Files'
+  | 'Clusters';
 
 export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string[] }[] = [
   {
@@ -40,17 +41,22 @@ export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string
   {
     name: 'Assay',
     blurb: 'How the library was made.',
-    fields: ['Assay', 'RE_type', 'Included_Trans_Contacts'],
+    fields: ['Assay', 'RE_type', 'Included_Trans_Contacts', 'Perturbed'],
   },
   {
-    name: 'Processing',
-    blurb: 'What the standardisation pipeline produced for this sample.',
-    fields: ['Resolutions_MCOOL', 'Normalizations_MCOOL', 'CalderRunType', 'balanced_group'],
+    name: 'Contact measurements',
+    blurb: 'Measured on the harmonised map. No pass/fail verdict is attached: what to keep is the user\'s call.',
+    fields: ['total_cis_contacts', 'total_long_range_gt20kb', 'short_long_ratio', 'total_trans_contacts'],
   },
   {
-    name: 'QC',
-    blurb: 'Quality verdicts. They are independent — a sample can pass one and fail another.',
-    fields: ['cis_qc', 'chrom_ref_qc', 'calder_qc', 'contact_qc_source', 'best_ref', 'clusters'],
+    name: 'Files',
+    blurb: 'Properties of the .mcool file (from the release file manifest): resolutions, normalisations, and what the default `weight` balancing points to.',
+    fields: ['AvailableResolutions', 'Normalizations', 'NormalizationsAllRes', 'weight_points_to'],
+  },
+  {
+    name: 'Clusters',
+    blurb: 'Samples clustered on their release-2 compartment ranks (k = 19, numbered by size); the landing-page star plot.',
+    fields: ['clusters'],
   },
 ];
 
