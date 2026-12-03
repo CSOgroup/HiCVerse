@@ -199,12 +199,16 @@ export class PromoterHeatmapComponent implements OnChanges {
     const CTYPE_X   = barX(2);
     const LINEAGE_X = barX(3);
 
-    // Compute bottom margin dynamically to fit all annotation legends
-    const COLS = 5;
-    const ROW_H = 17;
-    const legendBlockH = (items: string[]) => Math.ceil(items.length / COLS) * ROW_H + 22;
+    // Compute bottom margin dynamically to fit all annotation legends. Legend text is sized to
+    // be read next to the plot (14 px, 13 px swatches); columns follow the available width.
+    const LEG_FONT = 14;
+    const LEG_SW = 13;
+    const COL_W = 215;
+    const COLS = Math.max(2, Math.floor(((el.clientWidth || 1000) - 60) / COL_W));
+    const ROW_H = 24;
+    const legendBlockH = (items: string[]) => Math.ceil(items.length / COLS) * ROW_H + 30;
     const computedBottom =
-      42 +                       // gradient legend bar + labels
+      60 +                       // gradient legend bar + labels
       legendBlockH(lineages) +
       legendBlockH(cellTypes) +
       legendBlockH(diseases) +
@@ -411,9 +415,9 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     // ---- Heatmap color gradient legend ----
     const legendY = samples.length * CELL_H + 20;
-    const LW = 180;
-    const LH = 12;
-    const legendX = Math.max(0, (bins.length * CELL_W - (LW + 244)) / 2);   // gradient + the two swatches
+    const LW = 260;
+    const LH = 16;
+    const legendX = Math.max(0, (bins.length * CELL_W - (LW + 380)) / 2);   // gradient + the two swatches
 
     const defs = svg.append('defs');
     const grad = defs.append('linearGradient').attr('id', 'hm-grad');
@@ -425,20 +429,19 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const legG = g.append('g').attr('transform', `translate(${legendX},${legendY})`);
     legG.append('rect').attr('width', LW).attr('height', LH).attr('fill', 'url(#hm-grad)');
-    legG.append('text').attr('x', 0).attr('y', LH + 13).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '10px').text(`−${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', LH + 13).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('0');
-    legG.append('text').attr('x', LW).attr('y', LH + 13).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '10px').text(`+${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('log₂ O/E');
+    legG.append('text').attr('x', 0).attr('y', LH + 16).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '13px').text(`−${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', LH + 16).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('0');
+    legG.append('text').attr('x', LW).attr('y', LH + 16).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '13px').text(`+${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('log₂ O/E');
     // The two cell kinds the colour scale cannot express.
     ([[NO_CONTACT_FILL, 'no contacts'], [MASKED_FILL, 'masked bin (no value)']] as const).forEach(([fill, text], k) => {
-      const kx = LW + 24 + k * 110;
+      const kx = LW + 28 + k * 150;
       legG.append('rect').attr('x', kx).attr('y', 0).attr('width', LH).attr('height', LH).attr('fill', fill)
         .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 0.5);
-      legG.append('text').attr('x', kx + LH + 5).attr('y', LH - 2).attr('fill', this.TC.text).attr('font-size', '10px').text(text);
+      legG.append('text').attr('x', kx + LH + 5).attr('y', LH - 2).attr('fill', this.TC.text).attr('font-size', '13px').text(text);
     });
 
     // ---- Annotation legends (below gradient) ----
-    const COL_W = 140;
 
     const drawAnnoLegend = (
       parent: Selection<SVGGElement, unknown, null, undefined>,
@@ -447,19 +450,20 @@ export class PromoterHeatmapComponent implements OnChanges {
       colorFn: (s: string) => string,
     ) => {
       parent.append('text').attr('x', 0).attr('y', -4)
-        .attr('fill', '#f97316').attr('font-size', '10px').attr('font-weight', '700')
+        .attr('fill', '#f97316').attr('font-size', `${LEG_FONT + 1}px`).attr('font-weight', '700')
         .text(title);
       items.forEach((item, i) => {
         const lx = (i % COLS) * COL_W;
         const ly = Math.floor(i / COLS) * ROW_H;
-        parent.append('rect').attr('x', lx).attr('y', ly + 1).attr('width', 9).attr('height', 9).attr('fill', colorFn(item));
-        parent.append('text').attr('x', lx + 13).attr('y', ly + 9).attr('fill', this.TC.text).attr('font-size', '10px')
-          .text(item.length > 17 ? item.slice(0, 16) + '…' : item);
+        parent.append('rect').attr('x', lx).attr('y', ly + 4).attr('width', LEG_SW).attr('height', LEG_SW).attr('fill', colorFn(item));
+        parent.append('text').attr('x', lx + LEG_SW + 6).attr('y', ly + 15).attr('fill', this.TC.text).attr('font-size', `${LEG_FONT}px`)
+          .text(item.length > 24 ? item.slice(0, 23) + '…' : item)
+          .append('title').text(item);
       });
-      return Math.ceil(items.length / COLS) * ROW_H + 10;
+      return Math.ceil(items.length / COLS) * ROW_H + 14;
     };
 
-    let annoY = legendY + 42;
+    let annoY = legendY + 62;
     const addLegend = (
       title: string, items: string[], colorFn: (s: string) => string
     ) => {

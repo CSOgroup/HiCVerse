@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, effect, inject, untracked } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -770,6 +770,11 @@ export class VisualizationComponent implements OnInit {
 	    this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
 	    return;
 	}
+	// Profiles overlay groups for one gene and window; a new gene or distance starts a new plot.
+	const first = this.profiles()[0];
+	if (first && (first.geneId !== this.geneId() || first.params?.max_bin_distance !== String(this.maxBinDistance()))) {
+	    this.profiles.set([]);
+	}
 	this.loading.set(true);
 	this.error.set('');
 	this.doLoadProfile(this.geneId());
@@ -892,6 +897,7 @@ export class VisualizationComponent implements OnInit {
     }
 
     loadHeatmap() {
+	this.heatmapData.set(null);   // the old heatmap leaves the view while the new one loads
 	this.heatmapLoading.set(true);
 	this.heatmapError.set('');
 
@@ -1384,6 +1390,7 @@ export class VisualizationComponent implements OnInit {
     }
 
     loadCompare() {
+      this.compareResult.set(null);   // the old comparison leaves the view while the new one loads
       this.compareLoading.set(true);
       this.compareError.set('');
 
@@ -1501,6 +1508,18 @@ export class VisualizationComponent implements OnInit {
     rpResolution = signal<'10kbp' | '50kbp'>('50kbp');
     rpStart = signal<number | null>(null);
     rpEnd = signal<number | null>(null);
+
+    // A rank profile describes one region. When the region changes, the profiles on screen
+    // describe another one, and overlaying the next query on them mixed coordinates; they are
+    // cleared as soon as chromosome, start, end or resolution change.
+    private lastRpRegion = '';
+    private rpRegionReset = effect(() => {
+      const key = `${this.rpChrom()}|${this.rpStart()}|${this.rpEnd()}|${this.rpResolution()}`;
+      if (this.lastRpRegion && key !== this.lastRpRegion) {
+        untracked(() => { this.rpProfiles.set([]); this.rpError.set(''); });
+      }
+      this.lastRpRegion = key;
+    }, { allowSignalWrites: true });
 
     // Entry unit for the rank-profile coordinates; these are optional (null = whole
     // chromosome), so null has to survive the round trip rather than becoming 0.

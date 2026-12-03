@@ -200,7 +200,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const containerW = el.clientWidth || 900;
     const tracksH = this.tracksHeight();
     // right margin holds the rotated Group A label, mirroring Group B on the left
-    const margin = { top: 64 + tracksH, right: 64, bottom: 72, left: 90 };
+    const margin = { top: 64 + tracksH, right: 64, bottom: 96, left: 90 };
     const innerW = containerW - margin.left - margin.right;
     // Matrix size is set first and the cell step derived from it, rather than the reverse.
     //
@@ -381,9 +381,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     marginLeft: number, innerW: number,
     legendY: number, palette: Palette,
   ) {
-    const lW = Math.min(200, innerW * 0.4);
-    const lH = 10;
-    const lX = marginLeft + (innerW - lW) / 2;
+    // Sized to be read beside the plot: 16 px text, 16 px swatches. The gradient and the two
+    // swatches are centred as one block.
+    const lW = Math.min(300, innerW * 0.4);
+    const lH = 16;
+    const keysW = 300;
+    const lX = marginLeft + Math.max(0, (innerW - lW - keysW) / 2);
     const interp = paletteInterp(palette);
 
     const gradId = `rc-g-${Math.random().toString(36).slice(2)}`;
@@ -395,21 +398,21 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     });
 
     const lt = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 13).attr('fill', this.TC.textMuted).attr('font-family', 'Inter, system-ui, sans-serif');
+      s.attr('font-size', 16).attr('fill', this.TC.textMuted).attr('font-family', 'Inter, system-ui, sans-serif');
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
       .attr('rx', 4).attr('fill', `url(#${gradId})`);
-    lt(svg.append('text').attr('x', lX).attr('y', legendY - 3).attr('text-anchor', 'start').text(`−${maxAbs.toFixed(2)}`));
-    lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 3).attr('text-anchor', 'middle').text(label));
-    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 3).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
-    svg.append('rect').attr('x', lX + lW + 12).attr('y', legendY).attr('width', lH).attr('height', lH)
+    lt(svg.append('text').attr('x', lX).attr('y', legendY - 5).attr('text-anchor', 'start').text(`−${maxAbs.toFixed(2)}`));
+    lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 5).attr('text-anchor', 'middle').text(label));
+    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 5).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
+    svg.append('rect').attr('x', lX + lW + 20).attr('y', legendY).attr('width', lH).attr('height', lH)
       .attr('rx', 2).attr('fill', this.TC.missing);
-    lt(svg.append('text').attr('x', lX + lW + 26).attr('y', legendY + lH - 1).attr('text-anchor', 'start').text('no data'));
+    lt(svg.append('text').attr('x', lX + lW + 42).attr('y', legendY + lH - 2).attr('text-anchor', 'start').text('no data'));
     // Median 0 (most of the group saw no contact) is a value, not missing data; at long range
     // at 10 kb it covers large areas, which read as holes when the key did not name it.
-    svg.append('rect').attr('x', lX + lW + 90).attr('y', legendY).attr('width', lH).attr('height', lH)
+    svg.append('rect').attr('x', lX + lW + 120).attr('y', legendY).attr('width', lH).attr('height', lH)
       .attr('rx', 2).attr('fill', ZERO_FILL).attr('stroke', fgAlpha(0.45)).attr('stroke-width', 0.75);
-    lt(svg.append('text').attr('x', lX + lW + 104).attr('y', legendY + lH - 1).attr('text-anchor', 'start').text('no contacts (median 0)'));
+    lt(svg.append('text').attr('x', lX + lW + 142).attr('y', legendY + lH - 2).attr('text-anchor', 'start').text('no contacts (median 0)'));
   }
 
   private appendXAxis(
@@ -588,7 +591,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
+    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 
   // ── Diff view ──────────────────────────────────────────────────────────────
@@ -717,12 +720,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       [noData, 'no data'],
     ];
     const key = g.append('g').attr('transform', `translate(${matrixPx * 0.06},${matrixPx * 0.80})`)
-      .attr('font-family', 'Inter, system-ui, sans-serif').attr('font-size', 11);
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('font-size', 15);
     keyItems.forEach(([fill, text], k) => {
-      const row = key.append('g').attr('transform', `translate(0,${k * 18})`);
-      row.append('rect').attr('width', 12).attr('height', 12).attr('fill', fill)
+      const row = key.append('g').attr('transform', `translate(0,${k * 24})`);
+      row.append('rect').attr('width', 16).attr('height', 16).attr('fill', fill)
         .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 0.5);
-      row.append('text').attr('x', 18).attr('y', 10).attr('fill', this.TC.textFaint).text(text);
+      row.append('text').attr('x', 23).attr('y', 13).attr('fill', this.TC.textMuted).text(text);
     });
 
     const tooltip = this.appendTooltip(el);
@@ -759,6 +762,6 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
+    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 }
