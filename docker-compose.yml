@@ -348,6 +348,33 @@ services:
       - redis
     restart: unless-stopped
 
+  # Interactive query jobs (chromapi/core/jobs.py): compare_groups and the promoter heatmap
+  # when the browser asks for job=1. Its own queue and worker, so these never wait behind a
+  # chromosome export on the worker above. Prefork pool, not threads: cancelling a job
+  # (DELETE /api/v1/jobs/{id}) terminates its process, which a thread pool cannot do.
+  # No -B: the beat schedule stays on the single export worker.
+  celery-interactive:
+    extends:
+      service: celery-worker
+    container_name: hicverse-celery-interactive
+    command: >
+      celery -A worker:celery_app worker
+      --loglevel=INFO
+      --pool=prefork
+      --concurrency=${CELERY_INTERACTIVE_CONCURRENCY:-3}
+      -Q interactive
+      -n interactive@%h
+    mem_limit: ${CELERY_INTERACTIVE_MEM_LIMIT:-24g}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker:celery_app inspect ping -d interactive@$$HOSTNAME -t 10 || exit 1"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
+    depends_on:
+      - redis
+      - redis-cache
+
   # Slim HiGlass tile server — API only, no React frontend, no internal nginx.
   # Served at /hg/api/v1/... — Traefik strips /hg before forwarding to Django.
   # Angular HiCverse component calls /hg/api/v1/tiles/ etc.

@@ -345,7 +345,7 @@
 
   <app-loading-spiral
     *ngIf="promoterView() === 'heatmap' && heatmapLoading()"
-    label="Building sample heatmap…" />
+    [label]="jobLabel(heatmapJobStatus(), 'Building sample heatmap…')" />
 
   <section *ngIf="promoterView() === 'heatmap' && heatmapData()" class="result-card">
     <div class="result-summary">
@@ -709,7 +709,7 @@
 
       <p *ngIf="compareError()" class="error-message">{{ compareError() }}</p>
 
-      <app-loading-spiral *ngIf="compareLoading()" label="Comparing regions…" />
+      <app-loading-spiral *ngIf="compareLoading()" [label]="jobLabel(compareJobStatus(), 'Comparing regions…')" />
 
       <div *ngIf="compareResult()" class="compare-result-bar">
         <!-- Sample counts moved onto the plot itself (title + per-triangle labels), so

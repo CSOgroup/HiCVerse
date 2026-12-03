@@ -13,6 +13,7 @@ from core.access_log import access_log_middleware, configure_access_log
 from state import state
 from routers import (
     annotations,
+    jobs,
     metadata,
     files,
     bin_tables,
@@ -123,6 +124,7 @@ app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tag
 
 # HiC endpoints
 app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"])
+app.include_router(jobs.router, prefix=f"{API_PREFIX}/jobs", tags=["jobs"])
 app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
 app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
 # Pixel export — metadata-group selected, Parquet only. Two input modes: /region and

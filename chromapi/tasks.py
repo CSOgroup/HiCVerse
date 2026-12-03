@@ -119,3 +119,29 @@ def pixel_loop_export_task(
         "n_samples": len(chromapi_ids),
         "file": out_path.name,
     }
+
+
+@celery_app.task(name="tasks.query_job_task", bind=True)
+def query_job_task(self, name: str, params: dict, cache_key: str) -> dict:
+    """An interactive heavy query (core/jobs.py). The result goes into the response cache under
+    the endpoint's own key; this task returns only a status record."""
+    import json
+
+    import redis
+    from fastapi import HTTPException
+
+    from config import CACHE_REDIS_URL
+    from core.jobs import RESULT_TTL_S
+    from services.heavy_queries import JOBS
+
+    fn = JOBS.get(name)
+    if fn is None:
+        return {"ok": False, "status_code": 400, "detail": f"Unknown query job '{name}'"}
+    try:
+        result = fn(params)
+    except HTTPException as e:
+        return {"ok": False, "status_code": e.status_code, "detail": e.detail}
+    payload = json.dumps(result, default=str).encode("utf-8")
+    redis.Redis.from_url(CACHE_REDIS_URL, socket_timeout=10).set(cache_key, payload, ex=RESULT_TTL_S)
+    logger.info("query job %s %s: %.1f MB cached", name, self.request.id, len(payload) / 1e6)
+    return {"ok": True, "cache_key": cache_key}

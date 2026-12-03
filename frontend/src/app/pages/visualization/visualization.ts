@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, signal, computed, effect, inject, untracked } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { QueryJobService, QueryJobStatus } from '../../services/query-job.service';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
@@ -913,7 +914,10 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasTissue()) params.AtlasTissue = this.atlasTissue();
 
 	this.heatmapSub?.unsubscribe();
-	this.heatmapSub = this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
+	this.heatmapJobStatus.set('queued');
+	// A server-side job: Stop (or a new heatmap) cancels the query on the server too.
+	this.heatmapSub = this.queryJobs.run<any>('/api/v1/promoters/query_promoter_heatmap', this.withCis(params),
+		s => this.heatmapJobStatus.set(s))
 	    .subscribe({
 		next: (result: any) => {
 		    this.heatmapData.set(result);
@@ -929,6 +933,13 @@ export class VisualizationComponent implements OnInit {
     // Stop: drop the request (the browser aborts it) and give the page back. The server
     // finishes the query it already started; a repeat of the same query is then cached.
     private heatmapSub?: Subscription;
+    private queryJobs = inject(QueryJobService);
+    heatmapJobStatus = signal<QueryJobStatus>('queued');
+    compareJobStatus = signal<QueryJobStatus>('queued');
+    /** Spinner text for a query job: waiting for a free worker, or computing. */
+    jobLabel(s: QueryJobStatus, running: string): string {
+      return s === 'queued' ? 'Queued — waiting for a free worker…' : running;
+    }
     stopHeatmap() {
 	this.heatmapSub?.unsubscribe();
 	this.heatmapSub = undefined;
@@ -1414,7 +1425,10 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
 
       this.compareSub?.unsubscribe();
-      this.compareSub = this.http.get('/api/v1/regions/compare_groups', { params: this.withCis(params) }).subscribe({
+      this.compareJobStatus.set('queued');
+      // A server-side job: Stop (or a new comparison) cancels the query on the server too.
+      this.compareSub = this.queryJobs.run<any>('/api/v1/regions/compare_groups', this.withCis(params),
+        s => this.compareJobStatus.set(s)).subscribe({
         next: (result: any) => {
           this.compareResult.set(result);
           this.compareOpen.set(true);

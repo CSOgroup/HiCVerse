@@ -132,6 +132,25 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
     };
   });
 
+  /** Perturbed samples: kept in the collection and flagged, with what was done to them. */
+  readonly perturbed = computed(() => {
+    const rows = this.rows();
+    const yes = rows.filter(r => String(r['Perturbed'] ?? '').toLowerCase() === 'yes');
+    const what = new Map<string, number>();
+    for (const r of yes) {
+      for (const f of ['GeneticMod', 'Treatment']) {
+        const v = String(r[f] ?? '').trim();
+        if (v) what.set(v, (what.get(v) ?? 0) + 1);
+      }
+    }
+    return {
+      count: yes.length,
+      pct: rows.length ? Math.round((yes.length / rows.length) * 1000) / 10 : 0,
+      examples: [...what.entries()].map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count).slice(0, 6),
+    };
+  });
+
   /** Publication status, since PaperDOI holds a status word for some samples. */
   readonly publication = computed(() =>
     summarisePublication(this.rows().map(r => r['PaperDOI']))
@@ -188,28 +207,34 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
   // The field tree, lifted from the About page - where it was hardcoded light (pastel
   // fills, "#111827 !important" labels) and the one D3 chart here with no ThemeService.
   // Shape unchanged; the colours now come from the same tokens as everything else.
+  // Five columns of 200-wide nodes in the 1200-wide viewBox: biology, sample design, assay,
+  // perturbation (Perturbed yes/no, then what was done), disease.
   private readonly nodes: TreeNode[] = [
-    { id: 'Samples', label: 'Samples', subtitle: 'Atlas entries', group: 'root', x: 560, y: 40 },
+    { id: 'Samples', label: 'Samples', subtitle: 'Atlas entries', group: 'root', x: 590, y: 40 },
 
-    { id: 'Bio',     label: 'Biological', subtitle: 'sample identity',   group: 'bio',     x: 210, y: 150 },
-    { id: 'Tech',    label: 'Technical',  subtitle: 'experiment design', group: 'tech',    x: 610, y: 150 },
-    { id: 'Disease', label: 'Disease',    subtitle: 'clinical context',  group: 'disease', x: 940, y: 150 },
+    { id: 'Bio',     label: 'Biological', subtitle: 'sample identity',   group: 'bio',     x: 120,  y: 150 },
+    { id: 'Tech',    label: 'Technical',  subtitle: 'experiment design', group: 'tech',    x: 590,  y: 150 },
+    { id: 'Disease', label: 'Disease',    subtitle: 'clinical context',  group: 'disease', x: 1065, y: 150 },
 
-    { id: 'AtlasGermline',    label: 'AtlasGermline',    subtitle: 'Step 1', group: 'bio', x: 210, y: 270 },
-    { id: 'AtlasTissue',      label: 'AtlasTissue',      subtitle: 'Step 2', group: 'bio', x: 210, y: 390 },
-    { id: 'AtlasCellLineage', label: 'AtlasCellLineage', subtitle: 'Step 3', group: 'bio', x: 210, y: 510 },
-    { id: 'AtlasCellType',    label: 'AtlasCellType',    subtitle: 'Step 4', group: 'bio', x: 210, y: 630 },
-    { id: 'AtlasCellSubtype', label: 'AtlasCellSubtype', subtitle: 'Step 5', group: 'bio', x: 210, y: 750 },
+    { id: 'AtlasGermline',    label: 'AtlasGermline',    subtitle: 'Step 1', group: 'bio', x: 120, y: 270 },
+    { id: 'AtlasTissue',      label: 'AtlasTissue',      subtitle: 'Step 2', group: 'bio', x: 120, y: 390 },
+    { id: 'AtlasCellLineage', label: 'AtlasCellLineage', subtitle: 'Step 3', group: 'bio', x: 120, y: 510 },
+    { id: 'AtlasCellType',    label: 'AtlasCellType',    subtitle: 'Step 4', group: 'bio', x: 120, y: 630 },
+    { id: 'AtlasCellSubtype', label: 'AtlasCellSubtype', subtitle: 'Step 5', group: 'bio', x: 120, y: 750 },
 
-    { id: 'AtlasSampleGroup',   label: 'AtlasSampleGroup',   subtitle: 'Step 1', group: 'tech', x: 500, y: 270 },
-    { id: 'AtlasSampleType',    label: 'AtlasSampleType',    subtitle: 'Step 2', group: 'tech', x: 500, y: 390 },
-    { id: 'AtlasSampleSubtype', label: 'AtlasSampleSubtype', subtitle: 'Step 3', group: 'tech', x: 500, y: 510 },
+    { id: 'AtlasSampleGroup',   label: 'AtlasSampleGroup',   subtitle: 'Step 1', group: 'tech', x: 355, y: 270 },
+    { id: 'AtlasSampleType',    label: 'AtlasSampleType',    subtitle: 'Step 2', group: 'tech', x: 355, y: 390 },
+    { id: 'AtlasSampleSubtype', label: 'AtlasSampleSubtype', subtitle: 'Step 3', group: 'tech', x: 355, y: 510 },
 
-    { id: 'Assay',   label: 'Assay',   subtitle: 'Step 1', group: 'tech', x: 730, y: 270 },
-    { id: 'RE_type', label: 'RE_type', subtitle: 'Step 2', group: 'tech', x: 730, y: 390 },
+    { id: 'Assay',   label: 'Assay',   subtitle: 'Step 1', group: 'tech', x: 590, y: 270 },
+    { id: 'RE_type', label: 'RE_type', subtitle: 'Step 2', group: 'tech', x: 590, y: 390 },
 
-    { id: 'DiseaseType', label: 'DiseaseType', subtitle: 'Step 1', group: 'disease', x: 940, y: 270 },
-    { id: 'CancerType',  label: 'CancerType',  subtitle: 'Step 2', group: 'disease', x: 940, y: 390 },
+    { id: 'Perturbed',  label: 'Perturbed',  subtitle: 'Step 1 · yes / no',      group: 'tech', x: 825, y: 270 },
+    { id: 'GeneticMod', label: 'GeneticMod', subtitle: 'Step 2 · if perturbed',  group: 'tech', x: 825, y: 390 },
+    { id: 'Treatment',  label: 'Treatment',  subtitle: 'Step 2 · if perturbed',  group: 'tech', x: 825, y: 510 },
+
+    { id: 'DiseaseType', label: 'DiseaseType', subtitle: 'Step 1', group: 'disease', x: 1065, y: 270 },
+    { id: 'CancerType',  label: 'CancerType',  subtitle: 'Step 2', group: 'disease', x: 1065, y: 390 },
   ];
 
   private readonly links: TreeLink[] = [
@@ -226,6 +251,9 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
     { source: 'AtlasSampleType', target: 'AtlasSampleSubtype' },
     { source: 'Tech', target: 'Assay' },
     { source: 'Assay', target: 'RE_type' },
+    { source: 'Tech', target: 'Perturbed' },
+    { source: 'Perturbed', target: 'GeneticMod' },
+    { source: 'GeneticMod', target: 'Treatment' },
     { source: 'Disease', target: 'DiseaseType' },
     { source: 'DiseaseType', target: 'CancerType' },
   ];

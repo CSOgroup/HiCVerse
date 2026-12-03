@@ -2,6 +2,7 @@
 Endpoints for querying promoter contact profiles and gene name autocomplete.
 """
 from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi.responses import JSONResponse
 
 from config import MAX_PIXEL_QUERY_SIZE, MAX_HEATMAP_CELLS
 from core.limits import heavy_semaphore, light_semaphore, run_guarded
@@ -11,6 +12,9 @@ from core.security import require_read_key
 from state import AppState, get_app_state, state
 from services import promoters
 from services.common import filter_group_samples
+from services import heavy_queries
+from core import jobs as query_jobs
+from core.cache import _get as cache_get
 from models.promoters import (
     PromoterContactRecord,
     PromoterProfileResponse,
@@ -188,6 +192,7 @@ async def query_promoter_heatmap(
     min_cis_contacts: float | None = Query(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before any group size cap. Omit or 0 to disable."
     ),
+    job: bool = Query(False, description="Run as a background job: answers 202 with a job id (poll /api/v1/jobs/{id}, then fetch its /result) unless the result is already cached."),
     state: AppState = Depends(get_app_state),
 ):
     key = make_key("query_promoter_heatmap", {
@@ -201,67 +206,21 @@ async def query_promoter_heatmap(
     })
 
     try:
+        p = {
+            "gene_id": gene_id, "max_bin_distance": max_bin_distance, "min_cis_contacts": min_cis_contacts,
+            "filters": dict(zip(heavy_queries.HEATMAP_FILTERS, [AtlasSampleType, AtlasCellLineage, AtlasCellType,
+                                                                DiseaseType, CancerType, AtlasTissue])),
+        }
+        if job and query_jobs.jobs_available():
+            hit = await cache_get(key)
+            if hit is not None:
+                return hit
+            return JSONResponse(query_jobs.queued_response(query_jobs.submit("promoter_heatmap", p, key)),
+                                status_code=202)
+
         async def _compute():
-            sample_list = filter_group_samples(
-                AtlasCellLineage=AtlasCellLineage,
-                AtlasCellType=AtlasCellType,
-                AtlasTissue=AtlasTissue,
-                DiseaseType=DiseaseType,
-                CancerType=CancerType,
-                AtlasSampleType=AtlasSampleType,
-                min_cis_contacts=min_cis_contacts,
-                max_samples=None,
-            )
-
-            if not sample_list:
-                raise HTTPException(404, "No samples found for selected metadata filters")
-
-            # Total cells drive both the payload size and the browser's SVG render cost,
-            # so bound the product as well as the sample count.
-            n_bins = 2 * max_bin_distance + 1
-            n_cells = len(sample_list) * n_bins
-            if n_cells > MAX_HEATMAP_CELLS:
-                max_dist_allowed = max(1, (MAX_HEATMAP_CELLS // len(sample_list) - 1) // 2)
-                raise HTTPException(
-                    400,
-                    f"Heatmap too large: {len(sample_list)} samples x {n_bins} bins "
-                    f"= {n_cells:,} cells (max {MAX_HEATMAP_CELLS:,}). "
-                    f"Either narrow the filters or reduce max_bin_distance to "
-                    f"{max_dist_allowed} or less.",
-                )
-
             # Heavy: per-sample matrix — ~4.4s and a 19.9 MB payload at n=426.
-            df = await run_guarded(
-                heavy_semaphore,
-                promoters.query_promoter_sample_heatmap,
-                gene_id=gene_id,
-                samples=sample_list,
-                max_bin_distance=max_bin_distance,
-            )
-
-            if df.is_empty():
-                raise HTTPException(404, f"No contacts found for gene '{gene_id}' with the selected filters.")
-
-            meta_cols = [c for c in ["AtlasID", "AtlasCellLineage", "AtlasCellType", "AtlasSampleType",
-                                      "DiseaseType", "CancerType", "AtlasTissue"]
-                         if c in state.M_main.columns]
-            meta = state.M_main.select(meta_cols).unique(subset=["AtlasID"])
-            df = df.join(meta, on="AtlasID", how="left")
-
-            return {
-                "gene_id": gene_id,
-                "filters": {
-                    "AtlasSampleType": AtlasSampleType,
-                    "AtlasCellLineage": AtlasCellLineage,
-                    "AtlasCellType": AtlasCellType,
-                    "DiseaseType": DiseaseType,
-                    "CancerType": CancerType,
-                    "AtlasTissue": AtlasTissue,
-                },
-                "n_samples": df["AtlasID"].n_unique(),
-                "max_bin_distance": max_bin_distance,
-                "data": df.to_dicts(),
-            }
+            return await run_guarded(heavy_semaphore, heavy_queries.promoter_heatmap, p, state.M_main)
 
         return await cached_json(key, _compute)
 

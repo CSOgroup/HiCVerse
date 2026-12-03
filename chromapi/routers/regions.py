@@ -14,14 +14,13 @@ from core.security import require_read_key
 from utils.parsing import normalize_region_params
 from services.region import query_region_contacts, aggregate_region_contacts
 from services.common import filter_group_samples, validate_query_chrom
+from services import heavy_queries
+from core import jobs as query_jobs
+from core.cache import _get as cache_get
 from services import pixel_interactions as pixel_service
 from models.pixels import PixelNeighborhoodRequest, PixelNeighborhoodRecord
 from models.responses import RegionCompareResponse, RegionContactRecord
 
-
-def _group_label(**filters: str | None) -> str:
-    parts = [v for v in filters.values() if v]
-    return " · ".join(parts) if parts else "All samples"
 
 router = APIRouter(tags=["regions"])
 
@@ -108,14 +107,6 @@ async def region_query(
         raise internal_error(e, "regionSlice")
 
 
-def _group_counts(stats: dict) -> dict:
-    """n_samples is the group the medians were taken over: the requested samples minus those
-    not balanced on this chromosome. It used to be len(requested), which the medians did
-    not use; n_requested / n_unbalanced say how it shrank."""
-    return {"n_samples": stats["n_group"], "n_requested": stats["n_requested"],
-            "n_unbalanced": stats["n_unbalanced"]}
-
-
 @router.get(
     "/compare_groups",
     response_model=RegionCompareResponse,
@@ -150,6 +141,7 @@ async def compare_groups(
     min_cis_contacts: float | None = Query(
         None, ge=0, description="Minimum total cis contacts a sample must have to enter the group. A sequencing-depth floor, applied before the group size cap, so the threshold decides which samples survive rather than being applied to an already-random subset. Omit or 0 to disable."
     ),
+    job: bool = Query(False, description="Run as a background job: answers 202 with a job id (poll /api/v1/jobs/{id}, then fetch its /result) unless the result is already cached. Lets a client show progress and cancel the work on the server."),
 ):
     validate_query_chrom(chrom)
     try:
@@ -170,74 +162,30 @@ async def compare_groups(
             "min_cis_contacts": min_cis_contacts,
         })
 
+        p = {
+            "chrom": chrom, "start": start, "end": end, "resolution": resolution, "value_col": value_col,
+            "A": dict(zip(heavy_queries.GROUP_FIELDS, [AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,
+                                                       DiseaseType_A, CancerType_A, AtlasSampleType_A])),
+            "B": dict(zip(heavy_queries.GROUP_FIELDS, [AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
+                                                       DiseaseType_B, CancerType_B, AtlasSampleType_B])),
+            "min_cis_contacts": min_cis_contacts,
+        }
+        if job and query_jobs.jobs_available():
+            hit = await cache_get(key)
+            if hit is not None:
+                return hit
+            return JSONResponse(query_jobs.queued_response(query_jobs.submit("compare_groups", p, key)),
+                                status_code=202)
+
         async def _compute():
-            samples_a = filter_group_samples(
-                AtlasCellLineage_A, AtlasCellType_A, AtlasTissue_A,
-                DiseaseType_A, CancerType_A, AtlasSampleType_A,
-                min_cis_contacts=min_cis_contacts,
-            )
-            samples_b = filter_group_samples(
-                AtlasCellLineage_B, AtlasCellType_B, AtlasTissue_B,
-                DiseaseType_B, CancerType_B, AtlasSampleType_B,
-                min_cis_contacts=min_cis_contacts,
-            )
-
-            if not samples_a:
-                raise HTTPException(404, "Group A matched no samples")
-            if not samples_b:
-                raise HTTPException(404, "Group B matched no samples")
-
+            samples_a, samples_b = heavy_queries.compare_groups_samples(p)
             # Two region aggregations, tiered by their combined cost: heavy for real cohorts
             # (throughput is flat past 2 concurrent, p95 degrades ~7x; scripts/loadtest/),
             # light for a handful of samples over a small window.
-            (df_a, stats_a), (df_b, stats_b) = await run_guarded(
+            return await run_guarded(
                 region_guard(len(samples_a) + len(samples_b), start, end, resolution),
-                lambda: (
-                    aggregate_region_contacts(chrom, start, end, samples_a, resolution, value_col),
-                    aggregate_region_contacts(chrom, start, end, samples_b, resolution, value_col),
-                ),
+                heavy_queries.compare_groups_result, p, samples_a, samples_b,
             )
-
-            return {
-                "chrom": chrom,
-                "start": start,
-                "end": end,
-                "resolution": resolution,
-                "group_a": {
-                    "label": _group_label(
-                        lineage=AtlasCellLineage_A, cell_type=AtlasCellType_A,
-                        tissue=AtlasTissue_A, disease=DiseaseType_A,
-                        cancer=CancerType_A, sample_type=AtlasSampleType_A,
-                    ),
-                    **_group_counts(stats_a),
-                    "filters": {
-                        "AtlasCellLineage": AtlasCellLineage_A,
-                        "AtlasCellType": AtlasCellType_A,
-                        "AtlasTissue": AtlasTissue_A,
-                        "DiseaseType": DiseaseType_A,
-                        "CancerType": CancerType_A,
-                        "AtlasSampleType": AtlasSampleType_A,
-                    },
-                    "data": df_a.to_dicts() if not df_a.is_empty() else [],
-                },
-                "group_b": {
-                    "label": _group_label(
-                        lineage=AtlasCellLineage_B, cell_type=AtlasCellType_B,
-                        tissue=AtlasTissue_B, disease=DiseaseType_B,
-                        cancer=CancerType_B, sample_type=AtlasSampleType_B,
-                    ),
-                    **_group_counts(stats_b),
-                    "filters": {
-                        "AtlasCellLineage": AtlasCellLineage_B,
-                        "AtlasCellType": AtlasCellType_B,
-                        "AtlasTissue": AtlasTissue_B,
-                        "DiseaseType": DiseaseType_B,
-                        "CancerType": CancerType_B,
-                        "AtlasSampleType": AtlasSampleType_B,
-                    },
-                    "data": df_b.to_dicts() if not df_b.is_empty() else [],
-                },
-            }
 
         return await cached_json(key, _compute)
 

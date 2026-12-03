@@ -5,6 +5,16 @@
   margin: 0 auto;
   padding: 2rem 1rem;
   color: var(--text-1);
+  /* Larger text throughout the dashboard: body text 15% up, and every explicit size below
+     scaled by the same factor. Form controls do not inherit font size by default. */
+  font-size: 1.15rem;
+}
+.chromapi-page input,
+.chromapi-page select,
+.chromapi-page button,
+.chromapi-page textarea,
+.chromapi-page table {
+  font-size: inherit;
 }
 
 /* HERO */
@@ -96,7 +106,7 @@
 
 .tool-panel summary span {
   grid-area: title;
-  font-size: 1.15rem;
+  font-size: 1.322rem;
   min-width: 0;
 }
 
@@ -129,7 +139,7 @@
   background: rgba(217,70,239,0.16);
   color: var(--accent-violet);
 
-  font-size: 1.2rem;
+  font-size: 1.38rem;
   font-weight: 900;
 }
 
@@ -155,7 +165,7 @@
 
 .field label,
 .field-label {
-  font-size: 0.9rem;
+  font-size: 1.035rem;
   font-weight: 800;
   color: var(--accent-orange);
   letter-spacing: 0.02em;
@@ -184,7 +194,7 @@ select,
     );
 
   color: var(--text-1);
-  font-size: 0.92rem;
+  font-size: 1.058rem;
 
   outline: none;
 
@@ -255,7 +265,7 @@ button {
 
   cursor: pointer;
 
-  font-size: 0.92rem;
+  font-size: 1.058rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -358,7 +368,7 @@ button.btn-pixel:hover:not(:disabled) {
 .hint {
   margin-top: 0.5rem;
   color: var(--text-3);
-  font-size: 0.9rem;
+  font-size: 1.035rem;
   line-height: 1.5;
 }
 
@@ -458,7 +468,7 @@ code {
 .sample-selector h3 {
   margin: 0 0 0.75rem;
 
-  font-size: 1.05rem;
+  font-size: 1.208rem;
   font-weight: 900;
 
   color: var(--accent-blue);
@@ -478,7 +488,7 @@ code {
 .sample-selector .select {
   height: 42px;
   padding: 0.6rem 0.75rem;
-  font-size: 0.9rem;
+  font-size: 1.035rem;
 }
 
 /* SAMPLE LIST */
@@ -536,7 +546,7 @@ code {
 .sample-row > span {
   min-width: 0;
   color: var(--text-2);
-  font-size: 0.92rem;
+  font-size: 1.058rem;
   line-height: 1.45;
 }
 
@@ -1466,14 +1476,14 @@ code {
 }
 
 .tool-title {
-  font-size: 1.15rem;
+  font-size: 1.322rem;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: var(--text-strong);
 }
 
 .tool-desc {
-  font-size: 0.9rem;
+  font-size: 1.035rem;
   font-weight: 600;
   color: var(--text-2);
   line-height: 1.4;
@@ -1488,7 +1498,7 @@ code {
   padding: 0.5rem 1rem;
   background: transparent;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: 1.035rem;
   font-weight: 800;
   transition: all 0.15s ease;
 }
