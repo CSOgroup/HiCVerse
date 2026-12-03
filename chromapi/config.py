@@ -46,7 +46,8 @@ AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 # an address. Files are found through the Delta log, and each sample's lineage partition and
 # block come from the sample-block lookup written with the table (CONTACTS_SAMPLES).
 #
-#   CONTACTS_DB        table root: s3://bucket/hot/db_delta_ice, or a local path
+#   CONTACTS_DB        table root: s3://bucket/contacts/pq_db_ice (the bucket mirror of the
+#                      versioned database), or a local path
 #   CONTACTS_VERSION   pin a table version (a release); unset = latest committed version
 #   CONTACTS_SAMPLES   ChromAPI_ID, AtlasID, lineage, grp for every sample in the table
 # --------------------------------------------------------------------------------------
@@ -54,7 +55,7 @@ _contacts_version = os.environ.get("CONTACTS_VERSION")
 CONTACTS_VERSION = int(_contacts_version) if _contacts_version else None
 
 if USE_S3:
-    CONTACTS_DB = os.environ.get("CONTACTS_DB") or f"s3://{S3HV_BUCKET}/hot/db_delta_ice"
+    CONTACTS_DB = os.environ.get("CONTACTS_DB") or f"s3://{S3HV_BUCKET}/contacts/pq_db_ice"
     # delta-rs reads S3 itself (not through Polars' options), with object_store keys.
     # object_store does not read ~/.aws profiles: given only AWS_PROFILE it falls back to the
     # instance-metadata endpoint and times out (measured on scl-s3, 30 Nov). So the keys are

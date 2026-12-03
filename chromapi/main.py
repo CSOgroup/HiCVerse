@@ -196,3 +196,27 @@ app.openapi = _public_openapi
 )
 def api_root():
     return {"status": "ok", "service": "chromAPI", "version": "1.0.0"}
+
+
+@app.get("/api/v1/ready", include_in_schema=False)
+def api_ready():
+    """Readiness: 200 only when queries can be answered — the contact table opens (at its pinned
+    version) and the sample-block lookup is loaded. /api/v1 stays a plain liveness check; the Docker
+    healthcheck uses this, so a container whose table or lookup failed at startup (which only warns)
+    is reported unhealthy instead of serving 500s."""
+    from fastapi.responses import JSONResponse
+    from state import state
+    problems, info = [], {}
+    try:
+        from services import contacts
+        t = contacts.table()
+        info = {"contacts_version": t.version(), "normalization": contacts.normalization()}
+    except Exception as e:  # noqa: BLE001
+        problems.append(f"contact table: {type(e).__name__}: {e}"[:300])
+    if not getattr(state, "ID_TO_LINEAGE", None):
+        problems.append("sample-block lookup is empty (CONTACTS_SAMPLES unreadable or missing)")
+    if getattr(state, "M_main", None) is None or state.M_main.is_empty():
+        problems.append("metadata master not loaded")
+    if problems:
+        return JSONResponse({"status": "not ready", "problems": problems, **info}, status_code=503)
+    return {"status": "ready", **info}

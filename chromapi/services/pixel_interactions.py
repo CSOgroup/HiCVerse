@@ -25,7 +25,7 @@ from services.common import (
     validate_max_bin_distance,
     validate_query_chrom,
 )
-from services.contacts import scan_contacts
+from services.contacts import anchor_window, scan_contacts
 from models.common import Resolution
 from models.pixels import PixelAnchor
 from state import state
@@ -216,6 +216,7 @@ def query_anchor_neighborhood(
             # by the dist predicate beside it, and reading `band_id` as a stored column
             # broke this query against release 2, which does not write one.
             (pl.col("dist") <= max_bin_distance)
+            & anchor_window(anchor_bin_ids, max_bin_distance)
             & (
                 pl.col("BinID1").is_in(anchor_bin_ids)
                 | pl.col("BinID2").is_in(anchor_bin_ids)

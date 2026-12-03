@@ -23,7 +23,7 @@ from services.common import (
     band_expressions,
     validate_max_bin_distance,
 )
-from services.contacts import scan_contacts
+from services.contacts import anchor_window, scan_contacts
 from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
 from state import state
 
@@ -132,6 +132,7 @@ def query_promoter_contacts(
             # sit here selected nothing extra. It also read a stored column that release 2
             # does not have, which made this query fail outright against db_parquet_v2.
             (pl.col("dist") <= max_bin_distance)
+            & anchor_window(prom_bins, max_bin_distance)
             & (
                 pl.col("BinID1").is_in(prom_bins)
                 | pl.col("BinID2").is_in(prom_bins)

@@ -107,7 +107,7 @@ services:
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
       # The contact database: one Delta table. Empty = DATA_ROOT/pq_db_ice locally, or
-      # s3://$S3HV_BUCKET/hot/db_delta_ice when USE_S3 is on. CONTACTS_VERSION pins a table
+      # s3://$S3HV_BUCKET/contacts/pq_db_ice when USE_S3 is on. CONTACTS_VERSION pins a table
       # version (a release; empty = latest). CONTACTS_SAMPLES is the sample-block lookup,
       # default <table>_sample_blocks.parquet next to it.
       #
@@ -193,9 +193,11 @@ services:
     # restart:unless-stopped only reacts to a process *exit*. A wedged uvicorn stays
     # "up" and serves nothing, so probe the health endpoint and let Docker restart it.
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:12000/api/v1', timeout=5).status==200 else 1)\""]
+      # /api/v1/ready, not /api/v1: also fails when the contact table or its sample lookup could not be
+      # read at startup (state.load() only warns), so a broken store shows as unhealthy, not as 500s.
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:12000/api/v1/ready', timeout=20).status==200 else 1)\""]
       interval: 30s
-      timeout: 10s
+      timeout: 25s
       retries: 3
       start_period: 120s
     labels:

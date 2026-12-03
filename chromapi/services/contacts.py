@@ -83,6 +83,22 @@ def blocks_for(chromapi_ids: Iterable[int]) -> tuple[list[int], list[str], list[
     return ids, lineages, grps
 
 
+def anchor_window(anchor_bins, max_dist: int) -> pl.Expr:
+    """Range predicate implied by "BinID1 or BinID2 is an anchor, dist <= max_dist".
+
+    Any such row has BinID1 in [min-D, max] and BinID2 in [min, max+D], so AND-ing this onto the
+    is_in() filter selects exactly the same rows. Its value is pruning: the table is sorted by
+    (grp, dist, BinID1, ...), and file / row-group statistics can skip on a BinID range but not on
+    an OR of is_in() lists (measured ~10 s promoter profiles before this).
+    """
+    bins = [int(b) for b in anchor_bins]
+    if not bins:
+        return pl.lit(False)
+    lo, hi = min(bins), max(bins)
+    return (pl.col("BinID1").is_between(lo - max_dist, hi)
+            & pl.col("BinID2").is_between(lo, hi + max_dist))
+
+
 def scan_contacts(resolution: str, chrom: str, chromapi_ids: Iterable[int] | None = None) -> pl.LazyFrame:
     """Lazy frame over one resolution and chromosome, restricted to the given samples.
 

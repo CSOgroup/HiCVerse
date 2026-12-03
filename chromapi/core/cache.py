@@ -42,7 +42,25 @@ def make_key(endpoint: str, params: dict[str, Any]) -> str:
     """
     canonical = json.dumps(params, sort_keys=True, separators=(",", ":"), default=str)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    return f"hv:cache:v{DATA_VERSION}:{endpoint}:{digest}"
+    return f"hv:cache:v{DATA_VERSION}-{_contacts_tag()}:{endpoint}:{digest}"
+
+
+_TAG: str | None = None
+
+
+def _contacts_tag() -> str:
+    """The contact table's version + normalisation, e.g. 'c8ICE', so switching or re-pinning the table
+    can never serve answers cached from another one (stale KR values under old field names after the
+    ICE switch, or a v8 answer after a v9 re-pin). Resolved once; 'c?' if the table is unreadable
+    (startup checks report that separately)."""
+    global _TAG
+    if _TAG is None:
+        try:
+            from services import contacts
+            _TAG = f"c{contacts.table().version()}{contacts.normalization()}"
+        except Exception:  # noqa: BLE001 — never break key building
+            return "c?"
+    return _TAG
 
 
 async def _get(key: str) -> Any | None:
