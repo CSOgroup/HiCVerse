@@ -31,7 +31,7 @@ class ChromosomeExportRequest(BaseModel):
     # Turning it off is safe in a way it was not before: BinID1/BinID2 are now always
     # written, so the file is still complete — it just needs bins_{resolution}.tsv from
     # GET /api/v1/bins/tables/{resolution} to resolve. Do NOT compute those bins
-    # yourself; chrY and chrM are absent and the final partial bin of each chromosome is
-    # kept at 10kbp and 100kbp but trimmed at 50kbp, so an inferred rule drifts by up to
-    # 22 bins.
+    # yourself: chrY and chrM are absent, so BinIDs are not a fixed formula of the genome.
+    # (Release 2 keeps the final partial bin of every chromosome at all three resolutions;
+    # the earlier 50 kb table trimmed it, which shifted every later chromosome by one bin.)
     resolve_loci: bool = True
