@@ -42,7 +42,7 @@ interface ContactBin {
 interface GroupCounts { n_samples?: number; n_requested?: number; n_unbalanced?: number }
 
 /** "label (n=…)" — n is the group the medians were taken over; samples not balanced on this
- *  chromosome (KR null) are excluded server-side, and the title says so. */
+ *  chromosome (null balanced values) are excluded server-side, and the title says so. */
 function withN(label: string, g: GroupCounts | undefined): string {
   if (g?.n_samples == null) return label;
   return g.n_unbalanced

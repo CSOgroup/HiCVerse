@@ -57,7 +57,7 @@ docker compose --env-file .env.prod up --build -d
 - `SAMPLE_TO_ID` / `ID_TO_SAMPLE` — AtlasID ↔ ChromAPI_ID mappings
 
 **Config (`config.py`):** All paths and limits live here. Key variables:
-- `CONTACTS_DB` — the contact Delta table (local path or `s3://…/hot/db_delta_ice`); `CONTACTS_VERSION` pins a release version; `CONTACTS_SAMPLES` is its sample-block lookup
+- `CONTACTS_DB` — the contact Delta table (local path or `s3://…/contacts/pq_db_ice`, values ICE + cooltools O/E); `CONTACTS_VERSION` pins a release version; `CONTACTS_SAMPLES` is its sample-block lookup (see `docs/data-conventions.md` §3)
 - `SUB_PQ` — subcompartment (Calder) parquets: `{SUB_PQ}/{resolution}/{chrom}.parquet` — one
   file per chromosome holding all samples (`AtlasID` is a *column*, not a path level); see
   `_chrom_path()` in `services/subcomp.py`. Only `10kbp` and `50kbp` exist — `routers/compartments.py`

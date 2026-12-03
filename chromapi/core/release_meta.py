@@ -14,7 +14,7 @@ used (and reported by /api/v1/metadata/source), so a storage outage does not sto
 the previous behaviour (META_DIR/MasterTable_full_metadata.csv), which tests and local dev keep using.
 
 The ID lookup tables and bin tables still come from META_DIR: they must stay in step with the contact
-database the deployment reads (KR shards now, the Delta table later), so they move with that switch.
+database the deployment reads (CONTACTS_DB), so they are switched together with it.
 """
 from __future__ import annotations
 

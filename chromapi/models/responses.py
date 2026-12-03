@@ -57,7 +57,7 @@ class RegionGroup(PassthroughModel):
     label: str
     n_samples: int          # samples the medians were taken over
     n_requested: int | None = None
-    n_unbalanced: int | None = None   # requested samples left out: KR null on this chromosome
+    n_unbalanced: int | None = None   # requested samples left out: not balanced on this chromosome
     filters: dict[str, str | None]
     data: list[RegionAggregateRecord]
 

@@ -418,7 +418,7 @@ def _balanced_on_chromosome(chrom: str, resolution: str, value_col: str,
 
     Reads the diagonal only (dist == 0): a balanced chromosome has balanced diagonal bins,
     and an unbalanced one is null throughout. Against coverage.tsv at 10 kb this finds
-    exactly its KR-null samples (22 on chr1, 70 on chr18 among 600) in < 1 s, where a full
+    exactly its unbalanced samples (KR era: 22 on chr1, 70 on chr18 among 600) in < 1 s, where a full
     chromosome scan takes minutes. At 100 kb most of those samples *are* balanced (3 on
     chr1), so the check is per resolution. A sample with no diagonal rows at all is kept.
     """
@@ -504,7 +504,7 @@ def aggregate_region_contacts(
                         pl.when(v.is_nan()).then(None).otherwise(v).alias("_v")))
 
     # Unbalanced is a property of the sample's chromosome at this resolution, not of the
-    # window: a KR-null sample may store no pixel in a sparse window, and a balanced one may
+    # window: an unbalanced sample may store no pixel in a sparse window, and a balanced one may
     # have only masked (NaN) bins in it. Only samples without a single value here need the
     # chromosome-level answer.
     with_value = set(df.filter(pl.col("_v").is_not_null())["AtlasID"].unique().to_list())
