@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { MetadataService } from '../../services/metadata.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
@@ -110,15 +111,39 @@ export class IgvView implements OnInit {
   promoterLoading          = signal(false);
 
   // ── computed ──────────────────────────────────────────────────────────────
-  matchingRows = computed(() =>
-    this.metadata().filter(row =>
+  sampleSearch = signal('');
+  matchingRows = computed(() => {
+    const q = this.sampleSearch().trim().toLowerCase();
+    return this.metadata().filter(row =>
       (!this.atlasCellType()    || row.AtlasCellType    === this.atlasCellType()) &&
       (!this.atlasCellLineage() || row.AtlasCellLineage === this.atlasCellLineage()) &&
       (!this.diseaseType()      || row.DiseaseType      === this.diseaseType()) &&
       (!this.cancerType()       || row.CancerType       === this.cancerType()) &&
-      (!this.atlasSampleType()  || row.AtlasSampleType  === this.atlasSampleType())
-    )
-  );
+      (!this.atlasSampleType()  || row.AtlasSampleType  === this.atlasSampleType()) &&
+      (!q || row.AtlasID.toLowerCase().includes(q) || row.AtlasEntry.toLowerCase().includes(q))
+    );
+  });
+
+  // The table showed all 1,040 rows at once, every one re-checked on each change; one page
+  // of PAGE_SIZE is plenty to pick at most MAX_TRACKS samples from.
+  readonly PAGE_SIZE = 25;
+  page = signal(0);
+  pageCount = computed(() => Math.max(1, Math.ceil(this.matchingRows().length / this.PAGE_SIZE)));
+  pageRows = computed(() => {
+    const p = Math.min(this.page(), this.pageCount() - 1);
+    return this.matchingRows().slice(p * this.PAGE_SIZE, (p + 1) * this.PAGE_SIZE);
+  });
+  private resetPageOnFilter = effect(() => {
+    this.matchingRows();
+    this.page.set(0);
+  }, { allowSignalWrites: true });
+  trackByAtlasId = (_: number, row: MetadataRow) => row.AtlasID;
+
+  // One request of each kind in flight: a newer region replaces an older request rather
+  // than racing it (a late answer for the previous view used to overwrite the current one).
+  private regionSub?: Subscription;
+  private promoterSub?: Subscription;
+  private annSubs = new Map<string, Subscription>();
 
   constructor(private http: HttpClient) {}
 
@@ -266,11 +291,12 @@ export class IgvView implements OnInit {
   loadPromoterBins(): void {
     const res = this.browserResolution();
     this.promoterLoading.set(true);
+    this.promoterSub?.unsubscribe();
     const params = new HttpParams()
       .set('chrom', this.browserChrom())
       .set('start', String(this.browserStart()))
       .set('end',   String(this.browserEnd()));
-    this.http.get<{ start: number; end: number; count: number; ids: string[] }[]>(
+    this.promoterSub = this.http.get<{ start: number; end: number; count: number; ids: string[] }[]>(
       `/api/v1/bins/annotations/${res}/promoters`, { params }
     ).subscribe({
       next: bins => { this.promoterBins.set(bins); this.promoterLoading.set(false); },
@@ -304,7 +330,8 @@ export class IgvView implements OnInit {
       .set('end',    String(this.browserEnd()))
       .set('column', column);
 
-    this.http.get<{ start: number; end: number; value: number }[]>(
+    this.annSubs.get(catId)?.unsubscribe();
+    this.annSubs.set(catId, this.http.get<{ start: number; end: number; value: number }[]>(
       `/api/v1/bins/annotations/${res}/region`, { params }
     ).subscribe({
       next: values => {
@@ -325,7 +352,7 @@ export class IgvView implements OnInit {
           this.annError.set(err?.error?.detail ?? `Annotation load failed (HTTP ${status})`);
         }
       },
-    });
+    }));
   }
 
   loadAllAnnTracks(): void {
@@ -359,7 +386,8 @@ export class IgvView implements OnInit {
       params = params.append('samples', t.atlasId);
     }
 
-    this.http.get<any[]>('/api/v1/compartments/region', { params }).subscribe({
+    this.regionSub?.unsubscribe();
+    this.regionSub = this.http.get<any[]>('/api/v1/compartments/region', { params }).subscribe({
       next: data => {
         this.browserData.set(data);
         this.browserLoading.set(false);

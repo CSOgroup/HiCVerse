@@ -103,7 +103,16 @@
     <p *ngIf="metadataLoading()" class="loading-text">Loading metadata…</p>
     <p *ngIf="metadataError()" class="error-text">{{ metadataError() }}</p>
 
-    <p class="loading-text">Matching samples: {{ matchingRows().length }}</p>
+    <div class="sample-table-bar">
+      <input type="search" class="sample-search" placeholder="Search AtlasID or entry…"
+             [ngModel]="sampleSearch()" (ngModelChange)="sampleSearch.set($event)" />
+      <span class="loading-text">Matching samples: {{ matchingRows().length }}</span>
+      <span class="pager" *ngIf="pageCount() > 1">
+        <button type="button" [disabled]="page() === 0" (click)="page.set(page() - 1)">‹ Prev</button>
+        <span>Page {{ page() + 1 }} / {{ pageCount() }}</span>
+        <button type="button" [disabled]="page() >= pageCount() - 1" (click)="page.set(page() + 1)">Next ›</button>
+      </span>
+    </div>
 
     <div class="sample-table-wrapper">
       <table class="sample-table">
@@ -120,7 +129,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let row of matchingRows()" [class.selected-row]="isSampleSelected(row)">
+          <tr *ngFor="let row of pageRows(); trackBy: trackByAtlasId" [class.selected-row]="isSampleSelected(row)">
             <td>
               <input type="checkbox"
                      [checked]="isSampleSelected(row)"
