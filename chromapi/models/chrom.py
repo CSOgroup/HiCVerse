@@ -17,7 +17,7 @@ class ChromosomeExportRequest(BaseModel):
     )
 
     values: List[ValueColumn] = Field(
-        default_factory=lambda: ["RawCount", "BalancedCount", "KR_OE"],
+        default_factory=lambda: ["raw_count", "balanced", "oe"],
     )
 
     # Whether to write chrom1/start1/end1/chrom2/start2/end2 beside the BinIDs.

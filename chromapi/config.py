@@ -37,44 +37,75 @@ S3HV_ENDPOINT = os.environ.get("S3HV_ENDPOINT")
 # `or`, not a get() default: compose passes an unset var as "", which get() returns.
 AWS_HV_PROFILE_R = os.environ.get("AWS_HV_PROFILE_R") or "hicverse-r"
 
+# --------------------------------------------------------------------------------------
+# Contact database: one Delta Lake table (see services/contacts.py for its layout).
+#
+# A release swap still moves three things together — the table (pinned by CONTACTS_VERSION),
+# the metadata master and lookup_tables/AtlasID_to_chromAPI.json — and state.py refuses to
+# start when they disagree. What changed from the sharded database: ChromAPI_ID is no longer
+# an address. Files are found through the Delta log, and each sample's lineage partition and
+# block come from the sample-block lookup written with the table (CONTACTS_SAMPLES).
+#
+#   CONTACTS_DB        table root: s3://bucket/contacts/pq_db_ice (the bucket mirror of the
+#                      versioned database), or a local path
+#   CONTACTS_VERSION   pin a table version (a release); unset = latest committed version
+#   CONTACTS_SAMPLES   ChromAPI_ID, AtlasID, lineage, grp for every sample in the table
+# --------------------------------------------------------------------------------------
+_contacts_version = os.environ.get("CONTACTS_VERSION")
+CONTACTS_VERSION = int(_contacts_version) if _contacts_version else None
+
 if USE_S3:
-    # Overridable, and that matters more than convenience here.
-    #
-    # A release swap has to move three things together: this, the metadata master, and
-    # lookup_tables/AtlasID_to_chromAPI.json. They agree on ChromAPI_ID, which is not a
-    # label but the addressing scheme — grouped_parquet_path() picks the shard by
-    # ChromAPI_ID // group_size, services/region.py filters inside the shard on
-    # ChromAPI_ID, and joins the metadata back on it. Release 2 reassigns 766 of the 773
-    # shared samples (assign_chromapi_ids.py orders by lineage so group files stay
-    # lineage-pure), so a mismatch does not fail: a valid shard opens, rows with that ID
-    # are found, metadata is attached, and one sample's contacts come back under another
-    # sample's name.
-    #
-    # While this was hardcoded, the other two were a symlink and a file — changeable on
-    # the VM — and this one needed a code edit and a redeploy. That asymmetry is what
-    # would have made a partial swap the path of least resistance. Now all three move
-    # from .env, and revert together.
-    #
-    # The default is the release this code is built for. The band columns, the loci
-    # convention and the id-map check above all assume release-2 shards, and SUB_PQ below
-    # already defaults to the release-2 Calder set — so an unset PQ_DB used to pair
-    # release-2 code with release-1 contacts. Set PQ_DB only to run against something
-    # else; the startup probe will say whether the map and the shards agree.
-    PQ_DB = os.environ.get("PQ_DB") or f"s3://{S3HV_BUCKET}/hot/db_parquet_v2"
+    CONTACTS_DB = os.environ.get("CONTACTS_DB") or f"s3://{S3HV_BUCKET}/contacts/pq_db_ice"
+    # delta-rs reads S3 itself (not through Polars' options), with object_store keys.
+    # object_store does not read ~/.aws profiles: given only AWS_PROFILE it falls back to the
+    # instance-metadata endpoint and times out (measured on scl-s3, 30 Nov). So the keys are
+    # taken from the environment if set, otherwise resolved from the read-only profile once,
+    # here, with boto3 (already a dependency). Never logged.
+    def _contacts_s3_credentials() -> dict:
+        if os.environ.get("AWS_ACCESS_KEY_ID") and os.environ.get("AWS_SECRET_ACCESS_KEY"):
+            keys = {"AWS_ACCESS_KEY_ID": os.environ["AWS_ACCESS_KEY_ID"],
+                    "AWS_SECRET_ACCESS_KEY": os.environ["AWS_SECRET_ACCESS_KEY"]}
+            if os.environ.get("AWS_SESSION_TOKEN"):
+                keys["AWS_SESSION_TOKEN"] = os.environ["AWS_SESSION_TOKEN"]
+            return keys
+        try:
+            import boto3
+            creds = boto3.Session(profile_name=AWS_HV_PROFILE_R).get_credentials()
+        except Exception:
+            creds = None
+        if creds is None:
+            return {}
+        c = creds.get_frozen_credentials()
+        keys = {"AWS_ACCESS_KEY_ID": c.access_key, "AWS_SECRET_ACCESS_KEY": c.secret_key}
+        if c.token:
+            keys["AWS_SESSION_TOKEN"] = c.token
+        return keys
+
+    CONTACTS_STORAGE_OPTIONS = {
+        "AWS_ENDPOINT_URL": S3HV_ENDPOINT or "",
+        "AWS_ALLOW_HTTP": "true" if (S3HV_ENDPOINT or "").startswith("http://") else "false",
+        "AWS_REGION": os.environ.get("AWS_REGION") or "us-east-1",
+        "AWS_S3_ADDRESSING_STYLE": "path",
+        **_contacts_s3_credentials(),
+    }
+    # Calder subcompartments (services/subcomp.py) are still plain Parquet read by Polars.
     POLARS_S3_OPTIONS = {
         "endpoint_url": S3HV_ENDPOINT,
         "profile": AWS_HV_PROFILE_R,
     }
 else:
-    _pq_db_env = os.environ.get("PQ_DB")
-    PQ_DB = Path(_pq_db_env) if _pq_db_env else DATA_ROOT / "parquet_database"
+    CONTACTS_DB = Path(os.environ.get("CONTACTS_DB") or (DATA_ROOT / "pq_db_ice"))
+    CONTACTS_STORAGE_OPTIONS = None
     POLARS_S3_OPTIONS = None
 
+# The lookup sits next to the table as <table>_sample_blocks.parquet (same store, same release).
+CONTACTS_SAMPLES = os.environ.get("CONTACTS_SAMPLES") or f"{str(CONTACTS_DB).rstrip('/')}_sample_blocks.parquet"
+
 print(f"Using S3: {USE_S3}")
-print(f"PQ_DB: {PQ_DB}")
+print(f"CONTACTS_DB: {CONTACTS_DB} (version {CONTACTS_VERSION or 'latest'})")
 # Calder subcompartment parquets: {SUB_PQ}/{resolution}/{chrom}.parquet
 #
-# Follows PQ_DB onto object storage, and for the same reason: the database is a few
+# Follows CONTACTS_DB onto object storage, and for the same reason: the database is a few
 # hundred MB per release and does not want to be a mount that has to exist, be correct
 # and be writable on every host that runs the API.
 #
@@ -294,21 +325,6 @@ EXPORT_ROW_GROUP_SIZE = {
     "10kbp": 500_000,
 }
 
-# How many samples share one shard: `{PQ_DB}/{res}/{chrom}/group_{ChromAPI_ID // n}.parquet`.
-#
-# The single source. It used to be copied into services/region.py (GROUP_SIZES) and
-# services/promoters.py (a bare `GROUP_SIZE = 50`), which agreed by luck rather than by
-# construction. A drift in any copy would not raise: grouped_parquet_path() would open a
-# *valid* shard for the wrong group, the ChromAPI_ID filter inside it would match nothing,
-# and the query would return an empty result. state._check_id_map_consistency() reads this
-# dict, so it could never have seen a drift in the other two.
-#
-# Changing a value here re-addresses the whole database and requires rebuilding it.
-PARQUET_GROUP_SIZE = {
-    "100kbp": 200,
-    "50kbp": 100,
-    "10kbp": 50,
-}
 
 # The chromosomes the query database holds — contact shards, Calder parquets and bin
 # tables alike. chrY and chrM are in the mcools (state.py records hasChrY/hasChrM per
@@ -325,7 +341,7 @@ EXCLUDED_CHROMOSOMES: tuple[str, ...] = ("chrY", "chrM")
 
 EXPORT_COMPRESSION = "zstd"
 
-# Columns read straight out of a contact shard. band_id and band_bucket are NOT here:
+# Columns read straight out of the contact table. band_id and band_bucket are NOT here:
 # release 2 does not store them, and both are `dist // n` — services/common.py's
 # band_expressions() derives them after the scan, so exports still emit them.
 BASE_COLUMNS = [
@@ -335,9 +351,11 @@ BASE_COLUMNS = [
     "dist",
 ]
 
+# Neutral names: the normalisation behind `balanced` / `oe` is a property of the table
+# (ICE in release 2), recorded in its description, not of the column names.
 VALUE_COLUMNS = [
-    "RawCount",
-    "BalancedCount",
-    "KR_OE",
+    "raw_count",
+    "balanced",
+    "oe",
 ]
 

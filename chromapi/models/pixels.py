@@ -51,6 +51,6 @@ class PixelNeighborhoodRecord(PassthroughModel):
     end2: int | None = None
     dist: int | None = None
     band_id: int | None = None
-    RawCount: float | None = None
-    BalancedCount: float | None = None
-    KR_OE: float | None = None
+    raw_count: float | None = None
+    balanced: float | None = None
+    oe: float | None = None

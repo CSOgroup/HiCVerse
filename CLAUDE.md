@@ -57,7 +57,7 @@ docker compose --env-file .env.prod up --build -d
 - `SAMPLE_TO_ID` / `ID_TO_SAMPLE` — AtlasID ↔ ChromAPI_ID mappings
 
 **Config (`config.py`):** All paths and limits live here. Key variables:
-- `PQ_DB` — root of the contact parquet database (local or `s3://`)
+- `CONTACTS_DB` — the contact Delta table (local path or `s3://…/contacts/pq_db_ice`, values ICE + cooltools O/E); `CONTACTS_VERSION` pins a release version; `CONTACTS_SAMPLES` is its sample-block lookup (see `docs/data-conventions.md` §3)
 - `SUB_PQ` — subcompartment (Calder) parquets: `{SUB_PQ}/{resolution}/{chrom}.parquet` — one
   file per chromosome holding all samples (`AtlasID` is a *column*, not a path level); see
   `_chrom_path()` in `services/subcomp.py`. Only `10kbp` and `50kbp` exist — `routers/compartments.py`
@@ -65,18 +65,25 @@ docker compose --env-file .env.prod up --build -d
 - `MAX_PIXEL_QUERY_SIZE = 600`, `MAX_GROUP_SAMPLES = 600` (in `services/common.py`)
 - `MAX_REGION_SIZE_BY_RESOLUTION` — per-resolution region size caps
 
-**Parquet layout for Hi-C contacts:**
-Contacts are sharded into group parquets: `{PQ_DB}/{resolution}/{chrom}/group_{NNN}.parquet`. Samples are assigned to groups via `grouped_parquet_path()` in `services/common.py` using `ChromAPI_ID // group_size`. This allows loading only the relevant shard for a sample set.
+**Contact table (Delta Lake):**
+One Delta table, partitioned `resolution=/chrom=/lineage=` (lineage = slug of `AtlasCellLineage` at build time).
+Columns: `ChromAPI_ID, BinID1, BinID2, dist, raw_count, balanced, oe, grp`. Values use neutral names;
+the normalisation (ICE in release 2) is recorded in the table description. Inside each file rows are
+sorted by `(grp, dist, BinID1, ChromAPI_ID)`, `grp` being the sample's lineage x cell type x disease
+block, so cohort queries prune partitions, files and row groups. All reads go through
+`services/contacts.scan_contacts(resolution, chrom, ids)`, which adds the lineage / grp / ID filters
+from the sample-block lookup (loaded into `state.ID_TO_LINEAGE` / `state.ID_TO_GRP`).
 
 **Router → Service pattern:** Each router (`routers/*.py`) handles HTTP, validates, and delegates to `services/*.py`. Key services:
-- `services/common.py` — `filter_group_samples()` (metadata filter → AtlasID list), `grouped_parquet_path()`, shared utilities
+- `services/common.py` — `filter_group_samples()` (metadata filter → AtlasID list), shared utilities
+- `services/contacts.py` — the contact table: `scan_contacts()`, `table()`, `normalization()`
 - `services/region.py` — `query_region_contacts()`, `aggregate_region_contacts()` — region-level Hi-C
 - `services/promoters.py` — `query_promoter_contacts()`, `query_promoter_contact_profile()`, `query_promoter_sample_heatmap()`
 - `services/subcomp.py` — `aggregate_rank_profile()`, `fetch_subcomp_chrom()` for Calder compartment rank data
 
 **Async pattern:** CPU-bound Polars work runs in `run_in_threadpool(lambda: ...)` to avoid blocking the event loop.
 
-**S3 support:** `USE_S3=1` switches `PQ_DB` to `s3://` and passes `POLARS_S3_OPTIONS` to `pl.scan_parquet()`. Local and S3 paths are handled uniformly via `join_uri()`.
+**S3 support:** `USE_S3=1` switches `CONTACTS_DB` to `s3://` (delta-rs reads it with `CONTACTS_STORAGE_OPTIONS`); Calder parquets still use `POLARS_S3_OPTIONS` with `pl.scan_parquet()`.
 
 ---
 
@@ -90,7 +97,7 @@ Angular 17 **standalone components** throughout — no NgModules. Uses the Signa
 - Profiles are arrays of result objects stored in signals (`rpProfiles`, `l1Profiles`, `profiles`)
 
 **D3 components** (all in `components/`):
-- `promoter-heatmap` — per-sample log₂ KR OE heatmap, annotation bars (lineage/cellType/disease/organ), palette toggle + range slider
+- `promoter-heatmap` — per-sample log₂ O/E heatmap, annotation bars (lineage/cellType/disease/organ), palette toggle + range slider
 - `promoter-profile-chart` — line chart of mean promoter contact profiles
 - `region-compare` — split square contact matrix (Group A upper / Group B lower), diff mode (A−B), palette toggle + range slider
 - `rank-profile` — line + shaded area chart for Calder compartment rank across chromosomal bins
@@ -121,7 +128,8 @@ All D3 components follow the same pattern: `OnChanges` + `AfterViewInit`, `@View
 **Data root structure (local mode):**
 ```
 /data/
-  parquet_database/{resolution}/{chrom}/group_NNN.parquet   # Hi-C contacts
+  pq_db_ice/                                                # Hi-C contacts (Delta table)
+  pq_db_ice_sample_blocks.parquet                           # its sample -> lineage / grp lookup
   parquet_calder/{resolution}/{chrom}.parquet               # Calder ranks (AtlasID is a column)
   metadata/
     MasterTable_full_metadata.csv      # master sample metadata

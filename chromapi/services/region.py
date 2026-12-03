@@ -10,15 +10,12 @@ from fastapi import HTTPException
 from state import state
 from config import (
     MAX_PIXEL_QUERY_SIZE,
-    PARQUET_GROUP_SIZE,
     MAX_REGION_SIZE,
     MAX_REGION_SIZE_BY_RESOLUTION,
-    PQ_DB,
     SUPPORTED_RESOLUTIONS,
-    USE_S3,
-    POLARS_S3_OPTIONS,
 )
-from services.common import band_expressions, join_uri, grouped_parquet_path, validate_query_chrom
+from services.common import band_expressions, validate_query_chrom
+from services.contacts import scan_contacts
 
 
 
@@ -77,25 +74,6 @@ def validate_resolution(resolution: str) -> None:
                 f"Supported: {sorted(SUPPORTED_RESOLUTIONS)}"
             ),
         )
-
-
-def group_num_from_id(chromapi_id: int, resolution: str) -> int:
-    return chromapi_id // PARQUET_GROUP_SIZE[resolution]
-
-
-def get_group_files(
-    chrom: str,
-    chromapi_ids: list[int],
-    resolution: str,
-) -> list[str]:
-    validate_resolution(resolution)
-
-    group_size = PARQUET_GROUP_SIZE[resolution]
-
-    return sorted({
-        grouped_parquet_path(join_uri(PQ_DB, resolution), chrom, cid, group_size)
-        for cid in chromapi_ids
-    })
 
 
 def get_region_bin_bounds(
@@ -208,7 +186,8 @@ def _validate_region(
 # --------------------------------------------------
 
 def _scan_region_data(
-    paths: list[str],
+    resolution: str,
+    chrom: str,
     chromapi_ids: list[int],
     bin_min: int,
     bin_max: int,
@@ -216,10 +195,9 @@ def _scan_region_data(
     max_band_id: int,
 ) -> pl.LazyFrame:
     return (
-        pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
+        scan_contacts(resolution, chrom, chromapi_ids)
         .filter(
-            pl.col("ChromAPI_ID").is_in(chromapi_ids)
-            & (pl.col("BinID1") >= bin_min)
+            (pl.col("BinID1") >= bin_min)
             & (pl.col("BinID1") <= bin_max)
             & (pl.col("BinID2") >= bin_min)
             & (pl.col("BinID2") <= bin_max)
@@ -251,9 +229,9 @@ def _scan_region_data(
             "dist",
             "band_id",
             "band_bucket",
-            "RawCount",
-            "BalancedCount",
-            "KR_OE",
+            "raw_count",
+            "balanced",
+            "oe",
             "ChromAPI_ID",
         ])
     )
@@ -289,26 +267,14 @@ def _annotate_region(
 
 
 def _clean_numeric(df: pl.DataFrame) -> pl.DataFrame:
+    """Uniform dtypes for responses and exports. A masked bin (NaN after balancing) or a
+    chromosome that was not balanced comes back as null, not 0.0: 0.0 would read as "no
+    contacts", which is a different statement (an absent pixel is the zero; a masked one has
+    no value). raw_count has no such case."""
     return df.with_columns([
-        pl.col("RawCount").fill_null(0).cast(pl.Int64),
-
-        pl.when(
-            pl.col("BalancedCount").is_null()
-            | pl.col("BalancedCount").is_nan()
-        )
-        .then(0.0)
-        .otherwise(pl.col("BalancedCount"))
-        .cast(pl.Float64)
-        .alias("BalancedCount"),
-
-        pl.when(
-            pl.col("KR_OE").is_null()
-            | pl.col("KR_OE").is_nan()
-        )
-        .then(0.0)
-        .otherwise(pl.col("KR_OE"))
-        .cast(pl.Float64)
-        .alias("KR_OE"),
+        pl.col("raw_count").fill_null(0).cast(pl.Int64),
+        pl.col("balanced").cast(pl.Float64).fill_nan(None),
+        pl.col("oe").cast(pl.Float64).fill_nan(None),
     ])
 
 
@@ -323,12 +289,12 @@ def query_region_contacts(
     samples: str | list[str],
     resolution: Literal["10kbp", "50kbp", "100kbp"] = "10kbp",
     format: Literal["long", "wide"] = "long",
-    value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "RawCount",
+    value_col: Literal["raw_count", "balanced", "oe"] = "raw_count",
     clean: bool = True,
 ) -> pl.DataFrame:
-    """clean=False keeps null/NaN values as they are stored instead of filling them with 0.
-    The aggregation needs that: a null KR_OE marks a chromosome that was not balanced,
-    which is not the same as zero contacts."""
+    """clean=True (default) casts values and turns NaN (masked bins) into null; clean=False
+    returns them as stored, for the group aggregate, which tells masked bins and unbalanced
+    chromosomes apart itself. Either way a null balanced / oe is "no value", not zero contacts."""
 
     # strict_size + max_samples: this is the public /regionSlice path, and both caps were
     # missing here while every comparable endpoint applied them. strict_size picks
@@ -358,18 +324,11 @@ def query_region_contacts(
     bin_min, bin_max = bounds
     max_dist, max_band_id = get_region_max_dist_and_band(bin_min, bin_max)
 
-    paths = get_group_files(
-        chrom=chrom,
-        chromapi_ids=chromapi_ids,
-        resolution=resolution,
-    )
-
-    if not paths:
-        return pl.DataFrame()
-
+    validate_resolution(resolution)
     df = (
         _scan_region_data(
-            paths=paths,
+            resolution=resolution,
+            chrom=chrom,
             chromapi_ids=chromapi_ids,
             bin_min=bin_min,
             bin_max=bin_max,
@@ -403,9 +362,9 @@ def query_region_contacts(
             "dist",
             "band_id",
             "band_bucket",
-            "RawCount",
-            "BalancedCount",
-            "KR_OE",
+            "raw_count",
+            "balanced",
+            "oe",
             "AtlasID",
             "AtlasCellLineage",
         ])
@@ -447,24 +406,21 @@ def _balanced_on_chromosome(chrom: str, resolution: str, value_col: str,
 
     Reads the diagonal only (dist == 0): a balanced chromosome has balanced diagonal bins,
     and an unbalanced one is null throughout. Against coverage.tsv at 10 kb this finds
-    exactly its KR-null samples (22 on chr1, 70 on chr18 among 600) in < 1 s, where a full
+    exactly its unbalanced samples (KR era: 22 on chr1, 70 on chr18 among 600) in < 1 s, where a full
     chromosome scan takes minutes. At 100 kb most of those samples *are* balanced (3 on
     chr1), so the check is per resolution. A sample with no diagonal rows at all is kept.
     """
     cache = _BALANCED.setdefault((resolution, chrom, value_col), {})
     todo = [i for i in dict.fromkeys(chromapi_ids) if i not in cache]
     if todo:
-        files = get_group_files(chrom=chrom, chromapi_ids=todo, resolution=resolution)
-        found: dict[int, bool] = {}
-        if files:
-            got = (
-                pl.scan_parquet(files, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
-                .filter(pl.col("ChromAPI_ID").is_in(todo) & (pl.col("dist") == 0))
-                .group_by("ChromAPI_ID")
-                .agg(pl.col(value_col).is_not_nan().fill_null(False).any().alias("ok"))
-                .collect(engine="streaming")
-            )
-            found = {int(i): bool(ok) for i, ok in got.iter_rows()}
+        got = (
+            scan_contacts(resolution, chrom, todo)
+            .filter(pl.col("dist") == 0)
+            .group_by("ChromAPI_ID")
+            .agg(pl.col(value_col).is_not_nan().fill_null(False).any().alias("ok"))
+            .collect(engine="streaming")
+        )
+        found = {int(i): bool(ok) for i, ok in got.iter_rows()}
         for i in todo:
             cache[i] = found.get(i, True)
     return {i: cache[i] for i in chromapi_ids}
@@ -475,7 +431,7 @@ def aggregate_region_contacts(
     end: int,
     samples: list[str],
     resolution: Literal["10kbp", "50kbp", "100kbp"] = "50kbp",
-    value_col: Literal["RawCount", "BalancedCount", "KR_OE"] = "KR_OE",
+    value_col: Literal["raw_count", "balanced", "oe"] = "oe",
 ) -> tuple[pl.DataFrame, dict]:
     """Aggregate contacts for a region across samples: the median per bin pair over the
     whole group, with a pixel a sample did not store counted as zero contacts.
@@ -492,7 +448,7 @@ def aggregate_region_contacts(
     A-vs-B difference.
 
     The group is every *requested* sample, minus those not balanced on this chromosome at
-    this resolution (KR fails silently on whole chromosomes for some release-2 samples) --
+    this resolution (balancing can fail on whole chromosomes for some samples) --
     decided per chromosome by _balanced_on_chromosome, not by this window, so a sparse
     window or a masked region cannot change who is in the group. A sample that stored
     nothing in the window counts as zero. A null (masked bin) at one pixel only removes that
@@ -536,13 +492,13 @@ def aggregate_region_contacts(
                         pl.when(v.is_nan()).then(None).otherwise(v).alias("_v")))
 
     # Unbalanced is a property of the sample's chromosome at this resolution, not of the
-    # window: a KR-null sample may store no pixel in a sparse window, and a balanced one may
+    # window: an unbalanced sample may store no pixel in a sparse window, and a balanced one may
     # have only masked (NaN) bins in it. Only samples without a single value here need the
     # chromosome-level answer.
     with_value = set(df.filter(pl.col("_v").is_not_null())["AtlasID"].unique().to_list())
     in_doubt = [a for a in requested if a not in with_value]
     unbalanced = set()
-    if in_doubt and value_col != "RawCount":
+    if in_doubt and value_col != "raw_count":
         s2id = get_sample_to_id()
         ok = _balanced_on_chromosome(chrom, resolution, value_col, [int(s2id[a]) for a in in_doubt])
         unbalanced = {a for a in in_doubt if not ok[int(s2id[a])]}
@@ -613,5 +569,76 @@ def aggregate_region_contacts(
         )
         .drop("_vals", "_nulls", "_n")
         .sort("dist", "BinID1")
+    )
+    return out, stats
+
+
+def group_median_profile(
+    contacts: pl.DataFrame,
+    keys: list[str],
+    value_col: str,
+    samples: list[str],
+    chrom: str,
+    resolution: str,
+) -> tuple[pl.DataFrame, dict]:
+    """Group median per `keys` (e.g. a profile's target bin) with absent pixels counted as zero
+    contacts -- the rule aggregate_region_contacts applies to region windows, for the anchored
+    profiles (promoter, intact L1).
+
+    `contacts` holds the stored rows (AtlasID, keys, value_col). Each sample is first reduced to
+    one value per key (the median of its stored pixels there: a gene may have several promoter
+    bins), as the per-sample heatmap shows it. Then, per key, the group is every requested sample
+    minus those not balanced on this chromosome at this resolution; a sample that stored nothing
+    there counts as 0; a null (masked bin) only removes that sample from that key's denominator.
+
+    The median over stored rows only, used before, was biased upward with distance (sparse
+    storage: at long range most samples have no contact and simply had no row) and more so for
+    deeper groups. Returns (frame with median_<value_col>, n_contacts, n_samples per key, stats);
+    n_contacts / n_samples count stored pixels / samples with a value > 0.
+    """
+    requested = list(dict.fromkeys(samples))
+    stats = {"n_requested": len(requested), "n_unbalanced": 0, "n_group": len(requested)}
+    out_col = f"median_{value_col}"
+    v = pl.col(value_col).cast(pl.Float64)
+    rows = (contacts.filter(pl.col("AtlasID").is_in(requested))
+            .with_columns(pl.when(v.is_nan() | v.is_infinite()).then(None).otherwise(v).alias("_v")))
+
+    counts = rows.group_by(keys).agg(
+        (pl.col("_v") > 0).sum().cast(pl.UInt32).alias("n_contacts"),
+        pl.col("AtlasID").filter(pl.col("_v") > 0).n_unique().cast(pl.UInt32).alias("n_samples"),
+    )
+    per_sample = rows.group_by([*keys, "AtlasID"]).agg(pl.col("_v").median().alias("_v"))
+
+    with_value = set(per_sample.filter(pl.col("_v").is_not_null())["AtlasID"].unique().to_list())
+    in_doubt = [a for a in requested if a not in with_value]
+    unbalanced: set[str] = set()
+    if in_doubt and value_col != "raw_count":
+        s2id = state.SAMPLE_TO_ID
+        ids = {a: int(s2id[a]) for a in in_doubt if a in s2id}
+        ok = _balanced_on_chromosome(chrom, resolution, value_col, list(ids.values())) if ids else {}
+        unbalanced = {a for a, i in ids.items() if not ok.get(i, True)}
+    n_group = len(requested) - len(unbalanced)
+    stats.update(n_unbalanced=len(unbalanced), n_group=n_group)
+
+    observed = pl.col("_v") > 0
+    zeros = pl.col("_n") - pl.col("_vals").list.len()
+
+    def _at(pos: pl.Expr) -> pl.Expr:
+        return (pl.when(pos < zeros).then(pl.lit(0.0))
+                .otherwise(pl.col("_vals").list.get(pos - zeros, null_on_oob=True)))
+
+    out = (
+        per_sample.filter(~pl.col("AtlasID").is_in(list(unbalanced)))
+        .group_by(keys)
+        .agg(pl.col("_v").filter(observed).sort().alias("_vals"),
+             pl.col("_v").is_null().sum().cast(pl.Int64).alias("_nulls"))
+        .with_columns(_n=pl.lit(n_group, dtype=pl.Int64) - pl.col("_nulls"))
+        .with_columns(
+            pl.when(pl.col("_n") > 0)
+            .then((_at((pl.col("_n") - 1) // 2) + _at(pl.col("_n") // 2)) / 2)
+            .otherwise(None)
+            .alias(out_col))
+        .drop("_vals", "_nulls", "_n")
+        .join(counts, on=keys, how="left")
     )
     return out, stats

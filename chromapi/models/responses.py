@@ -24,9 +24,9 @@ class RegionContactRecord(PassthroughModel):
     end2: int | None = None
     dist: int | None = None
     band_id: int | None = None
-    RawCount: float | None = None
-    BalancedCount: float | None = None
-    KR_OE: float | None = None
+    raw_count: float | None = None
+    balanced: float | None = None
+    oe: float | None = None
     AtlasID: str | None = None
     AtlasCellLineage: str | None = None
 
@@ -57,7 +57,7 @@ class RegionGroup(PassthroughModel):
     label: str
     n_samples: int          # samples the medians were taken over
     n_requested: int | None = None
-    n_unbalanced: int | None = None   # requested samples left out: KR null on this chromosome
+    n_unbalanced: int | None = None   # requested samples left out: not balanced on this chromosome
     filters: dict[str, str | None]
     data: list[RegionAggregateRecord]
 

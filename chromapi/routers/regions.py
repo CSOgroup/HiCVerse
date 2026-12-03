@@ -3,10 +3,12 @@ API endpoints for querying genomic region contact interactions and local Hi-C ne
 """
 from typing import Union, List, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
-from core.limits import light_semaphore, region_guard, run_guarded
+from core.limits import heavy_semaphore, light_semaphore, region_guard, run_guarded
 from core.cache import cached_json, make_key
+from core.responses import (Columns, HEAVY_NEIGHBORHOOD_CELLS, MAX_NEIGHBORHOOD_CELLS, Output,
+                            cached_frame_response, check_cells, encode)
 from core.errors import internal_error
 from core.security import require_read_key
 from utils.parsing import normalize_region_params
@@ -34,7 +36,9 @@ router = APIRouter(tags=["regions"])
         "Fetch contact interaction data for a genomic region across one or more samples. "
         "`format=long` (default) returns one row per contact (schema below); `format=wide` "
         "returns a pivoted matrix with one dynamic column per AtlasID (returned as-is, "
-        "outside this schema)."
+        "outside this schema). `balanced` / `oe` are null where the bin was masked by "
+        "balancing (or the chromosome was not balanced): no value, not zero contacts. "
+        "Pixels with no contacts are not stored and so not returned."
     ),
     # Heavy read: UI (same-origin) is exempt; external callers need a key when gating is on.
     dependencies=[Depends(require_read_key)],
@@ -46,9 +50,24 @@ async def region_query(
     samples: Union[str, List[str]] = Query(...),
     resolution: Literal["10kbp", "50kbp", "100kbp"] = Query("10kbp"),
     format: Literal["long", "wide"] = Query("long"),
+    output: Output = Query(
+        "json",
+        description="Encoding: json (records, default), columnar ({col: [values]}), ndjson, "
+                    "arrow (Arrow IPC stream, zstd) or parquet. arrow / parquet are ~20x smaller "
+                    "than json and read directly by pyarrow, polars and R arrow.",
+    ),
+    columns: Columns = Query(
+        "full",
+        description="lean drops chrom1/2, end1/2, band_id (derivable from BinID and the bin "
+                    "table) and sends balanced / oe as float32, their stored precision.",
+    ),
 ):
     try:
         params = normalize_region_params(start, end, samples)
+        # Upper bound of the answer: samples x bin pairs in the square (upper triangle).
+        res_bp = {"10kbp": 10_000, "50kbp": 50_000, "100kbp": 100_000}[resolution]
+        n_bins = max(1, -(-(int(params["end"]) - int(params["start"])) // res_bp))
+        check_cells(len(params["samples"]) * n_bins * (n_bins + 1) // 2, output)
 
         key = make_key("regionSlice", {
             "chrom": chrom,
@@ -74,14 +93,14 @@ async def region_query(
             )
             if result.is_empty():
                 raise HTTPException(404, "No data found for the given query.")
-            return result.to_dicts()
+            return result
 
-        res = await cached_json(key, _compute)
-        # Wide is a pivoted matrix (dynamic per-AtlasID columns) — return it as-is so it
-        # bypasses the long-format response_model instead of getting phantom-keyed.
-        if format == "wide":
-            return JSONResponse(content=res)
-        return res
+        # Encoded once (Polars / Arrow) and cached as bytes: a hit is a byte copy, not a JSON
+        # parse + re-encode. Wide (dynamic per-AtlasID columns) goes through the same path.
+        return await cached_frame_response(
+            key, _compute, output=output, columns=columns,
+            filename=f"regionSlice_{chrom}_{params['start']}_{params['end']}_{resolution}",
+        )
 
     except HTTPException:
         raise
@@ -103,7 +122,7 @@ def _group_counts(stats: dict) -> dict:
     summary="Compare aggregated Hi-C contacts between two sample groups",
     description=(
         "Aggregate contacts for a genomic region across two independently filtered "
-        "groups of samples and return both as log2-median KR OE matrices for "
+        "groups of samples and return both as log2-median O/E matrices for "
         "split-diamond visualisation."
     ),
     dependencies=[Depends(require_read_key)],
@@ -113,7 +132,7 @@ async def compare_groups(
     start: int = Query(...),
     end: int = Query(...),
     resolution: Literal["10kbp", "50kbp", "100kbp"] = Query("50kbp"),
-    value_col: Literal["KR_OE", "BalancedCount"] = Query("KR_OE"),
+    value_col: Literal["oe", "balanced"] = Query("oe"),
     # Group A filters
     AtlasCellLineage_A: str | None = Query(None),
     AtlasCellType_A: str | None = Query(None),
@@ -240,10 +259,15 @@ async def compare_groups(
     dependencies=[Depends(require_read_key)],
 )
 async def pixel_neighborhood_query(request: PixelNeighborhoodRequest):
-    # max_bin_distance bound is enforced by the request model (Field le -> 422).
+    # max_bin_distance bound is enforced by the request model (Field le -> 422). One anchor bin, so the
+    # answer holds at most samples x (2D+1) pixels: capped, and tiered heavy above a modest size.
+    cells = len(request.samples) * (2 * request.max_bin_distance + 1)
+    if cells > MAX_NEIGHBORHOOD_CELLS:
+        raise HTTPException(413, f"Up to {cells:,} pixels requested (limit {MAX_NEIGHBORHOOD_CELLS:,}); "
+                                 "lower max_bin_distance or the number of samples.")
     try:
         result = await run_guarded(
-            light_semaphore,
+            heavy_semaphore if cells > HEAVY_NEIGHBORHOOD_CELLS else light_semaphore,
             pixel_service.query_pixel_neighborhood,
             anchor=request.anchor,
             samples=request.samples,
@@ -257,7 +281,8 @@ async def pixel_neighborhood_query(request: PixelNeighborhoodRequest):
                 "No contacts found for the given pixel neighborhood query.",
             )
 
-        return result.to_dicts()
+        # Encoded by Polars (same records as before), not dict-by-dict on the event loop.
+        return Response(content=encode(result, "json"), media_type="application/json")
 
     except HTTPException:
         raise

@@ -79,7 +79,7 @@ async def query_promoters_high_res(
     summary="Query aggregated promoter contact profile",
     description=(
         "Query promoter contacts for samples matching metadata filters "
-        "and return a median KR_OE profile for frontend visualization."
+        "and return a median oe profile for frontend visualization."
     ),
 )
 async def query_promoter_profile(
@@ -171,7 +171,7 @@ async def query_promoter_profile(
     response_model=PromoterHeatmapResponse,
     summary="Query per-sample promoter contact heatmap",
     description=(
-        "Returns per-sample, per-bin log2 KR_OE values for heatmap visualization "
+        "Returns per-sample, per-bin log2 oe values for heatmap visualization "
         "with metadata annotations (cell lineage, cell type) per sample."
     ),
     dependencies=[Depends(require_read_key)],

@@ -34,9 +34,8 @@ REQUIRED_LOOKUPS = (
     "l1CHARITEintact_lookup_10kbp.json",
 )
 
-# Where _check_id_map_consistency() probes the contact database. 100kbp/chr22 is the
-# cheapest corner of it: the fewest shards, the smallest files, and only the
-# ChromAPI_ID column is read (~2% of the bytes — 0.4 MB per shard, measured).
+# Where _check_id_map_consistency() probes the contact table: 100kbp/chr22 is its cheapest
+# corner, and only the smallest lineage partition plus the one holding the highest ID are read.
 ID_PROBE_RESOLUTION = "100kbp"
 ID_PROBE_CHROM = "chr22"
 
@@ -52,6 +51,10 @@ class AppState:
         self.PROM_LOOKUP: dict = {}
         self.SAMPLE_TO_ID: dict = {}
         self.ID_TO_SAMPLE: dict = {}
+        # Where each sample's rows live in the contact table (services/contacts.py):
+        # its lineage partition and its lineage x cell type x disease block.
+        self.ID_TO_LINEAGE: dict[int, str] = {}
+        self.ID_TO_GRP: dict[int, int] = {}
         self.L1INTACT_LOOKUP: dict = {}
 
         # Frontend helpers
@@ -367,6 +370,7 @@ class AppState:
         }
 
         self.M_main = self._derive_chromapi_ids(self.M_main)
+        self._load_contact_samples()
         
         with open(
                 LOOKUP_DIR / "l1CHARITEintact_lookup_10kbp.json",
@@ -438,31 +442,25 @@ class AppState:
                 )
 
     def _check_id_map_consistency(self):
-        """Refuse to serve a master / id-map / PQ_DB combination that disagrees.
+        """Refuse to serve a master / id-map / contact-table combination that disagrees.
 
-        ChromAPI_ID is not a label, it is the addressing scheme: grouped_parquet_path()
-        picks the shard by `ChromAPI_ID // group_size` and services/region.py then filters
-        *inside* that shard on the same value. A release swap therefore has to move three
-        things together — PQ_DB, META_MASTER and lookup_tables/AtlasID_to_chromAPI.json
-        (see the note at config.py:26) — and release 2 reassigns 766 of the 773 samples it
-        shares with release 1.
+        The contact table stores every row under ChromAPI_ID, and the services filter on it.
+        A release swap therefore moves the table (CONTACTS_DB + CONTACTS_VERSION, with its
+        sample lookup), META_MASTER and lookup_tables/AtlasID_to_chromAPI.json together.
 
-        Getting that wrong does not raise. A valid shard opens, rows carrying that ID are
-        found, metadata joins onto it, and one sample's contacts come back under another
-        sample's name. Nothing downstream can detect it, which is why the check belongs at
-        startup: a boot that fails loudly is the only cheap signal available.
+        Getting that wrong does not raise by itself: rows carrying the ID are found, metadata
+        joins onto them, and one sample's contacts come back under another sample's name.
+        Nothing downstream can detect it, which is why the check belongs at startup.
 
-        Not a lineage check. Lineage never reaches a path — it is read once, by
-        filter_group_samples(), to choose *which* samples to fetch. Re-curating a sample's
-        lineage moves it between result sets, never between files, so it cannot invalidate
-        this or the database.
+        Lineage is different from the sharded database: it IS a storage level now (the
+        table's partitions). Pruning follows the sample lookup, not the master, so a
+        re-curated lineage stays correct and is reported as drift, not as an error.
         """
         # Deferred: services.common imports `state`, so importing it at module scope would
         # be circular. Worth the awkwardness — reimplementing the path formula here would
         # mean the check agreed with a copy of the addressing logic rather than with the
         # addressing logic.
-        from config import PARQUET_GROUP_SIZE, POLARS_S3_OPTIONS, PQ_DB, USE_S3
-        from services.common import grouped_parquet_path, join_uri
+        from config import CONTACTS_DB
 
         problems: list[str] = []
 
@@ -503,83 +501,108 @@ class AppState:
                 % (len(clashes), "; ".join(clashes[:10]))
             )
 
-        problems.extend(self._probe_id_shard(
-            PQ_DB, USE_S3, POLARS_S3_OPTIONS, PARQUET_GROUP_SIZE,
-            grouped_parquet_path, join_uri,
-        ))
+        problems.extend(self._check_contact_samples())
+        problems.extend(self._probe_contact_table())
 
         if problems:
             raise RuntimeError(
                 "Metadata and contact database disagree — refusing to start, because "
                 "serving on would return one sample's contacts under another's name.\n"
-                "  PQ_DB       = %s\n  META_MASTER = %s\n  id map      = %s\n\n  %s\n\n"
-                "PQ_DB, the master and the id map belong to one release and must be "
-                "swapped together."
-                % (PQ_DB, META_MASTER, LOOKUP_DIR / "AtlasID_to_chromAPI.json",
+                "  CONTACTS_DB = %s\n  META_MASTER = %s\n  id map      = %s\n\n  %s\n\n"
+                "The contact table (and its sample lookup), the master and the id map belong "
+                "to one release and must be swapped together."
+                % (CONTACTS_DB, META_MASTER, LOOKUP_DIR / "AtlasID_to_chromAPI.json",
                    "\n  ".join(problems))
             )
 
-    def _probe_id_shard(
-        self, pq_db, use_s3, s3_options, group_sizes, grouped_parquet_path, join_uri,
-    ) -> list[str]:
-        """Compare the IDs a shard really holds against the ones the map assigns to it.
+    def _load_contact_samples(self):
+        """Read the sample-block lookup written with the contact table.
 
-        Two shards, chosen to fail for different reasons: the one holding the *highest*
-        assigned ID catches a release-span mismatch outright (release 2 runs to 4400,
-        release 1 stops at 793, so the file is usually absent), and the *densest* one
-        catches a same-span reshuffle, where both maps address a file that exists and
-        only its contents give the swap away.
+        Missing is not fatal (CI runs dataless): the maps stay empty and any contact query
+        fails loudly in services/contacts.blocks_for()."""
+        from config import CONTACTS_SAMPLES, POLARS_S3_OPTIONS, USE_S3
+        try:
+            opts = {"storage_options": POLARS_S3_OPTIONS} if USE_S3 and POLARS_S3_OPTIONS else {}
+            df = pl.read_parquet(CONTACTS_SAMPLES, **opts)
+        except Exception as exc:
+            logger.warning("Could not read the contact sample lookup %s (%s: %s); contact "
+                           "queries will fail until it is available.", CONTACTS_SAMPLES,
+                           type(exc).__name__, exc)
+            self.CONTACT_SAMPLES = None
+            return
+        self.CONTACT_SAMPLES = df
+        self.ID_TO_LINEAGE = dict(zip(df["ChromAPI_ID"].to_list(), df["lineage"].to_list()))
+        self.ID_TO_GRP = dict(zip(df["ChromAPI_ID"].to_list(), df["grp"].to_list()))
 
-        Returns descriptions of what disagreed; [] if it agrees or could not be read.
-        A shard that cannot be read is a warning, not a failure: CI runs dataless and
-        the fixture trees in tests/ have no contact database at all. Absence says nothing
-        about correctness — only a shard that was read and disagreed does.
-        """
-        if not self.SAMPLE_TO_ID:
+    def _check_contact_samples(self) -> list[str]:
+        """The lookup must assign every sample the same ChromAPI_ID as the id map: the table
+        stores rows under ChromAPI_ID, so a disagreement would serve one sample as another.
+
+        Lineage drift (the master now says another lineage than the table's partition) is
+        only a warning: pruning follows the lookup, which is where the rows really are, so
+        results stay correct — but the sample is due a migration in the table."""
+        df = getattr(self, "CONTACT_SAMPLES", None)
+        if df is None or not self.SAMPLE_TO_ID:
             return []
-        group_size = group_sizes[ID_PROBE_RESOLUTION]
-
-        by_group: dict[int, set[int]] = {}
-        for cid in self.SAMPLE_TO_ID.values():
-            by_group.setdefault(int(cid) // group_size, set()).add(int(cid))
-
-        highest = max(self.SAMPLE_TO_ID.values()) // group_size
-        densest = max(by_group, key=lambda g: len(by_group[g]))
-
-        base = join_uri(pq_db, ID_PROBE_RESOLUTION)
         problems = []
-        for group_num in dict.fromkeys((highest, densest)):
-            expected = by_group[group_num]
-            path = grouped_parquet_path(
-                base, ID_PROBE_CHROM, min(expected), group_size,
-            )
-            scan_args = {"storage_options": s3_options} if use_s3 and s3_options else {}
-            try:
-                found = set(
-                    pl.scan_parquet(path, **scan_args)
-                    .select(pl.col("ChromAPI_ID").unique())
-                    .collect()["ChromAPI_ID"]
-                    .to_list()
-                )
-            except Exception as exc:
-                logger.warning(
-                    "Could not probe %s — skipping the id-map/database check for it. "
-                    "Startup continues; the map and the database have NOT been verified "
-                    "to match. (%s: %s)",
-                    path, type(exc).__name__, exc,
-                )
-                continue
+        lk = dict(zip(df["AtlasID"].to_list(), df["ChromAPI_ID"].to_list()))
+        wrong = sorted(a for a, cid in lk.items() if a in self.SAMPLE_TO_ID and int(self.SAMPLE_TO_ID[a]) != int(cid))
+        if wrong:
+            problems.append("%d samples have a different ChromAPI_ID in the contact lookup than in the "
+                            "id map: %s" % (len(wrong), ", ".join(wrong[:10])))
+        absent = sorted(set(self.SAMPLE_TO_ID) - set(lk))
+        if absent:
+            logger.warning("%d mapped samples are not in the contact table (queries for them will "
+                           "fail): %s", len(absent), ", ".join(absent[:10]))
+        if self.M_main is not None and "AtlasCellLineage" in self.M_main.columns:
+            import re
+            slug = lambda s: re.sub(r"[^a-z0-9]+", "_", (s or "unknown").lower()).strip("_")
+            cur = dict(zip(self.M_main["AtlasID"].to_list(),
+                           [slug(x) for x in self.M_main["AtlasCellLineage"].to_list()]))
+            lk_lin = dict(zip(df["AtlasID"].to_list(), df["lineage"].to_list()))
+            drift = sorted(a for a, l in lk_lin.items() if a in cur and cur[a] != l)
+            if drift:
+                logger.warning("%d samples are filed under a different lineage in the contact table "
+                               "than the master now says (results are correct; migrate them in the "
+                               "table at the next release): %s", len(drift), ", ".join(drift[:10]))
+        return problems
 
-            only_db = sorted(found - expected)
-            only_map = sorted(expected - found)
-            if only_db or only_map:
-                problems.append(
-                    "%s holds %d ChromAPI_IDs, the map assigns it %d: "
-                    "%d only in the database (%s), %d only in the map (%s)"
-                    % (path, len(found), len(expected),
-                       len(only_db), ", ".join(str(i) for i in only_db[:5]) or "-",
-                       len(only_map), ", ".join(str(i) for i in only_map[:5]) or "-")
-                )
+    def _probe_contact_table(self) -> list[str]:
+        """Read two small partitions of the table and compare who is really in them with the
+        lookup: the smallest lineage partition, and the one holding the highest ChromAPI_ID.
+
+        Unreadable is a warning, not a failure (CI and the fixture trees have no table);
+        only a partition that was read and disagreed is a problem."""
+        df = getattr(self, "CONTACT_SAMPLES", None)
+        if df is None or df.height == 0:
+            return []
+        try:
+            from services.contacts import table
+            dt = table()
+        except Exception as exc:
+            logger.warning("Could not open the contact table — the id map and the table have NOT "
+                           "been verified to match. (%s: %s)", type(exc).__name__, exc)
+            return []
+        counts = df.group_by("lineage").len().sort(["len", "lineage"])
+        highest = df.sort("ChromAPI_ID")["lineage"][-1]
+        problems = []
+        for lin in dict.fromkeys((counts["lineage"][0], highest)):
+            expect = df.filter(pl.col("lineage") == lin).select("ChromAPI_ID", "grp")
+            try:
+                got = (pl.scan_delta(dt)
+                       .filter((pl.col("resolution") == ID_PROBE_RESOLUTION) & (pl.col("chrom") == ID_PROBE_CHROM)
+                               & (pl.col("lineage") == lin))
+                       .select("ChromAPI_ID", "grp").unique().collect())
+            except Exception as exc:
+                logger.warning("Could not probe lineage=%s of the contact table (%s: %s)",
+                               lin, type(exc).__name__, exc)
+                continue
+            e = set(map(tuple, expect.rows())); g = set(map(tuple, got.rows()))
+            if e != g:
+                problems.append("contact table %s/%s/lineage=%s holds %d (ChromAPI_ID, grp) pairs, the "
+                                "lookup lists %d: %d only in the table %s, %d only in the lookup %s"
+                                % (ID_PROBE_RESOLUTION, ID_PROBE_CHROM, lin, len(g), len(e),
+                                   len(g - e), sorted(g - e)[:5], len(e - g), sorted(e - g)[:5]))
         return problems
 
 

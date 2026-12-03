@@ -12,12 +12,10 @@ from typing import Literal
 
 from config import (
     LOOKUP_DIR,
-    PQ_DB,
     BIN_TABLES_PATHS,
-    USE_S3,
-    POLARS_S3_OPTIONS,
 )
-from services.common import band_expressions, join_uri
+from services.common import BAND_ID_BINS, band_expressions
+from services.contacts import scan_contacts
 SUPPORTED_RESOLUTIONS = {"10kbp"}
 BIN_SIZE_BP = {"10kbp": 10_000}
 
@@ -94,18 +92,6 @@ def _id_to_atlas() -> dict[int, str]:
 def validate_resolution(resolution: str) -> None:
     if resolution not in SUPPORTED_RESOLUTIONS:
         raise HTTPException(400, f"Unsupported resolution: {resolution}")
-
-
-def chrom_group_paths(chrom: str, resolution: str = "10kbp") -> list[str]:
-    validate_resolution(resolution)
-    chrom_dir = join_uri(PQ_DB, resolution, chrom)
-    if USE_S3:
-        # Return a glob pattern; Polars scan_parquet accepts wildcards for S3
-        return [f"{chrom_dir}/group_*.parquet"]
-    chrom_path = Path(str(chrom_dir))
-    if not chrom_path.exists():
-        return []
-    return sorted(str(p) for p in chrom_path.glob("group_*.parquet"))
 
 
 def normalize_loop_table(
@@ -369,9 +355,7 @@ def query_loops_bedpe_chr_to_chunks(
     if resolved.is_empty():
         return EMPTY_CHUNK_SUMMARY.clone()
 
-    paths = chrom_group_paths(chrom=chrom, resolution=resolution)
-    if not paths:
-        return EMPTY_CHUNK_SUMMARY.clone()
+    validate_resolution(resolution)
 
     bin1_coords, bin2_coords = _get_bin_coords_for_keys(
         resolved_keys=resolved,
@@ -391,16 +375,21 @@ def query_loops_bedpe_chr_to_chunks(
             if loop_keys.is_empty():
                 continue
 
+            # One band is a dist range; stating it as such lets the table's dist statistics
+            # skip row groups (the derived band_id filter below cannot be pushed down).
+            band_lo = int(band_id_value) * BAND_ID_BINS
             scan = (
-                pl.scan_parquet(paths, storage_options=POLARS_S3_OPTIONS if USE_S3 else None)
+                # chromapi_ids=None: every sample of the chromosome.
+                scan_contacts(resolution, chrom, chromapi_ids)
+                .filter(pl.col("dist").is_between(band_lo, band_lo + BAND_ID_BINS - 1))
                 .select(
                     [
                         pl.col("BinID1").cast(pl.Int32),
                         pl.col("BinID2").cast(pl.Int32),
                         pl.col("dist").cast(pl.Int32),
-                        pl.col("RawCount"),
-                        pl.col("BalancedCount"),
-                        pl.col("KR_OE"),
+                        pl.col("raw_count"),
+                        pl.col("balanced"),
+                        pl.col("oe"),
                         pl.col("ChromAPI_ID").cast(pl.Int32),
                     ]
                 )
@@ -412,9 +401,6 @@ def query_loops_bedpe_chr_to_chunks(
                 .with_columns(band_expressions())
                 .filter(pl.col("band_id") == int(band_id_value))
             )
-            # Restrict to the selected sample group (metadata-chosen). None = all samples.
-            if chromapi_ids is not None:
-                scan = scan.filter(pl.col("ChromAPI_ID").is_in(chromapi_ids))
             part = (
                 scan.join(
                     loop_keys.lazy(),
@@ -460,9 +446,9 @@ def query_loops_bedpe_chr_to_chunks(
                         "start2",
                         "end2",
                         "AtlasID",
-                        "RawCount",
-                        "BalancedCount",
-                        "KR_OE",
+                        "raw_count",
+                        "balanced",
+                        "oe",
                     ]
                 )
             )

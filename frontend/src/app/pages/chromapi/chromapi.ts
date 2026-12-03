@@ -31,7 +31,7 @@ type LoopStatusResponse = {
   error?: string;
 };
 
-type ValueColumn = 'RawCount' | 'BalancedCount' | 'KR_OE';
+type ValueColumn = 'raw_count' | 'balanced' | 'oe';
 
 type ChromosomeExportRequest = {
   chrom: string;
@@ -157,7 +157,7 @@ export class ChromapiComponent {
   loopStatus = '';
 
   sampleText = '';
-    selectedValues = 'KR_OE';
+    selectedValues = 'oe';
 
     // Fallback until /exports/limits loads; the effective cap is currentSampleLimit().
     MAX_EXPORT_SAMPLES = 200;
@@ -529,7 +529,7 @@ export class ChromapiComponent {
 	this.chrom = 'chr1';
 	this.resolution = '100kbp';
 	this.sampleText = '';
-	this.selectedValues = 'KR_OE';
+	this.selectedValues = 'oe';
 	this.exportResponse = null;
 	this.exportError = '';
 	this.exportTaskId = '';

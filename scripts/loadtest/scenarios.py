@@ -224,5 +224,5 @@ def export_scenario(atlas_ids: list[str]) -> dict:
         {"kind": "async_job", "n_samples": len(atlas_ids)},
         method="POST",
         json_body={"resolution": "50kbp", "chrom": DEFAULT_CHROM,
-                   "atlas_ids": atlas_ids, "values": ["KR_OE"]},
+                   "atlas_ids": atlas_ids, "values": ["oe"]},
     )

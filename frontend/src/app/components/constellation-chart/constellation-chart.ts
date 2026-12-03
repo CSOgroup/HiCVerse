@@ -6,7 +6,7 @@ import { ThemeService } from '../../services/theme.service';
 
 export type ConstellationPoint = {
   relative_bin: number;
-  log2_median_KR_OE: number;
+  log2_median_oe: number;
   target_start: number;
   target_end: number;
   n_samples: number;
@@ -58,7 +58,7 @@ export class ConstellationChartComponent implements OnChanges {
     el.innerHTML = '';
 
     const bins = [...this.selectedBins]
-      .sort((a, b) => b.log2_median_KR_OE - a.log2_median_KR_OE)
+      .sort((a, b) => b.log2_median_oe - a.log2_median_oe)
       .slice(0, MAX_BINS);
 
     const width  = el.clientWidth  || 560;
@@ -90,7 +90,7 @@ export class ConstellationChartComponent implements OnChanges {
       .domain([0, maxAbsBin])
       .range([48, SPOKE_MAX_R]);
 
-    const log2Extent = extent(bins, d => d.log2_median_KR_OE) as [number, number];
+    const log2Extent = extent(bins, d => d.log2_median_oe) as [number, number];
 
     const strokeScale = scaleLinear()
       .domain(log2Extent)
@@ -183,8 +183,8 @@ export class ConstellationChartComponent implements OnChanges {
       const r      = rScale(Math.abs(b.relative_bin));
       const dx     = Math.cos(angle) * r;
       const dy     = Math.sin(angle) * r;
-      const stroke = strokeScale(b.log2_median_KR_OE);
-      const op     = opacityScale(b.log2_median_KR_OE);
+      const stroke = strokeScale(b.log2_median_oe);
+      const op     = opacityScale(b.log2_median_oe);
 
       spokeG.append('line')
         .attr('x1', 0).attr('y1', 0)
@@ -216,7 +216,7 @@ export class ConstellationChartComponent implements OnChanges {
           tooltip.style('opacity', 1).html(`
             <div class="tt-label">${escapeHtml(b.seriesLabel)}</div>
             <div class="tt-row"><span>Bin</span><strong>${b.relative_bin > 0 ? '+' : ''}${b.relative_bin}</strong></div>
-            <div class="tt-row"><span>log₂ OE</span><strong>${b.log2_median_KR_OE.toFixed(3)}</strong></div>
+            <div class="tt-row"><span>log₂ OE</span><strong>${b.log2_median_oe.toFixed(3)}</strong></div>
             <div class="tt-row"><span>Position</span><strong>${b.target_start.toLocaleString()}–${b.target_end.toLocaleString()}</strong></div>
             <div class="tt-row"><span>Samples</span><strong>${b.n_samples}</strong></div>
           `);

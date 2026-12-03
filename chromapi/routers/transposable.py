@@ -27,7 +27,7 @@ router = APIRouter(tags=["transposable"])
 async def query_l1intact_profile(
     uid: str = Query(..., description="L1CHARITE intact UID"),
     max_bin_distance: int = Query(100, ge=0, le=500),
-    value: ValueColumn = Query("KR_OE"),
+    value: ValueColumn = Query("oe"),
     AtlasSampleType: str | None = Query(None),
     AtlasCellLineage: str | None = Query(None),
     AtlasCellType: str | None = Query(None),
