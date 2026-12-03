@@ -64,6 +64,9 @@ def pixel_region_export_task(
     if df.is_empty():
         raise ValueError("Export produced zero rows for this region/group.")
 
+    # Same schema as the chromosome and loop exports (services/common.to_export_schema).
+    from services.common import to_export_schema
+    df = to_export_schema(df)
     df.write_parquet(out_path, compression=EXPORT_COMPRESSION)
     logger.info("Finished pixel region export job_id=%s n_rows=%d", job_id, df.height)
     return {

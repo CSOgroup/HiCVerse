@@ -14,6 +14,8 @@ from config import (
     LOOKUP_DIR,
     BIN_TABLES_PATHS,
 )
+from services.region import _balanced_on_chromosome
+from services.common import to_export_schema
 from services.common import BAND_ID_BINS, band_expressions
 from services.contacts import scan_contacts
 SUPPORTED_RESOLUTIONS = {"10kbp"}
@@ -365,6 +367,12 @@ def query_loops_bedpe_chr_to_chunks(
     summaries: list[dict] = []
     chunk_id = 0
 
+    # The samples every loop is reported for (all of the chromosome's when none were given),
+    # and those not balanced on this chromosome (their balanced / oe stay null when absent).
+    sample_ids = sorted(int(i) for i in (chromapi_ids if chromapi_ids is not None else _id_to_atlas().keys()))
+    ok = _balanced_on_chromosome(chrom, resolution, "oe", sample_ids)
+    unbalanced = [i for i in sample_ids if not ok.get(i, True)]
+
     for band_id_value in resolved["band_id"].unique().sort().to_list():
         subloops = resolved.filter(pl.col("band_id") == band_id_value)
         if subloops.is_empty():
@@ -401,57 +409,43 @@ def query_loops_bedpe_chr_to_chunks(
                 .with_columns(band_expressions())
                 .filter(pl.col("band_id") == int(band_id_value))
             )
-            part = (
+            stored = (
                 scan.join(
                     loop_keys.lazy(),
                     on=["BinID1", "BinID2", "dist", "band_id", "band_bucket"],
                     how="inner",
                 )
+                .select("loopID", "BinID1", "BinID2", "ChromAPI_ID", "raw_count", "balanced", "oe")
                 .collect()
             )
 
-            if part.is_empty():
-                del part
-                gc.collect()
-                continue
-
+            # Every requested loop x every sample. Contacts are stored sparse, so a sample with
+            # no contact at a loop pixel used to have no row at all; it gets one now, with
+            # raw_count 0 and stored = false. Its balanced / oe are 0 too (zero contacts), the
+            # rule the site's group medians use, except for a sample not balanced on this
+            # chromosome, where they are null.
+            grid = loop_keys.select("loopID", "BinID1", "BinID2").join(
+                pl.DataFrame({"ChromAPI_ID": sample_ids}, schema={"ChromAPI_ID": pl.Int32}), how="cross")
             part = (
-                part.with_columns(
-                    [
-                        pl.col("ChromAPI_ID")
-                        .replace_strict(_id_to_atlas(), return_dtype=pl.Utf8)
-                        .alias("AtlasID"),
-                    ]
+                grid.join(stored, on=["loopID", "BinID1", "BinID2", "ChromAPI_ID"], how="left")
+                .with_columns(pl.col("raw_count").is_not_null().alias("stored"))
+                .with_columns(
+                    pl.col("raw_count").fill_null(0),
+                    *[pl.when(pl.col("stored")).then(pl.col(c))
+                        .when(pl.col("ChromAPI_ID").is_in(unbalanced)).then(None)
+                        .otherwise(0.0).alias(c) for c in ("balanced", "oe")],
+                )
+                .with_columns(
+                    pl.col("ChromAPI_ID").replace_strict(_id_to_atlas(), return_dtype=pl.Utf8).alias("AtlasID"),
                 )
                 .join(bin1_coords, on="BinID1", how="left")
                 .join(bin2_coords, on="BinID2", how="left")
-                .select(
-                    [
-                        # The caller's own loop identifier, carried through the join on
-                        # loop_keys. Without it the output could not be matched back to
-                        # the BEDPE, and a loop with no contacts in a sample simply had
-                        # no row — indistinguishable from a loop that was never asked for.
-                        "loopID",
-                        # BinIDs kept, not dropped: this export was joining them to
-                        # coordinates and then discarding the keys, so its output could
-                        # not be joined back to a chromosome export or a BinID-keyed
-                        # analysis — and re-deriving them is the unsafe operation
-                        # (services/common.attach_bin_loci).
-                        "BinID1",
-                        "BinID2",
-                        "chrom1",
-                        "start1",
-                        "end1",
-                        "chrom2",
-                        "start2",
-                        "end2",
-                        "AtlasID",
-                        "raw_count",
-                        "balanced",
-                        "oe",
-                    ]
-                )
             )
+            # The caller's loopID first (matches the output back to the BEDPE), then the schema
+            # every contact export shares (BinIDs kept: re-deriving them is the unsafe operation,
+            # services/common.attach_bin_loci), then whether the pixel was stored.
+            part = to_export_schema(part, lead=["loopID"], tail=["stored"])
+            del stored, grid
 
             chunk_path = out_dir / f"{chrom}_band_id{int(band_id_value):04d}_chunk{chunk_id:05d}.parquet"
             part.write_parquet(chunk_path)

@@ -185,10 +185,10 @@ def attach_bin_loci(
 
     Every response that names a bin should carry both spellings of it, because a BinID
     alone is not resolvable by the caller. The bin tables are not what an outsider would
-    reconstruct: chrY and chrM are absent from all three, and the final partial bin of
-    each chromosome is kept at 10kbp and 100kbp but trimmed at 50kbp. So a consumer who
-    works the rule out at one resolution and applies it at 50kbp drifts by one bin per
-    chromosome — 22 bins, 1.1 Mb, by chrX — silently, because every ID still looks valid.
+    reconstruct: chrY and chrM are absent from all three, so BinIDs are not a formula of the
+    genome assembly. (The earlier 50 kb table also trimmed each chromosome's final partial
+    bin, which shifted every later chromosome by one more bin -- 22 bins by chrX -- with
+    every ID still looking valid; release 2 keeps it at all three resolutions.)
 
     `on` is not dropped: a caller that wants to join our output back to a BinID-keyed
     analysis needs it, and stripping it is the mirror image of the same problem.
@@ -208,6 +208,34 @@ def band_expressions() -> list[Any]:
         (pl.col("dist") // BAND_ID_BINS).cast(pl.Int32).alias("band_id"),
         (pl.col("dist") // BAND_BUCKET_BINS).cast(pl.Int32).alias("band_bucket"),
     ]
+
+
+# One schema for every contact export (chromosome, region, loops), the chromosome export's:
+# the same columns in the same order with the same dtypes, so files from different export
+# kinds concatenate and join without casting. Extra columns of one kind (the loop export's
+# loopID and stored) go before / after it.
+EXPORT_COLUMNS: list[tuple[str, Any]] = [
+    ("AtlasID", pl.Utf8),
+    ("chrom1", pl.Utf8), ("start1", pl.Int64), ("end1", pl.Int64),
+    ("chrom2", pl.Utf8), ("start2", pl.Int64), ("end2", pl.Int64),
+    ("BinID1", pl.Int32), ("BinID2", pl.Int32),
+    ("dist", pl.Int32), ("band_id", pl.Int32), ("band_bucket", pl.Int32),
+    ("raw_count", pl.Int32), ("balanced", pl.Float32), ("oe", pl.Float32),
+]
+
+
+def to_export_schema(df: pl.DataFrame, lead: list[str] = (), tail: list[str] = ()) -> pl.DataFrame:
+    """Cast and order a contact frame to EXPORT_COLUMNS (dist / band columns derived when absent).
+    Columns outside the schema are dropped unless named in `lead` / `tail`. NaN values become
+    null: a masked bin has no value, which is not the same as zero contacts."""
+    if "dist" not in df.columns and {"BinID1", "BinID2"} <= set(df.columns):
+        df = df.with_columns((pl.col("BinID2") - pl.col("BinID1")).abs().cast(pl.Int32).alias("dist"))
+    if "dist" in df.columns and "band_id" not in df.columns:
+        df = df.with_columns(band_expressions())
+    cols = [(n, t) for n, t in EXPORT_COLUMNS if n in df.columns]
+    floats = {"balanced", "oe"}
+    exprs = [pl.col(n).cast(t).fill_nan(None) if n in floats else pl.col(n).cast(t) for n, t in cols]
+    return df.select([*lead, *exprs, *tail])
 
 
 # Chromosome names are interpolated into filesystem paths ({SUB_PQ}/{res}/{chrom}.parquet)
