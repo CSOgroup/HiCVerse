@@ -79,6 +79,22 @@
       </ul>
     </div>
 
+    <div class="schema-note" *ngIf="perturbed().count">
+      <h4>Perturbed samples are kept, and flagged</h4>
+      <p>
+        <strong>{{ perturbed().count }}</strong> samples ({{ perturbed().pct }}% of the
+        collection) were experimentally perturbed — a genetic modification or a treatment.
+        They stay in the collection, marked <code>Perturbed = Yes</code> with
+        <code>GeneticMod</code> / <code>Treatment</code> saying what was done, so they can
+        be studied, or filtered out of a comparison, explicitly.
+      </p>
+      <ul class="schema-list" *ngIf="perturbed().examples.length">
+        <li *ngFor="let e of perturbed().examples">
+          {{ e.label }} — <strong>{{ e.count }}</strong> samples
+        </li>
+      </ul>
+    </div>
+
     <div class="schema-note" *ngIf="publication().length">
       <h4>Not every sample has a DOI</h4>
       <p>

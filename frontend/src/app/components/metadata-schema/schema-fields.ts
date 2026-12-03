@@ -15,6 +15,7 @@ export type FieldGroupName =
   | 'Disease'
   | 'Provenance'
   | 'Assay'
+  | 'Perturbation'
   | 'Contact measurements'
   | 'Files'
   | 'Clusters';
@@ -25,7 +26,7 @@ export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string
     blurb: 'What the sample is. Filled in order — each level narrows the one above.',
     fields: [
       'AtlasSampleGroup', 'AtlasSampleType', 'AtlasSampleSubtype', 'AtlasGermline',
-      'AtlasTissue', 'AtlasCellLineage', 'AtlasCellType', 'AtlasCellSubtype',
+      'AtlasTissue', 'AtlasCellLineage', 'AtlasCellType', 'AtlasCellSubtype', 'AtlasCellLineName',
     ],
   },
   {
@@ -36,12 +37,17 @@ export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string
   {
     name: 'Provenance',
     blurb: 'Where the data came from and who published it.',
-    fields: ['Source', 'LabOfOrigin', 'PaperDOI', 'InputHicData', 'Proc_Start_Data'],
+    fields: ['Source', 'LabOfOrigin', 'PaperDOI', 'InputHicData'],
   },
   {
     name: 'Assay',
     blurb: 'How the library was made.',
-    fields: ['Assay', 'RE_type', 'Included_Trans_Contacts', 'Perturbed'],
+    fields: ['Assay', 'RE_type', 'Included_Trans_Contacts'],
+  },
+  {
+    name: 'Perturbation',
+    blurb: 'Whether the sample was experimentally perturbed (a genetic modification or a treatment), and what was done. Perturbed samples can be included or left out of any comparison.',
+    fields: ['Perturbed', 'GeneticMod', 'Treatment'],
   },
   {
     name: 'Contact measurements',
@@ -51,7 +57,8 @@ export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string
   {
     name: 'Files',
     blurb: 'Properties of the .mcool file (from the release file manifest): resolutions, normalisations, and what the default `weight` balancing points to.',
-    fields: ['AvailableResolutions', 'Normalizations', 'NormalizationsAllRes', 'weight_points_to'],
+    fields: ['AvailableResolutions', 'Normalizations', 'NormalizationsAllRes', 'weight_points_to',
+             'ChromNaming', 'nChromosomes', 'hasChrY', 'hasChrM'],
   },
   {
     name: 'Clusters',
