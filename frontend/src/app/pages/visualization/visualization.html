@@ -284,6 +284,12 @@
 	  >
           {{ heatmapLoading() ? 'Loading...' : 'Load sample heatmap' }}
 	</button>
+	<button
+          *ngIf="promoterView() === 'heatmap' && heatmapLoading()"
+          class="query-button stop-button"
+          type="button"
+          (click)="stopHeatmap()"
+	  >Stop</button>
       </div>
 
     </div><!-- /promoterControlsOpen -->
@@ -696,6 +702,7 @@
         >
           {{ compareLoading() ? 'Loading...' : 'Compare Hi-C' }}
         </button>
+        <button *ngIf="compareLoading()" class="query-button stop-button" type="button" (click)="stopCompare()">Stop</button>
       </div>
     </div>
   <ng-container *ngTemplateOutlet="cisStrip"></ng-container>

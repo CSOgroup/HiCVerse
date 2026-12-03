@@ -1352,3 +1352,12 @@ select option {
   line-height: 1.45;
   color: var(--text-4);
 }
+
+/* Stop next to a running query: secondary, so it is not mistaken for the primary action. */
+.stop-button {
+  margin-left: 0.5rem;
+  background: transparent;
+  color: var(--text, inherit);
+  border: 1px solid currentColor;
+  opacity: 0.85;
+}
