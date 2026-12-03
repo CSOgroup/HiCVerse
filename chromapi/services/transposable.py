@@ -10,7 +10,8 @@ import polars as pl
 from fastapi import HTTPException
 
 from state import state
-from services.common import attach_bin_loci
+from services.common import attach_bin_loci, parse_samples
+from services.region import group_median_profile
 from services.pixel_interactions import (
     ensure_metadata_loaded,
     load_bins,
@@ -68,12 +69,12 @@ def query_l1intact_contact_profile(
         .with_columns([
             (pl.col("target_bin") - anchor_bin).alias("relative_bin"),
         ])
-        .group_by(["target_bin", "relative_bin"])
-        .agg([
-            pl.col(value).median().alias(f"median_{value}"),
-            pl.col(value).count().alias("n_contacts"),
-            pl.col("AtlasID").n_unique().alias("n_samples"),
-        ])
+    )
+    # Median over the whole group with absent pixels as zero, as for promoters and regions.
+    profile, _ = group_median_profile(profile, ["target_bin", "relative_bin"], value,
+                                      parse_samples(samples), chrom, "10kbp")
+    profile = (
+        profile
         .with_columns([
             pl.when(pl.col(f"median_{value}") > 0)
             .then(pl.col(f"median_{value}").log(base=2))

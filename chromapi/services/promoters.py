@@ -24,6 +24,7 @@ from services.common import (
     validate_max_bin_distance,
 )
 from services.contacts import anchor_window, scan_contacts
+from services.region import group_median_profile
 from constants.hic import VALUE_COLUMN_DTYPES, DEFAULT_VALUE_COLUMNS
 from state import state
 
@@ -223,14 +224,14 @@ def query_promoter_contact_profile(
         .with_columns([
             (pl.col("target_bin") - prom_bin).alias("relative_bin"),
         ])
-        .group_by(["target_bin", "target_chrom", "target_start", "target_end", "relative_bin"])
-        .agg([
-            pl.col("oe").median().alias("median_oe"),
-            pl.col("oe").count().alias("n_contacts"),
-            pl.col("AtlasID").n_unique().alias("n_samples"),
-        ])
-        .sort("relative_bin")
-    ).with_columns([
+    )
+    # Median over the whole group with absent pixels as zero (region.group_median_profile);
+    # the median over stored rows only was inflated with distance and with group depth.
+    out, _ = group_median_profile(
+        out, ["target_bin", "target_chrom", "target_start", "target_end", "relative_bin"],
+        "oe", parse_samples(samples), state.PROM_TO_CHROM[gene_id], PROMOTER_RESOLUTION,
+    )
+    out = out.sort("relative_bin").with_columns([
         pl.when(pl.col("median_oe") > 0)
         .then(pl.col("median_oe").log(base=2))
         .otherwise(None)

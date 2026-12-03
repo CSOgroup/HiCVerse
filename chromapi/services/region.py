@@ -583,3 +583,74 @@ def aggregate_region_contacts(
         .sort("dist", "BinID1")
     )
     return out, stats
+
+
+def group_median_profile(
+    contacts: pl.DataFrame,
+    keys: list[str],
+    value_col: str,
+    samples: list[str],
+    chrom: str,
+    resolution: str,
+) -> tuple[pl.DataFrame, dict]:
+    """Group median per `keys` (e.g. a profile's target bin) with absent pixels counted as zero
+    contacts -- the rule aggregate_region_contacts applies to region windows, for the anchored
+    profiles (promoter, intact L1).
+
+    `contacts` holds the stored rows (AtlasID, keys, value_col). Each sample is first reduced to
+    one value per key (the median of its stored pixels there: a gene may have several promoter
+    bins), as the per-sample heatmap shows it. Then, per key, the group is every requested sample
+    minus those not balanced on this chromosome at this resolution; a sample that stored nothing
+    there counts as 0; a null (masked bin) only removes that sample from that key's denominator.
+
+    The median over stored rows only, used before, was biased upward with distance (sparse
+    storage: at long range most samples have no contact and simply had no row) and more so for
+    deeper groups. Returns (frame with median_<value_col>, n_contacts, n_samples per key, stats);
+    n_contacts / n_samples count stored pixels / samples with a value > 0.
+    """
+    requested = list(dict.fromkeys(samples))
+    stats = {"n_requested": len(requested), "n_unbalanced": 0, "n_group": len(requested)}
+    out_col = f"median_{value_col}"
+    v = pl.col(value_col).cast(pl.Float64)
+    rows = (contacts.filter(pl.col("AtlasID").is_in(requested))
+            .with_columns(pl.when(v.is_nan() | v.is_infinite()).then(None).otherwise(v).alias("_v")))
+
+    counts = rows.group_by(keys).agg(
+        (pl.col("_v") > 0).sum().cast(pl.UInt32).alias("n_contacts"),
+        pl.col("AtlasID").filter(pl.col("_v") > 0).n_unique().cast(pl.UInt32).alias("n_samples"),
+    )
+    per_sample = rows.group_by([*keys, "AtlasID"]).agg(pl.col("_v").median().alias("_v"))
+
+    with_value = set(per_sample.filter(pl.col("_v").is_not_null())["AtlasID"].unique().to_list())
+    in_doubt = [a for a in requested if a not in with_value]
+    unbalanced: set[str] = set()
+    if in_doubt and value_col != "raw_count":
+        s2id = state.SAMPLE_TO_ID
+        ids = {a: int(s2id[a]) for a in in_doubt if a in s2id}
+        ok = _balanced_on_chromosome(chrom, resolution, value_col, list(ids.values())) if ids else {}
+        unbalanced = {a for a, i in ids.items() if not ok.get(i, True)}
+    n_group = len(requested) - len(unbalanced)
+    stats.update(n_unbalanced=len(unbalanced), n_group=n_group)
+
+    observed = pl.col("_v") > 0
+    zeros = pl.col("_n") - pl.col("_vals").list.len()
+
+    def _at(pos: pl.Expr) -> pl.Expr:
+        return (pl.when(pos < zeros).then(pl.lit(0.0))
+                .otherwise(pl.col("_vals").list.get(pos - zeros, null_on_oob=True)))
+
+    out = (
+        per_sample.filter(~pl.col("AtlasID").is_in(list(unbalanced)))
+        .group_by(keys)
+        .agg(pl.col("_v").filter(observed).sort().alias("_vals"),
+             pl.col("_v").is_null().sum().cast(pl.Int64).alias("_nulls"))
+        .with_columns(_n=pl.lit(n_group, dtype=pl.Int64) - pl.col("_nulls"))
+        .with_columns(
+            pl.when(pl.col("_n") > 0)
+            .then((_at((pl.col("_n") - 1) // 2) + _at(pl.col("_n") // 2)) / 2)
+            .otherwise(None)
+            .alias(out_col))
+        .drop("_vals", "_nulls", "_n")
+        .join(counts, on=keys, how="left")
+    )
+    return out, stats
