@@ -6,6 +6,7 @@ import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, lin
 
 import { drawGeneTrack } from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { rasterImage } from '../shared/raster';
 import { QUERY_CHROMOSOMES } from '../shared/genome';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
@@ -55,6 +56,19 @@ const IDEO_H = 16;   // pill ideogram height
 const CYT_H  = 14;  // view-scale cytoband annotation row
 const GENE_H = 38;  // gene track height (two lanes: + upper, − lower)
 const ANN_H  = 28;  // annotation bar track height
+
+/** First index with start >= bp (rows sorted by start). */
+function lowerBound(rows: any[], bp: number): number {
+  let lo = 0, hi = rows.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].start < bp) lo = m + 1; else hi = m; }
+  return lo;
+}
+/** First index with start > bp. */
+function upperBound(rows: any[], bp: number): number {
+  let lo = 0, hi = rows.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].start <= bp) lo = m + 1; else hi = m; }
+  return lo;
+}
 
 function subColor(d: any): string {
   // Named compartment label takes priority
@@ -214,6 +228,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
 
   ngOnDestroy(): void {
     clearTimeout(this.emitTimer);
+    if (this.drawFrame) cancelAnimationFrame(this.drawFrame);
     select(document).on('mousemove.gb', null).on('mouseup.gb', null).on('click.gbctx', null);
   }
 
@@ -457,7 +472,30 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       if (true) {
         this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
       }
-    }, 100);
+    }, 300);   // after the gesture settles: each emit is 1 + N queries in the page
+  }
+
+  /** At most one redraw per animation frame while wheeling or dragging. */
+  private drawFrame = 0;
+  private scheduleDraw(): void {
+    if (this.drawFrame) return;
+    this.drawFrame = requestAnimationFrame(() => { this.drawFrame = 0; this.draw(); });
+  }
+
+  /** Rows of one sample, sorted by start; grouped once per data array, not per frame. */
+  private rowsSrc: any[] | null = null;
+  private rowsBySample = new Map<string, any[]>();
+  private trackRows(atlasId: string): any[] {
+    if (this.rowsSrc !== this.data) {
+      this.rowsSrc = this.data;
+      this.rowsBySample = new Map();
+      for (const d of this.data ?? []) {
+        const a = this.rowsBySample.get(d.AtlasID);
+        if (a) a.push(d); else this.rowsBySample.set(d.AtlasID, [d]);
+      }
+      for (const a of this.rowsBySample.values()) a.sort((x, y) => x.start - y.start);
+    }
+    return this.rowsBySample.get(atlasId) ?? [];
   }
 
   // ── Draw ──────────────────────────────────────────────────────────────────
@@ -568,7 +606,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     // ── Annotation tracks ────────────────────────────────────────────────────
     this.tracks.forEach((track, ti) => {
       const y = cytOff + ti * trackH;
-      const trackData = this.data.filter(d => d.AtlasID === track.atlasId);
+      const trackData = this.trackRows(track.atlasId);
 
       const onCtx = (event: MouseEvent) => {
         event.preventDefault();
@@ -608,17 +646,33 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         return;
       }
 
-      const rectsG = g.append('g').attr('clip-path', 'url(#gb-clip)');
-      rectsG.selectAll<SVGRectElement, any>('rect')
-        .data(trackData)
-        .join('rect')
-        .attr('x', d => xScale(d.start))
-        .attr('y', y + 2)
-        .attr('width', d => Math.max(1, xScale(d.end) - xScale(d.start)))
-        .attr('height', trackH - 4)
-        .attr('fill', d => subColor(d))
-        .attr('shape-rendering', 'crispEdges')
-        .on('mousemove', (event: MouseEvent, d: any) => {
+      // One canvas strip per track with only the segments in view (shared/raster.ts). This
+      // was one <rect> + listeners per segment for the whole fetched region, rebuilt on every
+      // wheel tick and drag frame: ~3,400 segments per track for a chromosome at 50 kb.
+      const lo = lowerBound(trackData, this.viewStart);
+      const visible = trackData.slice(Math.max(0, lo - 1), upperBound(trackData, this.viewEnd));
+      const rectsG = g.append('g').attr('clip-path', 'url(#gb-clip)')
+        .append('g').attr('transform', `translate(0,${y + 2})`);
+      const stripW = Math.max(1, Math.ceil(this.innerW));
+      rasterImage(rectsG, stripW, 1, 1, stripW, trackH - 4, (ctx) => {
+        for (const d of visible) {
+          // Whole-pixel edges: fractional ones are anti-aliased and leave seams between
+          // neighbouring segments of the same colour.
+          const x0 = Math.floor(xScale(d.start)), x1 = Math.ceil(xScale(d.end));
+          ctx.fillStyle = subColor(d);
+          ctx.fillRect(x0, 0, Math.max(1, x1 - x0), 1);
+        }
+      });
+      g.append('rect')
+        .attr('x', 0).attr('y', y + 2).attr('width', this.innerW).attr('height', trackH - 4)
+        .attr('fill', 'transparent')
+        .on('contextmenu', onCtx)
+        .on('mousemove', (event: MouseEvent) => {
+          const [mx] = pointer(event);
+          const bp = xScale.invert(mx);
+          const i = upperBound(visible, bp) - 1;
+          const d = i >= 0 && visible[i].end > bp ? visible[i] : null;
+          if (!d) { tooltip.style('display', 'none'); return; }
           const lbl   = subLabel(d);
           const color = subColor(d);
           tooltip.style('display', 'block')
@@ -1188,7 +1242,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
       [this.viewStart, this.viewEnd] = this.clampView(rawStart, rawStart + newSpan);
       this.syncLocus();
       this.scheduleEmit();
-      this.draw();
+      this.scheduleDraw();
     }, { passive: false });
 
     svg.on('click.gbctx', () => { this.ctxMenu = null; });
@@ -1216,7 +1270,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
           this.viewEnd   = this.viewStart + span;
           this.syncLocus();
           this.lastInteractionMs = Date.now();
-          this.draw();
+          this.scheduleDraw();
           return;
         }
         if (!this.isDragging) return;
@@ -1226,7 +1280,7 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
         [this.viewStart, this.viewEnd] =
           this.clampView(this.dragStartS - shift, this.dragStartE - shift);
         this.syncLocus();
-        this.draw();
+        this.scheduleDraw();
       })
       .on('mouseup.gb', () => {
         if (this.isDraggingIdeo) {

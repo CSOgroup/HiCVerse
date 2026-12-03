@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, signal, computed, effect, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, effect, inject, untracked } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
@@ -770,6 +770,11 @@ export class VisualizationComponent implements OnInit {
 	    this.error.set(`Maximum ${this.MAX_PROFILES} profiles reached.`);
 	    return;
 	}
+	// Profiles overlay groups for one gene and window; a new gene or distance starts a new plot.
+	const first = this.profiles()[0];
+	if (first && (first.geneId !== this.geneId() || first.params?.max_bin_distance !== String(this.maxBinDistance()))) {
+	    this.profiles.set([]);
+	}
 	this.loading.set(true);
 	this.error.set('');
 	this.doLoadProfile(this.geneId());
@@ -892,6 +897,7 @@ export class VisualizationComponent implements OnInit {
     }
 
     loadHeatmap() {
+	this.heatmapData.set(null);   // the old heatmap leaves the view while the new one loads
 	this.heatmapLoading.set(true);
 	this.heatmapError.set('');
 
@@ -906,7 +912,8 @@ export class VisualizationComponent implements OnInit {
 	if (this.atlasSampleType()) params.AtlasSampleType = this.atlasSampleType();
 	if (this.atlasTissue()) params.AtlasTissue = this.atlasTissue();
 
-	this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
+	this.heatmapSub?.unsubscribe();
+	this.heatmapSub = this.http.get('/api/v1/promoters/query_promoter_heatmap', { params: this.withCis(params) })
 	    .subscribe({
 		next: (result: any) => {
 		    this.heatmapData.set(result);
@@ -917,6 +924,16 @@ export class VisualizationComponent implements OnInit {
 		    this.heatmapLoading.set(false);
 		},
 	    });
+    }
+
+    // Stop: drop the request (the browser aborts it) and give the page back. The server
+    // finishes the query it already started; a repeat of the same query is then cached.
+    private heatmapSub?: Subscription;
+    stopHeatmap() {
+	this.heatmapSub?.unsubscribe();
+	this.heatmapSub = undefined;
+	this.heatmapLoading.set(false);
+	this.heatmapError.set('Stopped.');
     }
 
     resetHeatmap() {
@@ -1364,7 +1381,16 @@ export class VisualizationComponent implements OnInit {
     groupBCount = computed(() =>
       this.metadata().filter(row => this.matchesGroupB(row) && this.passesCis(row)).length);
 
+    private compareSub?: Subscription;
+    stopCompare() {
+      this.compareSub?.unsubscribe();
+      this.compareSub = undefined;
+      this.compareLoading.set(false);
+      this.compareError.set('Stopped.');
+    }
+
     loadCompare() {
+      this.compareResult.set(null);   // the old comparison leaves the view while the new one loads
       this.compareLoading.set(true);
       this.compareError.set('');
 
@@ -1387,7 +1413,8 @@ export class VisualizationComponent implements OnInit {
       if (this.groupBCancer()) params.CancerType_B = this.groupBCancer();
       if (this.groupBSampleType()) params.AtlasSampleType_B = this.groupBSampleType();
 
-      this.http.get('/api/v1/regions/compare_groups', { params: this.withCis(params) }).subscribe({
+      this.compareSub?.unsubscribe();
+      this.compareSub = this.http.get('/api/v1/regions/compare_groups', { params: this.withCis(params) }).subscribe({
         next: (result: any) => {
           this.compareResult.set(result);
           this.compareOpen.set(true);
@@ -1481,6 +1508,18 @@ export class VisualizationComponent implements OnInit {
     rpResolution = signal<'10kbp' | '50kbp'>('50kbp');
     rpStart = signal<number | null>(null);
     rpEnd = signal<number | null>(null);
+
+    // A rank profile describes one region. When the region changes, the profiles on screen
+    // describe another one, and overlaying the next query on them mixed coordinates; they are
+    // cleared as soon as chromosome, start, end or resolution change.
+    private lastRpRegion = '';
+    private rpRegionReset = effect(() => {
+      const key = `${this.rpChrom()}|${this.rpStart()}|${this.rpEnd()}|${this.rpResolution()}`;
+      if (this.lastRpRegion && key !== this.lastRpRegion) {
+        untracked(() => { this.rpProfiles.set([]); this.rpError.set(''); });
+      }
+      this.lastRpRegion = key;
+    }, { allowSignalWrites: true });
 
     // Entry unit for the rank-profile coordinates; these are optional (null = whole
     // chromosome), so null has to survive the round trip rather than becoming 0.

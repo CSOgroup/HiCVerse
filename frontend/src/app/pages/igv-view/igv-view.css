@@ -391,3 +391,8 @@
     gap: 0.75rem;
   }
 }
+
+/* Search + pager above the sample table */
+.sample-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.5rem 0; }
+.sample-search { min-width: 16rem; padding: 0.35rem 0.6rem; }
+.pager { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; }

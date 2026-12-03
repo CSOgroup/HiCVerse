@@ -4,8 +4,9 @@ import { Component, effect, inject,
   OnChanges,
   HostListener,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { Selection, interpolateRdBu, interpolateRgb, range, scaleOrdinal, schemeTableau10, select } from 'd3';
+import { Selection, interpolateRdBu, interpolateRgb, pointer, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { rasterImage } from '../shared/raster';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
@@ -17,10 +18,16 @@ function hicverseInterp(t: number): string {
   return interpolateRgb('#f8f8f8', '#ff4500')((t - 0.5) * 2);
 }
 
+/** Sentinel for "no contact stored" (zero contacts); null stays "masked, no value". */
+const NO_CONTACT = Number.NEGATIVE_INFINITY;
+const NO_CONTACT_FILL = '#1f2937';   // as the region-compare "median 0" fill
+const MASKED_FILL = '#6b7280';
+
 type HeatmapRow = {
   AtlasID: string;
   relative_bin: number;
   log2_oe: number | null;
+  oe?: number | null;
   target_start: number;
   target_end: number;
   AtlasCellLineage: string | null;
@@ -154,10 +161,18 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const bins = [...new Set(this.data.map(d => d.relative_bin))].sort((a, b) => a - b);
 
+    // Contacts are stored sparse: a sample with no contact at a bin has no row at all. That
+    // is a value (zero contacts), not missing data, and it is drawn as such. Only a row whose
+    // value is null is missing: the bin was masked by balancing for that sample.
     const lookup = new Map<string, number | null>();
     for (const row of this.data) {
-      lookup.set(`${row.AtlasID}|${row.relative_bin}`, row.log2_oe ?? null);
+      const zero = row.oe === 0;
+      lookup.set(`${row.AtlasID}|${row.relative_bin}`, zero ? NO_CONTACT : (row.log2_oe ?? null));
     }
+    const cellValue = (s: string, b: number): number | null | undefined => {
+      const v = lookup.get(`${s}|${b}`);
+      return v === undefined ? NO_CONTACT : v;
+    };
 
     const binIdx = new Map(bins.map((b, i) => [b, i]));
     const sampleIdx = new Map(samples.map((s, i) => [s, i]));
@@ -184,12 +199,16 @@ export class PromoterHeatmapComponent implements OnChanges {
     const CTYPE_X   = barX(2);
     const LINEAGE_X = barX(3);
 
-    // Compute bottom margin dynamically to fit all annotation legends
-    const COLS = 5;
-    const ROW_H = 17;
-    const legendBlockH = (items: string[]) => Math.ceil(items.length / COLS) * ROW_H + 22;
+    // Compute bottom margin dynamically to fit all annotation legends. Legend text is sized to
+    // be read next to the plot (14 px, 13 px swatches); columns follow the available width.
+    const LEG_FONT = 14;
+    const LEG_SW = 13;
+    const COL_W = 215;
+    const COLS = Math.max(2, Math.floor(((el.clientWidth || 1000) - 60) / COL_W));
+    const ROW_H = 24;
+    const legendBlockH = (items: string[]) => Math.ceil(items.length / COLS) * ROW_H + 30;
     const computedBottom =
-      42 +                       // gradient legend bar + labels
+      60 +                       // gradient legend bar + labels
       legendBlockH(lineages) +
       legendBlockH(cellTypes) +
       legendBlockH(diseases) +
@@ -214,8 +233,9 @@ export class PromoterHeatmapComponent implements OnChanges {
     // blue/purple depleted → white → red/orange enriched; gray for no data
     const pal = this.currentPalette;
     const heatInterp = pal === 'hicverse' ? hicverseInterp : (t: number) => interpolateRdBu(1 - t);
-    const heatColor = (v: number | null): string => {
-      if (v === null || !isFinite(v)) return '#6b7280';
+    const heatColor = (v: number | null | undefined): string => {
+      if (v === NO_CONTACT) return NO_CONTACT_FILL;
+      if (v === null || v === undefined || !isFinite(v)) return MASKED_FILL;
       const t = Math.max(0, Math.min(1, (v + maxAbs) / (2 * maxAbs)));
       return heatInterp(t);
     };
@@ -269,33 +289,37 @@ export class PromoterHeatmapComponent implements OnChanges {
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
     // ---- Heatmap cells ----
-    const cellData = samples.flatMap(s =>
-      bins.map(b => ({ s, b, v: lookup.get(`${s}|${b}`) ?? null }))
-    );
+    // One bitmap (shared/raster.ts): up to 600 samples x 201 bins = 120k cells, which as
+    // individual <rect>s with listeners froze the page on every redraw.
+    rasterImage(g, bins.length, samples.length, 1, bins.length * CELL_W, samples.length * CELL_H, (ctx) => {
+      samples.forEach((s, r) => bins.forEach((b, c) => {
+        ctx.fillStyle = heatColor(cellValue(s, b));
+        ctx.fillRect(c, r, 1, 1);
+      }));
+    });
 
-    g.selectAll('rect.cell')
-      .data(cellData)
-      .join('rect')
-      .attr('class', 'cell')
-      .attr('x', d => binIdx.get(d.b)! * CELL_W)
-      .attr('y', d => sampleIdx.get(d.s)! * CELL_H)
-      .attr('width', CELL_W)
-      .attr('height', CELL_H)
-      .attr('fill', d => heatColor(d.v))
-      .on('mouseenter', (event: MouseEvent, d) => {
-        const meta = sampleMeta.get(d.s)!;
+    g.append('rect')
+      .attr('width', bins.length * CELL_W).attr('height', samples.length * CELL_H)
+      .attr('fill', 'transparent')
+      .on('mousemove', (event: MouseEvent) => {
+        const [mx, my] = pointer(event);
+        const c = Math.floor(mx / CELL_W); const r = Math.floor(my / CELL_H);
+        if (c < 0 || r < 0 || c >= bins.length || r >= samples.length) { tooltip.style('display', 'none'); return; }
+        const s = samples[r]; const b = bins[c];
+        const v = cellValue(s, b);
+        const meta = sampleMeta.get(s)!;
+        const valStr = v === NO_CONTACT ? 'none (0 contacts at this bin for this sample)'
+          : v === null || v === undefined ? 'no value (bin masked by balancing)'
+          : v.toFixed(3);
         // Escaped: sample id and the four metadata fields are server-supplied, and the
         // metadata ones originate in the public submission form. See escape-html.ts.
         tooltip.style('display', 'block').html(`
-          <strong>${escapeHtml(d.s)}</strong><br>
+          <strong>${escapeHtml(s)}</strong><br>
           ${escapeHtml(meta.lineage)} · ${escapeHtml(meta.cellType)}<br>
           ${escapeHtml(meta.tissue)} · ${escapeHtml(meta.disease)}<br>
-          bin: ${d.b}<br>
-          log₂ O/E: ${d.v !== null ? d.v.toFixed(3) : '0 (no data)'}
-        `);
-      })
-      .on('mousemove', (event: MouseEvent) => {
-        tooltip
+          bin: ${b}<br>
+          log₂ O/E: ${valStr}
+        `)
           .style('left', `${event.offsetX + 14}px`)
           .style('top', `${event.offsetY + 10}px`);
       })
@@ -391,9 +415,9 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     // ---- Heatmap color gradient legend ----
     const legendY = samples.length * CELL_H + 20;
-    const LW = 180;
-    const LH = 12;
-    const legendX = (bins.length * CELL_W - LW) / 2;
+    const LW = 260;
+    const LH = 16;
+    const legendX = Math.max(0, (bins.length * CELL_W - (LW + 380)) / 2);   // gradient + the two swatches
 
     const defs = svg.append('defs');
     const grad = defs.append('linearGradient').attr('id', 'hm-grad');
@@ -405,13 +429,19 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const legG = g.append('g').attr('transform', `translate(${legendX},${legendY})`);
     legG.append('rect').attr('width', LW).attr('height', LH).attr('fill', 'url(#hm-grad)');
-    legG.append('text').attr('x', 0).attr('y', LH + 13).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '10px').text(`−${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', LH + 13).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('0');
-    legG.append('text').attr('x', LW).attr('y', LH + 13).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '10px').text(`+${maxAbs.toFixed(2)}`);
-    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '10px').text('log₂ O/E');
+    legG.append('text').attr('x', 0).attr('y', LH + 16).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '13px').text(`−${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', LH + 16).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('0');
+    legG.append('text').attr('x', LW).attr('y', LH + 16).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '13px').text(`+${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('log₂ O/E');
+    // The two cell kinds the colour scale cannot express.
+    ([[NO_CONTACT_FILL, 'no contacts'], [MASKED_FILL, 'masked bin (no value)']] as const).forEach(([fill, text], k) => {
+      const kx = LW + 28 + k * 150;
+      legG.append('rect').attr('x', kx).attr('y', 0).attr('width', LH).attr('height', LH).attr('fill', fill)
+        .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 0.5);
+      legG.append('text').attr('x', kx + LH + 5).attr('y', LH - 2).attr('fill', this.TC.text).attr('font-size', '13px').text(text);
+    });
 
     // ---- Annotation legends (below gradient) ----
-    const COL_W = 140;
 
     const drawAnnoLegend = (
       parent: Selection<SVGGElement, unknown, null, undefined>,
@@ -420,19 +450,20 @@ export class PromoterHeatmapComponent implements OnChanges {
       colorFn: (s: string) => string,
     ) => {
       parent.append('text').attr('x', 0).attr('y', -4)
-        .attr('fill', '#f97316').attr('font-size', '10px').attr('font-weight', '700')
+        .attr('fill', '#f97316').attr('font-size', `${LEG_FONT + 1}px`).attr('font-weight', '700')
         .text(title);
       items.forEach((item, i) => {
         const lx = (i % COLS) * COL_W;
         const ly = Math.floor(i / COLS) * ROW_H;
-        parent.append('rect').attr('x', lx).attr('y', ly + 1).attr('width', 9).attr('height', 9).attr('fill', colorFn(item));
-        parent.append('text').attr('x', lx + 13).attr('y', ly + 9).attr('fill', this.TC.text).attr('font-size', '10px')
-          .text(item.length > 17 ? item.slice(0, 16) + '…' : item);
+        parent.append('rect').attr('x', lx).attr('y', ly + 4).attr('width', LEG_SW).attr('height', LEG_SW).attr('fill', colorFn(item));
+        parent.append('text').attr('x', lx + LEG_SW + 6).attr('y', ly + 15).attr('fill', this.TC.text).attr('font-size', `${LEG_FONT}px`)
+          .text(item.length > 24 ? item.slice(0, 23) + '…' : item)
+          .append('title').text(item);
       });
-      return Math.ceil(items.length / COLS) * ROW_H + 10;
+      return Math.ceil(items.length / COLS) * ROW_H + 14;
     };
 
-    let annoY = legendY + 42;
+    let annoY = legendY + 62;
     const addLegend = (
       title: string, items: string[], colorFn: (s: string) => string
     ) => {

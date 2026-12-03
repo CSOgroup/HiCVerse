@@ -10,6 +10,7 @@ import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range,
 import { drawGeneTrack, drawRankBand, RANK_HIGH_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { rasterImage, stripeFill } from '../shared/raster';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
@@ -199,7 +200,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const containerW = el.clientWidth || 900;
     const tracksH = this.tracksHeight();
     // right margin holds the rotated Group A label, mirroring Group B on the left
-    const margin = { top: 64 + tracksH, right: 64, bottom: 72, left: 90 };
+    const margin = { top: 64 + tracksH, right: 64, bottom: 96, left: 90 };
     const innerW = containerW - margin.left - margin.right;
     // Matrix size is set first and the cell step derived from it, rather than the reverse.
     //
@@ -380,9 +381,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     marginLeft: number, innerW: number,
     legendY: number, palette: Palette,
   ) {
-    const lW = Math.min(200, innerW * 0.4);
-    const lH = 10;
-    const lX = marginLeft + (innerW - lW) / 2;
+    // Sized to be read beside the plot: 16 px text, 16 px swatches. The gradient and the two
+    // swatches are centred as one block.
+    const lW = Math.min(300, innerW * 0.4);
+    const lH = 16;
+    const keysW = 300;
+    const lX = marginLeft + Math.max(0, (innerW - lW - keysW) / 2);
     const interp = paletteInterp(palette);
 
     const gradId = `rc-g-${Math.random().toString(36).slice(2)}`;
@@ -394,16 +398,21 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     });
 
     const lt = (s: Selection<SVGTextElement, unknown, null, undefined>) =>
-      s.attr('font-size', 13).attr('fill', this.TC.textMuted).attr('font-family', 'Inter, system-ui, sans-serif');
+      s.attr('font-size', 16).attr('fill', this.TC.textMuted).attr('font-family', 'Inter, system-ui, sans-serif');
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
       .attr('rx', 4).attr('fill', `url(#${gradId})`);
-    lt(svg.append('text').attr('x', lX).attr('y', legendY - 3).attr('text-anchor', 'start').text(`−${maxAbs.toFixed(2)}`));
-    lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 3).attr('text-anchor', 'middle').text(label));
-    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 3).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
-    svg.append('rect').attr('x', lX + lW + 12).attr('y', legendY).attr('width', lH).attr('height', lH)
+    lt(svg.append('text').attr('x', lX).attr('y', legendY - 5).attr('text-anchor', 'start').text(`−${maxAbs.toFixed(2)}`));
+    lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 5).attr('text-anchor', 'middle').text(label));
+    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 5).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
+    svg.append('rect').attr('x', lX + lW + 20).attr('y', legendY).attr('width', lH).attr('height', lH)
       .attr('rx', 2).attr('fill', this.TC.missing);
-    lt(svg.append('text').attr('x', lX + lW + 26).attr('y', legendY + lH - 1).attr('text-anchor', 'start').text('no data'));
+    lt(svg.append('text').attr('x', lX + lW + 42).attr('y', legendY + lH - 2).attr('text-anchor', 'start').text('no data'));
+    // Median 0 (most of the group saw no contact) is a value, not missing data; at long range
+    // at 10 kb it covers large areas, which read as holes when the key did not name it.
+    svg.append('rect').attr('x', lX + lW + 120).attr('y', legendY).attr('width', lH).attr('height', lH)
+      .attr('rx', 2).attr('fill', ZERO_FILL).attr('stroke', fgAlpha(0.45)).attr('stroke-width', 0.75);
+    lt(svg.append('text').attr('x', lX + lW + 142).attr('y', legendY + lH - 2).attr('text-anchor', 'start').text('no contacts (median 0)'));
   }
 
   private appendXAxis(
@@ -533,16 +542,20 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .attr('points', `0,0 0,${matrixPx} ${matrixPx},${matrixPx}`)
       .attr('fill', noData).attr('opacity', 0.5);
 
-    const cellDraw = cellW + 0.5;
-    const cells = g.append('g').attr('shape-rendering', 'crispEdges');
-
-    cells.selectAll<SVGRectElement, ContactBin>('rect.cA').data(dataA).join('rect').attr('class', 'cA')
-      .attr('x', d => cj(d) * cellW).attr('y', d => ci(d) * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => isZero(d) ? ZERO_FILL : colorFn(d.log2_median));
-
-    cells.selectAll<SVGRectElement, ContactBin>('rect.cB').data(dataB).join('rect').attr('class', 'cB')
-      .attr('x', d => ci(d) * cellW).attr('y', d => cj(d) * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw).attr('fill', d => isZero(d) ? ZERO_FILL : colorFn(d.log2_median));
+    // One bitmap for both triangles (shared/raster.ts): a 1.8 Mb window at 10 kb is ~16k
+    // pixels per group, and one <rect> each froze the page on every redraw.
+    rasterImage(g, nBins, nBins, 1, matrixPx, matrixPx, (ctx) => {
+      for (const d of dataA) {
+        ctx.fillStyle = isZero(d) ? ZERO_FILL : colorFn(d.log2_median);
+        ctx.fillRect(cj(d), ci(d), 1, 1);
+      }
+      for (const d of dataB) {
+        ctx.fillStyle = isZero(d) ? ZERO_FILL : colorFn(d.log2_median);
+        ctx.fillRect(ci(d), cj(d), 1, 1);
+      }
+    });
+    const byStartA = new Map(dataA.map(d => [`${d.start1}|${d.start2}`, d] as const));
+    const byStartB = new Map(dataB.map(d => [`${d.start1}|${d.start2}`, d] as const));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', fgAlpha(0.45)).attr('stroke-width', 1);
@@ -558,11 +571,11 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         const bj = Math.floor(mx / cellW);
         if (bi < 0 || bj < 0 || bi >= nBins || bj >= nBins) { tooltip.style('display', 'none'); return; }
         const isUpper = bj >= bi;
-        const data = isUpper ? dataA : dataB;
+        const lookup = isUpper ? byStartA : byStartB;
         const grpLabel = isUpper ? `A: ${labelA}` : `B: ${labelB}`;
         const s1 = regionStart + (isUpper ? bi : bj) * binSize;
         const s2 = regionStart + (isUpper ? bj : bi) * binSize;
-        const cell = data.find(d => d.start1 === s1 && d.start2 === s2);
+        const cell = lookup.get(`${s1}|${s2}`);
         if (!cell) { tooltip.style('display', 'none'); return; }
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
         const valStr = cell.log2_median !== null ? cell.log2_median.toFixed(3)
@@ -578,7 +591,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
+    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 
   // ── Diff view ──────────────────────────────────────────────────────────────
@@ -653,7 +666,8 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const noData = '#6b7280';
 
     // One-sided zeros: stripes in the colour of the group that does have contacts. A plain
-    // group colour would read as a value on the diff scale; stripes cannot.
+    // group colour would read as a value on the diff scale; stripes cannot. The SVG patterns
+    // are only used by the key below; the cells are painted on canvas with the same stripes.
     const stripe = (id: string, colour: string) => {
       const pat = defs.append('pattern').attr('id', id).attr('patternUnits', 'userSpaceOnUse')
         .attr('width', 4).attr('height', 4).attr('patternTransform', 'rotate(45)');
@@ -665,21 +679,25 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       aOnly: stripe('rc-a-only', this.TC.groupA),
       bOnly: stripe('rc-b-only', this.TC.groupB),
     };
-    const fillFor = (d: DiffCell): string =>
-      d.kind === 'value' ? colorFn(d.diff)
-        : d.kind === 'aOnly' || d.kind === 'bOnly' ? onlyFill[d.kind]
-        : d.kind === 'bothZero' ? ZERO_FILL
-        : noData;
     g.append('polygon')
       .attr('points', `0,0 ${matrixPx},0 ${matrixPx},${matrixPx}`)
       .attr('fill', noData).attr('opacity', 0.5);
 
-    const cellDraw = cellW + 0.5;
-    const cells = g.append('g').attr('shape-rendering', 'crispEdges');
-    cells.selectAll<SVGRectElement, DiffCell>('rect.du').data(upper).join('rect').attr('class', 'du')
-      .attr('x', d => d.j * cellW).attr('y', d => d.i * cellW)
-      .attr('width', cellDraw).attr('height', cellDraw)
-      .attr('fill', fillFor);
+    // Canvas, 4 px per cell so the one-sided stripes fit inside a cell (shared/raster.ts).
+    rasterImage(g, nBins, nBins, 4, matrixPx, matrixPx, (ctx, px) => {
+      const canvasFill: Record<DiffKind, string | CanvasPattern | null> = {
+        value: null,
+        aOnly: stripeFill(ctx, ZERO_FILL, this.TC.groupA),
+        bOnly: stripeFill(ctx, ZERO_FILL, this.TC.groupB),
+        bothZero: ZERO_FILL,
+        missing: noData,
+      };
+      for (const d of upper) {
+        ctx.fillStyle = d.kind === 'value' ? colorFn(d.diff) : canvasFill[d.kind]!;
+        ctx.fillRect(d.j * px, d.i * px, px, px);
+      }
+    });
+    const byCell = new Map(diffData.map(d => [`${d.i}|${d.j}`, d] as const));
 
     g.append('line').attr('x1', 0).attr('y1', 0).attr('x2', matrixPx).attr('y2', matrixPx)
       .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 1);
@@ -702,12 +720,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       [noData, 'no data'],
     ];
     const key = g.append('g').attr('transform', `translate(${matrixPx * 0.06},${matrixPx * 0.80})`)
-      .attr('font-family', 'Inter, system-ui, sans-serif').attr('font-size', 11);
+      .attr('font-family', 'Inter, system-ui, sans-serif').attr('font-size', 15);
     keyItems.forEach(([fill, text], k) => {
-      const row = key.append('g').attr('transform', `translate(0,${k * 18})`);
-      row.append('rect').attr('width', 12).attr('height', 12).attr('fill', fill)
+      const row = key.append('g').attr('transform', `translate(0,${k * 24})`);
+      row.append('rect').attr('width', 16).attr('height', 16).attr('fill', fill)
         .attr('stroke', fgAlpha(0.35)).attr('stroke-width', 0.5);
-      row.append('text').attr('x', 18).attr('y', 10).attr('fill', this.TC.textFaint).text(text);
+      row.append('text').attr('x', 23).attr('y', 13).attr('fill', this.TC.textMuted).text(text);
     });
 
     const tooltip = this.appendTooltip(el);
@@ -721,7 +739,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
         if (bi < 0 || bj < 0 || bj < bi) { tooltip.style('display', 'none'); return; }
         const i = Math.min(bi, bj); const j = Math.max(bi, bj);
         const s1 = regionStart + i * binSize; const s2 = regionStart + j * binSize;
-        const cell = diffData.find(d => d.i === i && d.j === j);
+        const cell = byCell.get(`${i}|${j}`);
         if (!cell) { tooltip.style('display', 'none'); return; }
         const mbF = (bp: number) => (bp / 1e6).toFixed(3);
         const fmt = (v: number | null, zero = false) => v !== null ? v.toFixed(3) : zero ? '0 contacts' : 'n/a';
@@ -744,6 +762,6 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 50, palette);
+    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 }
