@@ -122,13 +122,13 @@ def test_odd_group_takes_the_middle_value(aggregate):
     assert got[(0, 0)]["log2_median"] == pytest.approx(math.log2(7.0))
 
 
-def test_default_query_path_still_fills_nulls(aggregate, monkeypatch):
-    # /regionSlice and the export task keep the old contract: nulls come back as 0.0.
+def test_default_query_path_returns_masked_as_null(aggregate, monkeypatch):
+    # /regionSlice and the export task: a masked / unbalanced value is null, never 0.0.
     aggregate(BASE, ["S1", "S2", "S3", "S4"])              # installs the mocks
     monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(UNBAL).lazy())
     monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: (["S5"], [5]))
     df = region.query_region_contacts("chr1", 0, 200_000, ["S5"], "10kbp", value_col="oe")
-    assert df["oe"].null_count() == 0 and (df["oe"] == 0.0).all()
+    assert df["oe"].null_count() == df.height and df["raw_count"].null_count() == 0
 
 
 def test_unbalanced_sample_with_no_rows_in_window_is_still_left_out(aggregate):
@@ -175,3 +175,13 @@ def test_balance_probe_reads_the_diagonal_per_chromosome(tmp_path, monkeypatch):
     assert region._balanced_on_chromosome("chr1", "10kbp", "oe", [1, 2, 3, 4]) == \
         {1: True, 2: False, 3: True, 4: True}
     region._BALANCED.clear()
+
+
+def test_default_query_path_nan_becomes_null_and_values_stay(aggregate, monkeypatch):
+    aggregate(BASE, ["S1", "S2", "S3", "S4"])
+    rows = [(0, 0, "S1", 1.5), (0, 5, "S1", NAN)]
+    monkeypatch.setattr(region, "_scan_region_data", lambda **kw: _scan(rows).lazy())
+    monkeypatch.setattr(region, "_validate_region", lambda *a, **kw: (["S1"], [1]))
+    df = region.query_region_contacts("chr1", 0, 200_000, ["S1"], "10kbp", value_col="oe")
+    got = {(r["BinID1"], r["BinID2"]): r["oe"] for r in df.to_dicts()}
+    assert got == {(0, 0): 1.5, (0, 5): None}

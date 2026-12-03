@@ -36,7 +36,9 @@ router = APIRouter(tags=["regions"])
         "Fetch contact interaction data for a genomic region across one or more samples. "
         "`format=long` (default) returns one row per contact (schema below); `format=wide` "
         "returns a pivoted matrix with one dynamic column per AtlasID (returned as-is, "
-        "outside this schema)."
+        "outside this schema). `balanced` / `oe` are null where the bin was masked by "
+        "balancing (or the chromosome was not balanced): no value, not zero contacts. "
+        "Pixels with no contacts are not stored and so not returned."
     ),
     # Heavy read: UI (same-origin) is exempt; external callers need a key when gating is on.
     dependencies=[Depends(require_read_key)],

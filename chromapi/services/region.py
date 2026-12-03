@@ -267,26 +267,14 @@ def _annotate_region(
 
 
 def _clean_numeric(df: pl.DataFrame) -> pl.DataFrame:
+    """Uniform dtypes for responses and exports. A masked bin (NaN after balancing) or a
+    chromosome that was not balanced comes back as null, not 0.0: 0.0 would read as "no
+    contacts", which is a different statement (an absent pixel is the zero; a masked one has
+    no value). raw_count has no such case."""
     return df.with_columns([
         pl.col("raw_count").fill_null(0).cast(pl.Int64),
-
-        pl.when(
-            pl.col("balanced").is_null()
-            | pl.col("balanced").is_nan()
-        )
-        .then(0.0)
-        .otherwise(pl.col("balanced"))
-        .cast(pl.Float64)
-        .alias("balanced"),
-
-        pl.when(
-            pl.col("oe").is_null()
-            | pl.col("oe").is_nan()
-        )
-        .then(0.0)
-        .otherwise(pl.col("oe"))
-        .cast(pl.Float64)
-        .alias("oe"),
+        pl.col("balanced").cast(pl.Float64).fill_nan(None),
+        pl.col("oe").cast(pl.Float64).fill_nan(None),
     ])
 
 
@@ -304,9 +292,9 @@ def query_region_contacts(
     value_col: Literal["raw_count", "balanced", "oe"] = "raw_count",
     clean: bool = True,
 ) -> pl.DataFrame:
-    """clean=False keeps null/NaN values as they are stored instead of filling them with 0.
-    The aggregation needs that: a null balanced / oe marks a chromosome that was not balanced,
-    which is not the same as zero contacts."""
+    """clean=True (default) casts values and turns NaN (masked bins) into null; clean=False
+    returns them as stored, for the group aggregate, which tells masked bins and unbalanced
+    chromosomes apart itself. Either way a null balanced / oe is "no value", not zero contacts."""
 
     # strict_size + max_samples: this is the public /regionSlice path, and both caps were
     # missing here while every comparable endpoint applied them. strict_size picks
