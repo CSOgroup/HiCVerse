@@ -122,6 +122,13 @@ MCOOL_FILE_ATT = Path(
     or (META_DIR / "MasterTable_mcool_fileAttr.tsv")
 )
 
+# Release metadata from the object store (see core/release_meta.py): the served sample table and the
+# .mcool manifest are read from META_URI (s3://<bucket>/releases/<release>/metadata or a local release
+# folder) and kept in META_CACHE_DIR as the backup used when the store is unreachable. Unset = the previous
+# META_MASTER / MCOOL_FILE_ATT files above. ID lookups and bin tables stay in META_DIR either way.
+META_URI = os.environ.get("META_URI") or None
+META_CACHE_DIR = Path(os.environ.get("META_CACHE_DIR") or (DATA_ROOT / "meta_cache"))
+
 # Home-page "Updates from hicVerse" feed — a plain JSON array edited on the server
 # (no frontend rebuild needed). Override the path with UPDATES_FILE if desired.
 UPDATES_FILE = Path(os.environ.get("UPDATES_FILE") or (META_DIR / "updates.json"))

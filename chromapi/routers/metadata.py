@@ -77,3 +77,17 @@ async def fetch_metadata():
         return await run_guarded(light_semaphore, meta.fetch_maps_metadata)
 
     return await cached_json(make_key("metadata_fetch", {}), _compute, ttl=METADATA_TTL)
+
+
+@router.get(
+    "/source",
+    summary="Where the served metadata comes from",
+    description="The release folder the sample table and file manifest were loaded from, and whether they "
+                "came from the store or from the local backup (store unreachable at startup).",
+)
+def metadata_source():
+    from config import META_MASTER, META_URI
+    from core import release_meta
+    if not META_URI:
+        return {"uri": str(META_MASTER), "source": "local", "release": None, "files": {}}
+    return dict(release_meta.STATUS)

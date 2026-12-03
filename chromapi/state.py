@@ -17,6 +17,8 @@ from config import (
     META_DIR,
     META_MASTER,
     MCOOL_FILE_ATT,
+    META_URI,
+    META_CACHE_DIR,
     META_HIGLASS_UUIDS,
     LOOKUP_DIR,
 )
@@ -71,7 +73,8 @@ class AppState:
         UPDATES_FILE / SUBMISSIONS_CURATION_CSV are tolerated by their routers.
         """
         required = {
-            "META_MASTER": Path(META_MASTER),
+            # With META_URI the master comes from the release store (core/release_meta.py).
+            **({} if META_URI else {"META_MASTER": Path(META_MASTER)}),
             **{f"LOOKUP_DIR/{name}": LOOKUP_DIR / name for name in REQUIRED_LOOKUPS},
             **{f"BIN_TABLES[{res}]": Path(p) for res, p in BIN_TABLES_PATHS.items()},
         }
@@ -182,6 +185,7 @@ class AppState:
         "AvailableResolutions",
         "Normalizations",
         "NormalizationsAllRes",
+        "weight_points_to",     # release manifest only: what bins/weight links to (ICE (cis) in release 2)
     )
 
     # Everything the master gains here, so the shape does not depend on which release's
@@ -280,8 +284,17 @@ class AppState:
     def load(self):
         self._check_metadata_present()
 
+        master_path, manifest = Path(META_MASTER), None
+        if META_URI:
+            from core import release_meta
+            files = release_meta.fetch(META_URI, META_CACHE_DIR)
+            master_path = files["tables/hv_metadata_web.tsv"]
+            manifest = files["file_attributes/hv_file_attributes_mcool.tsv"]
+            logger.info("release metadata from %s (%s)", META_URI, release_meta.STATUS["source"])
+
         self.M_main = (
-            pl.read_csv(META_MASTER)
+            pl.read_csv(master_path, separator="\t" if master_path.suffix == ".tsv" else ",",
+                        infer_schema_length=10000)
             .with_columns(
                 pl.col(pl.String).str.replace_all(r"[\n\r]+", " ")
             )
@@ -293,7 +306,15 @@ class AppState:
         # Optional: nothing reads FILE_ATT today, so a missing/moved file must not take
         # the whole app down at startup (it did — a relocated table 500'd every endpoint,
         # including the ones that never touch it). Warn and carry on.
-        if Path(MCOOL_FILE_ATT).exists():
+        if manifest is not None:
+            # Release manifest (lists ';'-separated) mapped onto the columns this attachment always used.
+            m = pl.read_csv(manifest, separator="\t", infer_schema_length=0)
+            ren = {"resolutions": "AvailableResolutions", "normalizations": "Normalizations",
+                   "normalizations_all_resolutions": "NormalizationsAllRes", "chromosomes": "Chromosomes"}
+            self.FILE_ATT = m.rename({k: v for k, v in ren.items() if k in m.columns}).with_columns(
+                [pl.col(v).str.replace_all(";", ",") for v in ren.values() if v in m.rename(
+                    {k: v for k, v in ren.items() if k in m.columns}).columns])
+        elif Path(MCOOL_FILE_ATT).exists():
             self.FILE_ATT = pl.read_csv(
                 MCOOL_FILE_ATT,
                 separator="\t"
