@@ -366,3 +366,25 @@ async def download_subcomp(atlas_id: str):
     return RedirectResponse(
         url=presign_object(s3, key, filename, 3600), status_code=302
     )
+
+
+@router.get(
+    "/attributes",
+    summary=".mcool file manifest for every sample",
+    description=(
+        "One entry per AtlasID: chromosomes and their naming, resolutions, normalisations, where the "
+        "`bins/weight` link points (ICE (cis) in release 2) and the file size. Served as stored in the "
+        "release (`releases/<release>/metadata/file_attributes/hv_file_attributes_mcool.json`); join it to "
+        "/metadata rows on AtlasID."
+    ),
+)
+async def file_attributes():
+    from fastapi.responses import Response
+    from config import META_CACHE_DIR, META_URI
+    from core import release_meta
+    path = META_CACHE_DIR / "file_attributes/hv_file_attributes_mcool.json"
+    if not META_URI or not path.exists():
+        raise HTTPException(404, "No release file manifest configured on this deployment (META_URI).")
+    return Response(content=path.read_bytes(), media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=3600",
+                             "X-HiCVerse-Release": release_meta.STATUS.get("release") or ""})

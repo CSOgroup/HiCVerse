@@ -383,7 +383,6 @@
         <span class="sort-label">Quality filter</span>
         <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'cis'" (click)="setQcMetric('cis')">Cis contacts</button>
         <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'ratio'" (click)="setQcMetric('ratio')">Short/long ratio</button>
-        <button class="sort-chip" type="button" [class.active]="heatmapQcMetric() === 'qc'" (click)="setQcMetric('qc')">cis QC flag</button>
         <span class="qc-count">
           {{ heatmapSamplePass().pass }} / {{ heatmapSamplePass().total }} samples pass
         </span>
@@ -450,17 +449,6 @@
         </div>
       </ng-container>
 
-      <!-- cis_qc pass/fail flag -->
-      <ng-container *ngIf="heatmapQcMetric() === 'qc'">
-        <div class="qc-filter-row">
-          <button
-            class="sort-chip"
-            type="button"
-            [class.active]="heatmapHideQcFail()"
-            (click)="heatmapHideQcFail.set(!heatmapHideQcFail())"
-          >{{ heatmapHideQcFail() ? 'Showing pass only — click to show all' : 'Hide QC-fail samples' }}</button>
-        </div>
-      </ng-container>
     </div>
 
     <app-promoter-heatmap

@@ -292,15 +292,6 @@
                   {{ row[col.key] !== null ? (row[col.key] | number:'1.2-3') : '—' }}
                 </span>
 
-                <span
-                  *ngSwitchCase="'cis_qc'"
-                  class="qc-badge"
-                  [class.qc-pass]="row.cis_qc === 'pass'"
-                  [class.qc-fail]="row.cis_qc === 'fail'"
-                >
-                  {{ row.cis_qc || 'NA' }}
-                </span>
-
                 <span *ngSwitchCase="'sourceLink'">
                   <a *ngIf="row.Hyperlink" [href]="row.Hyperlink" target="_blank" rel="noopener">Source ↗</a>
                   <span *ngIf="!row.Hyperlink">—</span>
