@@ -63,16 +63,20 @@ async def region_query(
 ):
     try:
         params = normalize_region_params(start, end, samples)
+        # params["samples"] is ONE comma-joined string. Sorting or counting it directly works on
+        # its characters: SCA00123 and SCA00321 shared a cache key (one sample's contacts served
+        # under the other's name) and the size cap counted ~9 characters per sample. Split first.
+        sample_ids = sorted(dict.fromkeys(s.strip() for s in params["samples"].split(",") if s.strip()))
         # Upper bound of the answer: samples x bin pairs in the square (upper triangle).
         res_bp = {"10kbp": 10_000, "50kbp": 50_000, "100kbp": 100_000}[resolution]
         n_bins = max(1, -(-(int(params["end"]) - int(params["start"])) // res_bp))
-        check_cells(len(params["samples"]) * n_bins * (n_bins + 1) // 2, output)
+        check_cells(len(sample_ids) * n_bins * (n_bins + 1) // 2, output)
 
         key = make_key("regionSlice", {
             "chrom": chrom,
             "start": params["start"],
             "end": params["end"],
-            "samples": sorted(params["samples"]),
+            "samples": sample_ids,
             "resolution": resolution,
             "format": format,
         })
@@ -81,7 +85,7 @@ async def region_query(
             # Cache is checked first (in cached_json), so a hit never takes a slot; small
             # queries (few samples, small window) take a light slot instead of a heavy one.
             result = await run_guarded(
-                region_guard(len(params["samples"]), params["start"], params["end"], resolution),
+                region_guard(len(sample_ids), params["start"], params["end"], resolution),
                 query_region_contacts,
                 chrom,
                 params["start"],
