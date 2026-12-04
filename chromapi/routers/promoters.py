@@ -74,6 +74,8 @@ async def query_promoters_high_res(
 
         return r.to_dicts()
 
+    except HTTPException:
+        raise          # 404 unknown gene / sample, 503 busy: not internal errors
     except Exception as e:
         raise internal_error(e, "promoter_contacts")
 
