@@ -2,10 +2,10 @@ import { Component, effect, inject,
   ElementRef,
   Input,
   OnChanges,
-  HostListener,
   ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Selection, interpolateRdBu, interpolateRgb, pointer, range, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { rasterImage } from '../shared/raster';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
@@ -105,8 +105,9 @@ export class PromoterHeatmapComponent implements OnChanges {
     return `linear-gradient(to right, ${stops})`;
   }
 
-  @HostListener('window:resize')
-  onResize(): void { this.draw(); }
+  /** Redraw when the container's width changes (once per frame), not on every window resize event. */
+  private readonly widthWatch = new WidthWatcher(() => this.draw());
+  ngAfterViewInit(): void { this.widthWatch.observe(this.chartRef.nativeElement); }
 
   ngOnChanges(): void { this.draw(); }
 

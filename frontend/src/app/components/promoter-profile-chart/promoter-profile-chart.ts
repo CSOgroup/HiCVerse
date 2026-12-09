@@ -5,10 +5,11 @@ import { Component, effect, inject,
   Output,
   EventEmitter,
   ViewChild,
-  HostListener, ChangeDetectionStrategy } from '@angular/core';
+  ChangeDetectionStrategy } from '@angular/core';
 import { D3DragEvent, ScaleLinear, axisBottom, axisLeft, drag, extent, line as d3Line, max, min, scaleLinear, scaleOrdinal, schemeTableau10, select } from 'd3';
 import { ConstellationPoint } from '../constellation-chart/constellation-chart';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
@@ -65,8 +66,9 @@ export class PromoterProfileChartComponent implements OnChanges {
 
   ngOnChanges(): void { this.draw(); }
 
-  @HostListener('window:resize')
-  onResize(): void { this.draw(); }
+  /** Redraw when the container's width changes (once per frame), not on every window resize event. */
+  private readonly widthWatch = new WidthWatcher(() => this.draw());
+  ngAfterViewInit(): void { this.widthWatch.observe(this.chart.nativeElement); }
 
   /** Download this figure as a standalone SVG on a white ground. */
 

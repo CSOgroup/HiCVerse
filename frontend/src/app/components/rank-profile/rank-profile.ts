@@ -10,6 +10,7 @@ import { axisBottom, axisLeft, curveMonotoneX, line as d3Line, max, min, pointer
 import { drawGeneTrack, drawRankBand, rankLabel, RANK_HIGH_LABEL, RANK_MID_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha, surfaceAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
@@ -75,9 +76,14 @@ export class RankProfileComponent implements OnChanges, AfterViewInit {
 
   private ready = false;
 
+  /** Re-measure when the container's width changes (it was measured once, so a resize or a
+   *  phone rotation left the chart overflowing or short until the next data change). */
+  private readonly widthWatch = new WidthWatcher(() => { if (this.ready) this.draw(); });
+
   ngAfterViewInit(): void {
     this.ready = true;
     this.draw();
+    this.widthWatch.observe(this.chartRef?.nativeElement);
   }
 
   ngOnChanges(): void {
