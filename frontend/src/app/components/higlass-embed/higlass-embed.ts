@@ -8,6 +8,8 @@ import { Component,
   signal,
   SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 
+import { loadHiglass } from '../shared/higlass-loader';
+
 declare var hglib: any;
 
 @Component({
@@ -65,6 +67,8 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
 
   private api: any = null;
   private ready = false;
+  private loadingLib = false;
+  private destroyed = false;
 
   ngAfterViewInit() {
     this.ready = true;
@@ -134,7 +138,24 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
     });
   }
 
+  /** Load HiGlass on first use (it is no longer in index.html), then mount. If the viewconf
+   *  changes while loading, the latest one is mounted; if the page is left first, nothing is. */
   private mount() {
+    if (typeof hglib !== 'undefined') { this.mountNow(); return; }
+    if (this.loadingLib) return;
+    this.loadingLib = true;
+    loadHiglass()
+      .then(() => {
+        this.loadingLib = false;
+        if (!this.destroyed && !this.api && this.viewconf) this.mountNow();
+      })
+      .catch(() => {
+        this.loadingLib = false;
+        if (!this.destroyed) this.mountNow();   // reports the missing library on the page
+      });
+  }
+
+  private mountNow() {
     if (typeof hglib === 'undefined') {
       this.fail('The HiGlass library did not load. If an ad or script blocker is ' +
                 'active, allowing unpkg.com for this site should fix it.');
@@ -183,6 +204,7 @@ export class HiglassEmbedComponent implements AfterViewInit, OnChanges, OnDestro
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     // `?.destroy?.()` guards a *missing* destroy, not a *throwing* one, and HiGlass
     // does throw here while tearing down pixi and React — particularly after a failed
     // mount, when api is half-built. An exception in ngOnDestroy aborts the router's
