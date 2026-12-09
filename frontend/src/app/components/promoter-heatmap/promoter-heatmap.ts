@@ -1,4 +1,4 @@
-import { Component, effect, inject,
+import { Component, effect, inject, signal,
   ElementRef,
   Input,
   OnChanges,
@@ -72,8 +72,11 @@ export class PromoterHeatmapComponent implements OnChanges {
   chartRef!: ElementRef<HTMLDivElement>;
 
   currentPalette: HmPalette = 'rdbu';
-  autoMaxAbs = 1;
-  userMaxAbs: number | null = null;
+  /** Signals, not fields (see region-compare): computed while drawing, so as plain fields the
+   *  slider label stayed at ±1.00 in this zoneless OnPush component. */
+  autoMaxAbs = signal(1);
+  userMaxAbs = signal<number | null>(null);
+  dataMaxAbs = signal(1);
 
   cyclePalette(): void {
     this.currentPalette = this.currentPalette === 'rdbu' ? 'hicverse' : 'rdbu';
@@ -81,16 +84,16 @@ export class PromoterHeatmapComponent implements OnChanges {
   }
 
   sliderMax(): number {
-    return Math.max(3, Math.round(this.autoMaxAbs * 2 * 10) / 10);
+    return Math.max(3, Math.ceil(this.dataMaxAbs() * 10) / 10);
   }
 
   onRangeInput(event: Event): void {
-    this.userMaxAbs = parseFloat((event.target as HTMLInputElement).value);
+    this.userMaxAbs.set(parseFloat((event.target as HTMLInputElement).value));
     this.draw();
   }
 
   resetRange(): void {
-    this.userMaxAbs = null;
+    this.userMaxAbs.set(null);
     this.draw();
   }
 
@@ -228,8 +231,13 @@ export class PromoterHeatmapComponent implements OnChanges {
       .map(d => d.log2_oe)
       .filter((v): v is number => v !== null && isFinite(v));
 
-    this.autoMaxAbs = allVals.length ? allVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
-    const maxAbs = this.userMaxAbs ?? this.autoMaxAbs;
+    // Auto range: 98th percentile of |log2 O/E| (was the single largest value, so a few extreme
+    // cells set the scale); values beyond it take the end colours and the legend says so.
+    const absSorted = allVals.map(Math.abs).sort((x, y) => x - y);
+    this.autoMaxAbs.set(absSorted.length ? Math.max(0.1, absSorted[Math.floor(0.98 * (absSorted.length - 1))]) : 1);
+    this.dataMaxAbs.set(absSorted.length ? Math.max(absSorted[absSorted.length - 1], 0.01) : 1);
+    const maxAbs = this.userMaxAbs() ?? this.autoMaxAbs();
+    const clamped = this.dataMaxAbs() > maxAbs;
 
     // blue/purple depleted → white → red/orange enriched; gray for no data
     const pal = this.currentPalette;
@@ -430,9 +438,9 @@ export class PromoterHeatmapComponent implements OnChanges {
 
     const legG = g.append('g').attr('transform', `translate(${legendX},${legendY})`);
     legG.append('rect').attr('width', LW).attr('height', LH).attr('fill', 'url(#hm-grad)');
-    legG.append('text').attr('x', 0).attr('y', LH + 16).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '13px').text(`−${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', 0).attr('y', LH + 16).attr('text-anchor', 'start').attr('fill', this.TC.text).attr('font-size', '13px').text(`${clamped ? '≤ ' : ''}−${maxAbs.toFixed(2)}`);
     legG.append('text').attr('x', LW / 2).attr('y', LH + 16).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('0');
-    legG.append('text').attr('x', LW).attr('y', LH + 16).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '13px').text(`+${maxAbs.toFixed(2)}`);
+    legG.append('text').attr('x', LW).attr('y', LH + 16).attr('text-anchor', 'end').attr('fill', this.TC.text).attr('font-size', '13px').text(`${clamped ? '≥ ' : ''}+${maxAbs.toFixed(2)}`);
     legG.append('text').attr('x', LW / 2).attr('y', -5).attr('text-anchor', 'middle').attr('fill', this.TC.text).attr('font-size', '13px').text('log₂ O/E');
     // The two cell kinds the colour scale cannot express.
     ([[NO_CONTACT_FILL, 'no contacts'], [MASKED_FILL, 'masked bin (no value)']] as const).forEach(([fill, text], k) => {
