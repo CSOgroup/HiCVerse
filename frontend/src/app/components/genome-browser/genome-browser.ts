@@ -215,14 +215,24 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     const recentInteraction = Date.now() - this.lastInteractionMs < 600;
 
     if (changes['chrom']) {
+      // When the browser itself moved to another chromosome (locus box, chromosome menu), the
+      // parent echoes the chromosome back as this input. Resetting the gene state then cleared
+      // the key of the request already in flight, its answer was dropped as stale, and nothing
+      // asked again: the gene track said 'Loading genes…' for good. Reset only for a genuinely
+      // different chromosome, and always (re)request: loadGenes is a no-op when the genes are
+      // cached or the same request is in flight.
+      const changedChrom = this.chrom !== this.chromLocal;
       this.chromLocal      = this.chrom;
       this.viewStart       = this.start;
       this.viewEnd         = this.end;
-      this.genesLoadingKey = '';
-      this.genesCovChrom   = '';
-      this.genesData       = [];
+      if (changedChrom) {
+        this.genesLoadingKey = '';
+        this.genesCovChrom   = '';
+        this.genesData       = [];
+      }
       this.syncLocus();
       this.loadCytobands(this.chrom);
+      if (this.ready) this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
     } else if ((changes['start'] || changes['end']) && !recentInteraction) {
       this.viewStart = this.start;
       this.viewEnd   = this.end;
