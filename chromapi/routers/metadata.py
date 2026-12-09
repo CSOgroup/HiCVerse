@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
 from core.cache import cached_json, make_key
+from core.http_cache import json_with_etag
 from core.limits import light_semaphore, run_guarded
 from services import metadata as meta
 
@@ -22,12 +23,13 @@ METADATA_TTL = 24 * 60 * 60
     summary="List all available Hi-C maps",
     description="Return the full metadata table as a JSON array, one object per sample.",
 )
-async def list_maps():
+async def list_maps(request: Request):
     # The guard sits inside _compute so a cache hit never consumes a query slot.
     async def _compute():
         return await run_guarded(light_semaphore, meta.list_maps_service)
 
-    return await cached_json(make_key("metadata_list", {}), _compute, ttl=METADATA_TTL)
+    # ETag + 5 min browser cache: every page load used to download the whole table again.
+    return json_with_etag(request, await cached_json(make_key("metadata_list", {}), _compute, ttl=METADATA_TTL))
 
 
 @router.get(
@@ -72,11 +74,11 @@ async def filter_maps(
         "associated metadata fields."
     ),
 )
-async def fetch_metadata():
+async def fetch_metadata(request: Request):
     async def _compute():
         return await run_guarded(light_semaphore, meta.fetch_maps_metadata)
 
-    return await cached_json(make_key("metadata_fetch", {}), _compute, ttl=METADATA_TTL)
+    return json_with_etag(request, await cached_json(make_key("metadata_fetch", {}), _compute, ttl=METADATA_TTL))
 
 
 @router.get(
