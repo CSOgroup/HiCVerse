@@ -1,6 +1,7 @@
-import { Component, ElementRef, Input, OnChanges, ViewChild, HostListener, effect, inject } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges, ViewChild, effect, inject } from '@angular/core';
 import { extent, max, scaleLinear, select } from 'd3';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
 import { ThemeService } from '../../services/theme.service';
 
@@ -49,8 +50,9 @@ export class ConstellationChartComponent implements OnChanges {
 
   ngOnChanges(): void { this.draw(); }
 
-  @HostListener('window:resize')
-  onResize(): void { this.draw(); }
+  /** Redraw when the container's width changes (once per frame), not on every window resize event. */
+  private readonly widthWatch = new WidthWatcher(() => this.draw());
+  ngAfterViewInit(): void { this.widthWatch.observe(this.canvasRef.nativeElement); }
 
   private draw(): void {
     this.TC = chartColors();

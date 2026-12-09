@@ -2,8 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, OnDestroy, signal, computed, effect, inject, untracked } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { QueryJobService, QueryJobStatus } from '../../services/query-job.service';
-import { forkJoin, of, Subscription } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, of, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
 import { QUERY_CHROMOSOMES } from '../../components/shared/genome';
@@ -166,6 +167,23 @@ export class VisualizationComponent implements OnInit, OnDestroy {
     heatmapSortBy = signal<'lineage' | 'cellType' | 'disease' | 'tissue'>('lineage');
     geneSuggestions = signal<string[]>([]);
     geneSuggestLoading = signal(false);
+
+    /** Gene autocomplete: one request per pause in typing (200 ms), and a newer prefix cancels the
+     *  older request, so a late answer can no longer replace suggestions for what is typed now.
+     *  It used to send one request per keystroke and show whichever answer arrived last. */
+    private readonly geneQuery$ = new Subject<string>();
+    private readonly geneQuerySub = this.geneQuery$.pipe(
+	debounceTime(200),
+	distinctUntilChanged(),
+	switchMap(q => !q ? of([] as string[]) :
+	    this.http.get<any>('/api/v1/promoters/gene_names/autocomplete', { params: { q, limit: 20 } }).pipe(
+		map(res => (res?.genes ?? []) as string[]),
+		catchError(() => of([] as string[])))),
+	takeUntilDestroyed(),
+    ).subscribe(genes => {
+	this.geneSuggestions.set(genes);
+	this.geneSuggestLoading.set(false);
+    });
 
     // ── Heatmap QC filter ──
     // Which measurement to filter on: cis-contact depth or short/long ratio. The served metadata carries
@@ -851,30 +869,17 @@ export class VisualizationComponent implements OnInit, OnDestroy {
     private fetchGeneSuggestions(q: string) {
 	if (q.length < 1) {
 	    this.geneSuggestions.set([]);
-	    return;
+	    this.geneSuggestLoading.set(false);
+	}  else {
+	    this.geneSuggestLoading.set(true);
 	}
-
-	this.geneSuggestLoading.set(true);
-
-	this.http.get<any>('/api/v1/promoters/gene_names/autocomplete', {
-	    params: {
-		q,
-		limit: 20,
-	    }
-	}).subscribe({
-	    next: res => {
-		this.geneSuggestions.set(res.genes ?? []);
-		this.geneSuggestLoading.set(false);
-	    },
-	    error: () => {
-		this.geneSuggestions.set([]);
-		this.geneSuggestLoading.set(false);
-	    }
-	});
+	this.geneQuery$.next(q);                 // '' also cancels a pending request
     }
 
     selectGene(gene: string) {
 	this.geneId.set(gene);
+	this.geneQuery$.next('');            // drop a request still in flight
+	this.geneSuggestLoading.set(false);
 	this.geneSuggestions.set([]);
     }
 
@@ -939,6 +944,8 @@ export class VisualizationComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
 	this.heatmapSub?.unsubscribe();
 	this.compareSub?.unsubscribe();
+	this.compareTrackSubs.unsubscribe();
+	this.rankGenesSub?.unsubscribe();
     }
     private queryJobs = inject(QueryJobService);
     heatmapJobStatus = signal<QueryJobStatus>('queued');
@@ -1459,17 +1466,26 @@ export class VisualizationComponent implements OnInit, OnDestroy {
 
     /** Fetched alongside the comparison, never blocking it: each failure clears only its
      *  own track, so the matrix still renders if annotations are unavailable. */
+    /** The previous comparison's track requests: cancelled when a new comparison starts, so an
+     *  older region's genes or ranks arriving late can no longer be drawn over the new one. */
+    private compareTrackSubs = new Subscription();
+
     private loadCompareTracks() {
+      this.compareTrackSubs.unsubscribe();
+      this.compareTrackSubs = new Subscription();
+      this.compareGenes.set([]);
+      this.compareRankA.set(null);
+      this.compareRankB.set(null);
       const chrom = this.compareChrom();
       const start = this.compareStart();
       const end   = this.compareEnd();
 
-      this.http.get<any[]>('/api/v1/annotations/genes', {
+      this.compareTrackSubs.add(this.http.get<any[]>('/api/v1/annotations/genes', {
         params: { chrom, start: String(start), end: String(end) },
       }).subscribe({
         next: rows => this.compareGenes.set(rows ?? []),
         error: () => this.compareGenes.set([]),
-      });
+      }));
 
       // Always 50kbp, independent of the contact resolution.
       //
@@ -1502,10 +1518,10 @@ export class VisualizationComponent implements OnInit, OnDestroy {
         return p;
       };
 
-      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('A')) })
-        .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) });
-      this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('B')) })
-        .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) });
+      this.compareTrackSubs.add(this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('A')) })
+        .subscribe({ next: r => this.compareRankA.set(r), error: () => this.compareRankA.set(null) }));
+      this.compareTrackSubs.add(this.http.get('/api/v1/compartments/rank_profile', { params: this.withCis(rankParams('B')) })
+        .subscribe({ next: r => this.compareRankB.set(r), error: () => this.compareRankB.set(null) }));
     }
 
     resetCompare() {
@@ -1684,14 +1700,18 @@ export class VisualizationComponent implements OnInit, OnDestroy {
      * Failure clears the track rather than surfacing an error: the annotation is context
      * for the rank trace, and losing it should not look like the rank query failed.
      */
+    /** Latest gene-track request; a newer region cancels it so an older answer cannot win. */
+    private rankGenesSub?: Subscription;
+
     private loadRankGenes(): void {
+      this.rankGenesSub?.unsubscribe();
       const start = this.rpStart();
       const end = this.rpEnd();
       if (start === null || end === null) {
         this.rpGenes.set([]);
         return;
       }
-      this.http.get<any[]>('/api/v1/annotations/genes', {
+      this.rankGenesSub = this.http.get<any[]>('/api/v1/annotations/genes', {
         params: { chrom: this.rpChrom(), start: String(start), end: String(end) },
       }).subscribe({
         next: rows => this.rpGenes.set(rows ?? []),

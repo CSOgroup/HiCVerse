@@ -87,3 +87,21 @@ def test_filter_on_disease(client):
     res = client.get("/api/v1/metadata/filter", params={"disease": "healthy"})
     assert res.status_code == 200
     assert [row["AtlasID"] for row in res.json()] == ["SCA1"]
+
+
+def test_list_maps_is_browser_cacheable(client):
+    """The table is ~1.35 MB and was re-downloaded on every page load: it now carries a
+    validator and a short max-age, and a matching If-None-Match gets an empty 304."""
+    first = client.get("/api/v1/metadata")
+    etag = first.headers.get("etag")
+    assert etag and first.headers.get("cache-control") == "public, max-age=300"
+    again = client.get("/api/v1/metadata", headers={"If-None-Match": etag})
+    assert again.status_code == 304 and again.content == b""
+    assert again.headers.get("etag") == etag
+    other = client.get("/api/v1/metadata", headers={"If-None-Match": '"stale"'})
+    assert other.status_code == 200 and other.json() == first.json()
+
+
+def test_fetch_meta_is_browser_cacheable(client):
+    res = client.get("/api/v1/metadata/fetch_meta")
+    assert res.headers.get("etag") and "max-age" in res.headers.get("cache-control", "")

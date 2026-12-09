@@ -10,6 +10,7 @@ import { Selection, axisBottom, interpolateRdBu, interpolateRgb, pointer, range,
 import { drawGeneTrack, drawRankBand, RANK_HIGH_LABEL, RANK_LOW_LABEL }
   from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { rasterImage, stripeFill } from '../shared/raster';
 import { exportChartSvg, safeFilename } from '../shared/svg-export';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
@@ -127,9 +128,14 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     this.draw();
   }
 
+  /** Re-measure when the container's width changes (it was measured once, so a resize or a
+   *  phone rotation left the chart overflowing or short until the next data change). */
+  private readonly widthWatch = new WidthWatcher(() => { if (this.ready) this.draw(); });
+
   ngAfterViewInit(): void {
     this.ready = true;
     this.draw();
+    this.widthWatch.observe(this.chartRef?.nativeElement);
   }
 
   ngOnChanges(): void {

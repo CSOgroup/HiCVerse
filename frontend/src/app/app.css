@@ -223,3 +223,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle { transition: none; }
 }
+
+/* Narrow screens. The bar used to keep desktop padding and a single non-wrapping row, so brand,
+   theme toggle and five links overflowed sideways on phones. Brand and toggle stay on the first
+   row; the links get a second row that scrolls horizontally if it still does not fit. */
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 10px 14px;
+  }
+  .brand { font-size: 1.1rem; }
+  .nav {
+    width: 100%;
+    gap: 16px;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { font-size: 0.95rem; }
+}

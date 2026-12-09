@@ -6,6 +6,7 @@ import { ScaleLinear, Selection, area as d3Area, axisBottom, curveMonotoneX, lin
 
 import { drawGeneTrack } from '../shared/genomic-tracks';
 import { escapeHtml } from '../shared/escape-html';
+import { WidthWatcher } from '../shared/width-watcher';
 import { rasterImage } from '../shared/raster';
 import { QUERY_CHROMOSOMES } from '../shared/genome';
 import { chartColors, ChartColors, fgAlpha } from '../shared/theme-colors';
@@ -203,7 +204,12 @@ export class GenomeBrowserComponent implements OnChanges, AfterViewInit, OnDestr
     this.loadCytobands(this.chrom);
     this.loadGenes(this.chromLocal, Math.round(this.viewStart), Math.round(this.viewEnd));
     this.draw();
+    this.widthWatch.observe(this.chartRef?.nativeElement);
   }
+
+  /** Re-measure when the container's width changes (it was measured once, so a resize or a
+   *  phone rotation left the chart overflowing or short until the next data change). */
+  private readonly widthWatch = new WidthWatcher(() => { if (this.ready) this.scheduleDraw(); });
 
   ngOnChanges(changes: SimpleChanges): void {
     const recentInteraction = Date.now() - this.lastInteractionMs < 600;

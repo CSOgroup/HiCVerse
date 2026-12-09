@@ -373,7 +373,7 @@ async def download_subcomp(atlas_id: str):
     summary=".mcool file manifest for every sample",
     description=(
         "One entry per AtlasID: chromosomes and their naming, resolutions, normalisations, where the "
-        "`bins/weight` link points (ICE (cis) in release 2) and the file size. Served as stored in the "
+        "`bins/weight` link points (ICE (cis) in the first release) and the file size. Served as stored in the "
         "release (`releases/<release>/metadata/file_attributes/hv_file_attributes_mcool.json`); join it to "
         "/metadata rows on AtlasID."
     ),
