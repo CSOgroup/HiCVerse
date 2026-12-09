@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ChangeDetectorRef, signal, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, signal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
@@ -89,7 +89,7 @@ type ExportLimits = {
     styleUrl: './chromapi.css',
 })
 
-export class ChromapiComponent {
+export class ChromapiComponent implements OnDestroy {
     private metadataService = inject(MetadataService);
     // Which tool is open. null = show the gallery.
     activeTool = signal<'export' | 'loops' | null>(null);
@@ -150,7 +150,12 @@ export class ChromapiComponent {
 
   exportTaskId = '';
   exportStatus = '';
-  pollTimer: any = null;
+  /** One timer per tool: they used to share one, so starting a chromosome export silently
+   *  stopped polling a running pixel/loop export (its status then stayed 'queued' forever). */
+  private loopTimer: ReturnType<typeof setInterval> | null = null;
+  private exportTimer: ReturnType<typeof setInterval> | null = null;
+  /** Give up polling after this long: Celery reports a lost task id as 'pending' forever. */
+  private static readonly POLL_LIMIT_MS = 30 * 60 * 1000;
 
   // pixel-export (loop annotation) job state
   loopJobId = '';
@@ -335,7 +340,7 @@ export class ChromapiComponent {
       return;
     }
 
-    this.stopPolling();
+    this.stopLoopPolling();
     this.errorMessage = '';
     this.response = null;
     this.loopJobId = '';
@@ -385,9 +390,18 @@ export class ChromapiComponent {
   }
 
   pollLoopStatus(jobId: string): void {
-    this.stopPolling();
+    this.stopLoopPolling();
+    const started = Date.now();
 
-    this.pollTimer = setInterval(() => {
+    this.loopTimer = setInterval(() => {
+      if (Date.now() - started > ChromapiComponent.POLL_LIMIT_MS) {
+        this.stopLoopPolling();
+        this.isSubmitting = false;
+        this.errorMessage = 'The export is taking longer than expected. It may still finish on the server; ' +
+          `check back later with job ${jobId}.`;
+        this.cdr.detectChanges();
+        return;
+      }
       this.http.get<LoopStatusResponse>(
         `/api/v1/exports/pixels/${jobId}/status`
       ).subscribe({
@@ -397,13 +411,13 @@ export class ChromapiComponent {
           if (res.status === 'success' && res.result) {
             this.response = res.result;
             this.isSubmitting = false;
-            this.stopPolling();
+            this.stopLoopPolling();
           }
 
           if (res.status === 'failure') {
             this.errorMessage = res.error ?? 'Pixel export failed.';
             this.isSubmitting = false;
-            this.stopPolling();
+            this.stopLoopPolling();
           }
 
           this.cdr.detectChanges();
@@ -412,21 +426,28 @@ export class ChromapiComponent {
           this.errorMessage =
             err?.error?.detail ?? 'Could not check job status.';
           this.isSubmitting = false;
-          this.stopPolling();
+          this.stopLoopPolling();
           this.cdr.detectChanges();
         },
       });
     }, 2000);
   }
-    stopPolling(): void {
-	if (this.pollTimer) {
-	    clearInterval(this.pollTimer);
-	    this.pollTimer = null;
-	}
+    stopLoopPolling(): void {
+	if (this.loopTimer) { clearInterval(this.loopTimer); this.loopTimer = null; }
+    }
+
+    stopExportPolling(): void {
+	if (this.exportTimer) { clearInterval(this.exportTimer); this.exportTimer = null; }
+    }
+
+    /** Leaving the page must not leave timers polling the server. */
+    ngOnDestroy(): void {
+	this.stopLoopPolling();
+	this.stopExportPolling();
     }
     
     exportChromosome(): void {
-	this.stopPolling();
+	this.stopExportPolling();
 	
 	const atlas_ids = [...this.selectedAtlasIds()];
 
@@ -468,9 +489,18 @@ export class ChromapiComponent {
     }
     
     pollChromosomeExport(taskId: string): void {
-	this.stopPolling();
+	this.stopExportPolling();
+	const started = Date.now();
 
-	this.pollTimer = setInterval(() => {
+	this.exportTimer = setInterval(() => {
+	    if (Date.now() - started > ChromapiComponent.POLL_LIMIT_MS) {
+		this.stopExportPolling();
+		this.isExporting = false;
+		this.exportError = 'The export is taking longer than expected. It may still finish on the server; ' +
+		    `check back later with task ${taskId}.`;
+		this.cdr.detectChanges();
+		return;
+	    }
 	    this.http.get<ChromosomeExportStatusResponse>(
 		`/api/v1/exports/chromosome/${taskId}`
 	    ).subscribe({
@@ -480,14 +510,14 @@ export class ChromapiComponent {
 		    if (res.status === 'success' && res.result) {
 			this.exportResponse = res.result;
 			this.isExporting = false;
-			this.stopPolling();
+			this.stopExportPolling();
 		    }
 
 		    if (res.status === 'failure') {
 			this.exportError =
 			    res.error ?? 'Chromosome export failed.';
 			this.isExporting = false;
-			this.stopPolling();
+			this.stopExportPolling();
 		    }
 
 		    this.cdr.detectChanges();
@@ -496,7 +526,7 @@ export class ChromapiComponent {
 		    this.exportError =
 			err?.error?.detail ?? 'Could not check export status.';
 		    this.isExporting = false;
-		    this.stopPolling();
+		    this.stopExportPolling();
 		    this.cdr.detectChanges();
 		},
 	    });
@@ -510,7 +540,7 @@ export class ChromapiComponent {
     }
     
   reset(): void {
-    this.stopPolling();
+    this.stopLoopPolling();
     this.selectedFile = null;
     this.response = null;
     this.errorMessage = '';
@@ -524,7 +554,7 @@ export class ChromapiComponent {
   }
     
     resetExport(): void {
-	this.stopPolling();
+	this.stopExportPolling();
 	
 	this.chrom = 'chr1';
 	this.resolution = '100kbp';
@@ -535,10 +565,5 @@ export class ChromapiComponent {
 	this.exportTaskId = '';
 	this.exportStatus = '';
 	this.isExporting = false;
-
-	if (this.pollTimer) {
-	    clearInterval(this.pollTimer);
-	    this.pollTimer = null;
-	}
-    }   
+    }
 }
