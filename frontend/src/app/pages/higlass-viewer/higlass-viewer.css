@@ -394,3 +394,30 @@
   opacity: 0.4;
   font-size: 0.9rem;
 }
+
+/* Narrow screens: the fixed 270px side panel left a sliver for the map. Stack the sample panel
+   above the map instead, give the map a usable height, and keep the panel toggle reachable at
+   the panel's top-right corner. */
+@media (max-width: 800px) {
+  .viewer-shell { height: auto; }
+  .viewer-page { flex-direction: column; }
+  .sample-panel {
+    width: 100%;
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid var(--hg-border, var(--border-1));
+    transition: max-height 0.2s ease;
+  }
+  .sample-panel--collapsed {
+    width: 100%;
+    max-height: 0;
+    border-bottom-color: transparent;
+  }
+  .panel-toggle,
+  .panel-toggle--collapsed { left: auto; right: 8px; }
+  .matrix-wrapper {
+    flex: none;
+    height: 70vh;
+    min-height: 420px;
+  }
+}
