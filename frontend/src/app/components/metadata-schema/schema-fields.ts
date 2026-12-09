@@ -62,7 +62,7 @@ export const FIELD_GROUPS: { name: FieldGroupName; blurb: string; fields: string
   },
   {
     name: 'Clusters',
-    blurb: 'Samples clustered on their release-2 compartment ranks (k = 19, numbered by size); the landing-page star plot.',
+    blurb: 'Samples clustered on their first-release compartment ranks (k = 19, numbered by size); the landing-page star plot.',
     fields: ['clusters'],
   },
 ];
