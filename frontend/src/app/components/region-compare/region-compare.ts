@@ -1,4 +1,4 @@
-import { Component, effect, inject,
+import { Component, effect, inject, signal,
   Input,
   OnChanges,
   ElementRef,
@@ -93,8 +93,22 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   @ViewChild('chart', { static: false }) chartRef!: ElementRef<HTMLDivElement>;
 
   currentPalette: Palette = 'rdbu';
-  autoMaxAbs = 1;
-  userMaxAbs: number | null = null;
+  /** Colour range (±) actually used, the user's override, and the data's largest |value|.
+   *  Signals, not fields: autoMaxAbs is computed while drawing, and in this zoneless OnPush
+   *  component a plain field changed there never reached the template, so the slider kept
+   *  showing ±1.00 while the colours and the legend used the real range. */
+  autoMaxAbs = signal(1);
+  userMaxAbs = signal<number | null>(null);
+  dataMaxAbs = signal(1);
+
+  /** Auto colour range: the 98th percentile of |value|, so a few extreme pixels no longer set the
+   *  scale and leave the rest of the map near white (it was the single largest |value|). Values
+   *  beyond the range are drawn at the end colours, and the legend says so (≤ / ≥). */
+  private static robustMax(vals: number[]): number {
+    const a = vals.map(Math.abs).sort((x, y) => x - y);
+    if (!a.length) return 1;
+    return Math.max(0.1, a[Math.min(a.length - 1, Math.floor(0.98 * (a.length - 1)))]);
+  }
   private ready = false;
 
   // ── Public helpers bound to template ───────────────────────────────────────
@@ -114,17 +128,18 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     return `linear-gradient(to right, ${stops})`;
   }
 
+  /** The slider reaches the data's largest |value|, so the full range stays one drag away. */
   sliderMax(): number {
-    return Math.max(3, Math.round(this.autoMaxAbs * 2 * 10) / 10);
+    return Math.max(3, Math.ceil(this.dataMaxAbs() * 10) / 10);
   }
 
   onRangeInput(event: Event) {
-    this.userMaxAbs = parseFloat((event.target as HTMLInputElement).value);
+    this.userMaxAbs.set(parseFloat((event.target as HTMLInputElement).value));
     this.draw();
   }
 
   resetRange() {
-    this.userMaxAbs = null;
+    this.userMaxAbs.set(null);
     this.draw();
   }
 
@@ -196,10 +211,9 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
     const rawVals = allData
       .map(d => d.log2_median)
       .filter((v): v is number => v !== null && isFinite(v));
-    this.autoMaxAbs = rawVals.length
-      ? rawVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01)
-      : 1;
-    const maxAbs = this.userMaxAbs ?? this.autoMaxAbs;
+    this.autoMaxAbs.set(RegionCompareComponent.robustMax(rawVals));
+    this.dataMaxAbs.set(rawVals.length ? rawVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1);
+    const maxAbs = this.userMaxAbs() ?? this.autoMaxAbs();
 
     // Layout. Annotation tracks are stacked into extra headroom above the matrix, so the
     // geometry is unchanged when there is nothing to show.
@@ -383,7 +397,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
   private appendLegend(
     svg: Selection<SVGSVGElement, unknown, null, undefined>,
     defs: Selection<SVGDefsElement, unknown, null, undefined>,
-    maxAbs: number, label: string,
+    maxAbs: number, label: string, clamped: boolean,
     marginLeft: number, innerW: number,
     legendY: number, palette: Palette,
   ) {
@@ -408,9 +422,9 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     svg.append('rect').attr('x', lX).attr('y', legendY).attr('width', lW).attr('height', lH)
       .attr('rx', 4).attr('fill', `url(#${gradId})`);
-    lt(svg.append('text').attr('x', lX).attr('y', legendY - 5).attr('text-anchor', 'start').text(`−${maxAbs.toFixed(2)}`));
+    lt(svg.append('text').attr('x', lX).attr('y', legendY - 5).attr('text-anchor', 'start').text(`${clamped ? '≤ ' : ''}−${maxAbs.toFixed(2)}`));
     lt(svg.append('text').attr('x', lX + lW / 2).attr('y', legendY - 5).attr('text-anchor', 'middle').text(label));
-    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 5).attr('text-anchor', 'end').text(`+${maxAbs.toFixed(2)}`));
+    lt(svg.append('text').attr('x', lX + lW).attr('y', legendY - 5).attr('text-anchor', 'end').text(`${clamped ? '≥ ' : ''}+${maxAbs.toFixed(2)}`));
     svg.append('rect').attr('x', lX + lW + 20).attr('y', legendY).attr('width', lH).attr('height', lH)
       .attr('rx', 2).attr('fill', this.TC.missing);
     lt(svg.append('text').attr('x', lX + lW + 42).attr('y', legendY + lH - 2).attr('text-anchor', 'start').text('no data'));
@@ -597,7 +611,7 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
+    this.appendLegend(svg, defs, maxAbs, 'log₂ O/E', this.dataMaxAbs() > maxAbs, margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 
   // ── Diff view ──────────────────────────────────────────────────────────────
@@ -640,10 +654,12 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
 
     // For diff mode, recompute maxAbs from diff values if not user-overridden
     let effectiveMax = maxAbs;
-    if (this.userMaxAbs === null) {
-      const diffVals = diffData.map(d => d.diff).filter((v): v is number => v !== null && isFinite(v));
-      effectiveMax = diffVals.length ? diffVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
-      this.autoMaxAbs = effectiveMax;
+    const diffVals = diffData.map(d => d.diff).filter((v): v is number => v !== null && isFinite(v));
+    const diffDataMax = diffVals.length ? diffVals.reduce((m, v) => Math.max(m, Math.abs(v)), 0.01) : 1;
+    if (this.userMaxAbs() === null) {
+      effectiveMax = RegionCompareComponent.robustMax(diffVals);
+      this.autoMaxAbs.set(effectiveMax);
+      this.dataMaxAbs.set(diffDataMax);
     }
 
     const colorFn = this.colorScale(effectiveMax, palette);
@@ -768,6 +784,6 @@ export class RegionCompareComponent implements OnChanges, AfterViewInit {
       .on('mouseleave', () => tooltip.style('display', 'none'));
 
     this.appendXAxis(g, regionStart, matrixPx, nBins, binSize, chrom);
-    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
+    this.appendLegend(svg, defs, effectiveMax, 'log₂ diff (A−B)', diffDataMax > effectiveMax, margin.left, totalW - margin.left - margin.right, margin.top + matrixPx + 68, palette);
   }
 }

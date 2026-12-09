@@ -21,7 +21,7 @@
     <div class="range-control">
       <label class="range-label">
         Color range ±
-        <span class="range-value">{{ (userMaxAbs ?? autoMaxAbs).toFixed(2) }}</span>
+        <span class="range-value">{{ (userMaxAbs() ?? autoMaxAbs()).toFixed(2) }}</span>
       </label>
       <input
         class="range-slider"
@@ -29,14 +29,14 @@
         [min]="0.1"
         [max]="sliderMax()"
         [step]="0.05"
-        [value]="userMaxAbs ?? autoMaxAbs"
+        [value]="userMaxAbs() ?? autoMaxAbs()"
         (input)="onRangeInput($event)"
       />
       <!-- @if, not *ngIf: this component declares no imports, so NgIf was never
            available and the desugared <ng-template> was simply never instantiated —
            the button did not render at all, leaving resetRange() unreachable and no
            way back to auto-scaling once the slider had been touched. -->
-      @if (userMaxAbs !== null) {
+      @if (userMaxAbs() !== null) {
         <button class="range-reset" (click)="resetRange()">auto</button>
       }
     </div>
