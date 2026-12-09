@@ -1507,3 +1507,14 @@ code {
   border-color: rgba(59, 130, 246, 0.5);
   color: var(--text-strong);
 }
+
+/* Inline text-style button (e.g. "Show 100 more" in the sample lists). */
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent, #8b5cf6);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

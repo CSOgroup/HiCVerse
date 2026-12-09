@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, signal, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, signal, computed, linkedSignal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
@@ -263,16 +263,21 @@ export class ChromapiComponent implements OnDestroy {
 	)].sort();
     }
 
-    matchingRows(): MetadataRow[] {
-	return this.metadata().filter(row =>
-	    (!this.atlasId() || row.AtlasID === this.atlasId()) &&
-	    (!this.atlasCellType() || row.AtlasCellType === this.atlasCellType()) &&
-	    (!this.atlasCellLineage() || row.AtlasCellLineage === this.atlasCellLineage()) &&
-	    (!this.diseaseType() || row.DiseaseType === this.diseaseType()) &&
-	    (!this.cancerType() || row.CancerType === this.cancerType()) &&
-	    (!this.atlasSampleType() || row.AtlasSampleType === this.atlasSampleType())
-				     );
-    }
+    /** Rows matching the filters. A computed signal: the template reads it several times per render,
+     *  and as a method it re-filtered all ~1,040 rows on every read. */
+    matchingRows = computed<MetadataRow[]>(() => this.metadata().filter(row =>
+	(!this.atlasId() || row.AtlasID === this.atlasId()) &&
+	(!this.atlasCellType() || row.AtlasCellType === this.atlasCellType()) &&
+	(!this.atlasCellLineage() || row.AtlasCellLineage === this.atlasCellLineage()) &&
+	(!this.diseaseType() || row.DiseaseType === this.diseaseType()) &&
+	(!this.cancerType() || row.CancerType === this.cancerType()) &&
+	(!this.atlasSampleType() || row.AtlasSampleType === this.atlasSampleType())));
+
+    /** How many matching rows the list shows; back to 100 whenever the filters change. The list used
+     *  to stop at 100 with no way to reach (and tick) the samples after row 100. */
+    rowLimit = linkedSignal<MetadataRow[], number>({ source: this.matchingRows, computation: () => 100 });
+    shownRows = computed(() => this.matchingRows().slice(0, this.rowLimit()));
+    showMoreRows(): void { this.rowLimit.update(n => n + 100); }
 
     isSampleSelected(row: MetadataRow): boolean {
 	return this.selectedAtlasIds().has(row.AtlasID);

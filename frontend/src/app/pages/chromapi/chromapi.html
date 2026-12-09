@@ -205,7 +205,7 @@
             </p>
 
             <div class="sample-list" *ngIf="matchingRows().length > 0">
-              <label class="sample-row" *ngFor="let row of matchingRows().slice(0, 100)">
+              <label class="sample-row" *ngFor="let row of shownRows()">
                 <input type="checkbox" [checked]="isSampleSelected(row)"
                        (change)="toggleSample(row, $any($event.target).checked)" />
                 <span>
@@ -218,8 +218,10 @@
                 </span>
               </label>
             </div>
-            <p class="hint" *ngIf="matchingRows().length > 100">
-              Showing first 100 matching samples. Add filters to narrow the list.
+            <p class="hint" *ngIf="matchingRows().length > shownRows().length">
+              Showing {{ shownRows().length }} of {{ matchingRows().length }} matching samples.
+              <button type="button" class="link-button" (click)="showMoreRows()">Show 100 more</button>
+              or add filters to narrow the list.
             </p>
           </div>
 
@@ -443,7 +445,7 @@
             <div class="sample-list" *ngIf="matchingRows().length > 0">
               <label
 		class="sample-row"
-		*ngFor="let row of matchingRows().slice(0, 100)"
+		*ngFor="let row of shownRows()"
 		>
 		<input
 		  type="checkbox"
@@ -462,8 +464,10 @@
               </label>
             </div>
 
-            <p class="hint" *ngIf="matchingRows().length > 100">
-              Showing first 100 matching samples. Add filters to narrow the list.
+            <p class="hint" *ngIf="matchingRows().length > shownRows().length">
+              Showing {{ shownRows().length }} of {{ matchingRows().length }} matching samples.
+              <button type="button" class="link-button" (click)="showMoreRows()">Show 100 more</button>
+              or add filters to narrow the list.
             </p>
 	  </div>
 
