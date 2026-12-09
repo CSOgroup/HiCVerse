@@ -37,4 +37,7 @@ export const routes: Routes = [
     { path: 'browse', redirectTo: 'collection', pathMatch: 'full' },
     { path: 'visualization', redirectTo: 'visualize', pathMatch: 'full' },
     { path: 'chromapi', redirectTo: 'query-export', pathMatch: 'full' },
+
+    // Anything else: say so instead of an empty page. Must stay last.
+    { path: '**', loadComponent: () => import('./pages/not-found/not-found').then(m => m.NotFound) },
 ];
