@@ -3,7 +3,7 @@ import { MetadataService } from '../../services/metadata.service';
 import { NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { Timer, group, range, scaleOrdinal, select, timer } from 'd3';
+import { group, quadtree, range, scaleOrdinal, select } from 'd3';
 import { ThemeService } from '../../services/theme.service';
 import { isMixedCategory } from '../../components/shared/taxonomy';
 
@@ -82,15 +82,15 @@ export class Home implements OnInit, OnDestroy {
     // Star plot is expensive to animate, so it can be switched off.
     universeOpen = true;
     private universeData: UniverseRow[] = [];
-    private universeTimer: Timer | null = null;
+    /** Stops the star animation and removes its listeners (set while the plot is drawn). */
+    private universeStop: (() => void) | null = null;
 
     toggleUniverse(): void {
 	this.universeOpen = !this.universeOpen;
 
 	if (!this.universeOpen) {
 	    // Stop the animation loop — hiding the DOM alone would keep burning CPU.
-	    this.universeTimer?.stop();
-	    this.universeTimer = null;
+	    this.stopUniverse();
 	    select('#atlas-universe').selectAll('*').remove();
 	    return;
 	}
@@ -101,8 +101,7 @@ export class Home implements OnInit, OnDestroy {
 
     ngOnDestroy(): void {
 	// Don't leave the animation running after navigating away.
-	this.universeTimer?.stop();
-	this.universeTimer = null;
+	this.stopUniverse();
     }
 
     /** The CALDER sub-compartment tree, one level below A/B.
@@ -126,7 +125,7 @@ export class Home implements OnInit, OnDestroy {
     features: Feature[] = [
 	{
 	    title: 'ChromAPI',
-	    text: 'FastAPI for cohort queries across 800 contact maps. Modern data engineering for Hi-C data, powered by:',
+	    text: 'FastAPI for cohort queries across every contact map in the atlas. Modern data engineering for Hi-C data, powered by:',
 	    icon: '⚙️',
 	    logos: ['assets/logos/polars.svg', 'assets/logos/parquet-logo.png']
 	},
@@ -294,6 +293,7 @@ export class Home implements OnInit, OnDestroy {
     }
 
 	private drawUniverse(data: UniverseRow[]): void {
+	    this.stopUniverse();
 	    select('#atlas-universe').selectAll('*').remove();
 
 	    const container = document.getElementById('atlas-universe');
@@ -517,77 +517,139 @@ export class Home implements OnInit, OnDestroy {
 		.style('font-weight', '700')
 		.text(d => `Cluster ${d[0]} · ${d[1].length}`);
 
-	    const stars = plot.selectAll('.star')
-		.data(points)
-		.enter()
-		.append('g')
-		.attr('class', 'star')
-		.style('cursor', 'pointer');
+	    this.startStarCanvas(container!, points, color, width, height, setCenterSample, setCenterDefault);
+	}
 
-	    stars.append('circle')
-		.attr('class', 'star-glow')
-		.attr('cx', d => d.x)
-		.attr('cy', d => d.y)
-		.attr('r', 12.5)
-		.attr('fill', d => color(d.clusters))
-		.attr('opacity', 0.2)
-		// No SVG blur filter here: re-rendering a Gaussian blur on ~1000 moving
-		// elements every frame is the single most expensive part of this plot.
-		.style('pointer-events', 'none');
+	/**
+	 * The ~1,000 sample stars are drawn on canvases laid over the static SVG.
+	 *
+	 * They used to be ~3,000 SVG circles whose transforms were rewritten every
+	 * frame, which made the browser re-lay out and repaint the whole SVG at 60 fps
+	 * for a ±0.9 px twinkle, and kept doing so while the plot was off-screen.
+	 * Now the stars are painted once into LAYERS stacked canvases (star i in layer
+	 * i % LAYERS) and each layer drifts by a fraction of a pixel with a compositor
+	 * animation (transform only): no script, layout or repaint per frame.
+	 * Neighbouring stars already moved almost together, so the twinkle looks the
+	 * same. Animations pause off-screen and are not started for users who ask for
+	 * reduced motion. Hover uses a quadtree and a small overlay canvas that is
+	 * redrawn only when the hovered star changes.
+	 */
+	private startStarCanvas(container: HTMLElement, points: UniversePoint[], color: (c: number) => string,
+				width: number, height: number,
+				onHover: (d: UniversePoint) => void, onLeave: () => void): void {
+	    this.stopUniverse();
+	    // Inline styles, not home.css: elements created here do not carry the
+	    // component's style-scoping attribute, so scoped CSS rules would not reach them.
+	    const svgEl = container.querySelector('svg');
+	    if (svgEl) svgEl.style.cssText += 'position:absolute;left:0;top:0;';
+	    const LAYERS = 4;
+	    const mk = (cls: string) => {
+		const c = document.createElement('canvas');
+		c.className = cls;
+		c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;will-change:transform;';
+		container.appendChild(c);
+		return c;
+	    };
+	    const layers = Array.from({ length: LAYERS }, () => mk('universe-stars'));
+	    const overlay = mk('universe-hover');
+	    overlay.style.pointerEvents = 'auto';
+	    overlay.style.willChange = 'auto';
+	    const octx = overlay.getContext('2d');
+	    if (!octx) return;
 
-	    stars.append('circle')
-		.attr('class', 'star-core')
-		.attr('cx', d => d.x)
-		.attr('cy', d => d.y)
-		.attr('r', 4.2)
-		.attr('fill', d => color(d.clusters))
-		.attr('opacity', 0.98)
-		.style('pointer-events', 'none');
+	    // One sprite per cluster colour: soft glow disc + bright core, in viewBox units.
+	    const GLOW_R = 12.5, CORE_R = 4.2, SPRITE = 2 * 14;
+	    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+	    const sprites = new Map<string, { base: HTMLCanvasElement; hover: HTMLCanvasElement }>();
+	    const makeSprite = (fill: string, glowR: number, glowA: number, coreR: number): HTMLCanvasElement => {
+		const c = document.createElement('canvas');
+		c.width = c.height = Math.ceil(SPRITE * dpr * 2);       // 2x: crisp after the viewBox scale
+		const g = c.getContext('2d')!;
+		g.scale(dpr * 2, dpr * 2);
+		g.fillStyle = fill;
+		g.globalAlpha = glowA; g.beginPath(); g.arc(SPRITE / 2, SPRITE / 2, glowR, 0, 2 * Math.PI); g.fill();
+		g.globalAlpha = 0.98;  g.beginPath(); g.arc(SPRITE / 2, SPRITE / 2, coreR, 0, 2 * Math.PI); g.fill();
+		return c;
+	    };
+	    const spriteFor = (fill: string) => {
+		let s = sprites.get(fill);
+		if (!s) {
+		    s = { base: makeSprite(fill, GLOW_R, 0.2, CORE_R), hover: makeSprite(fill, 14, 0.36, 5) };
+		    sprites.set(fill, s);
+		}
+		return s;
+	    };
+	    const fills = points.map(p => color(p.clusters));
 
-	    stars.append('circle')
-		.attr('class', 'star-hitbox')
-		.attr('cx', d => d.x)
-		.attr('cy', d => d.y)
-		.attr('r', 12)
-		.attr('fill', 'transparent');
+	    const tree = quadtree<UniversePoint>().x(d => d.baseX).y(d => d.baseY).addAll(points);
+	    let hovered: UniversePoint | null = null;
 
-	    stars.select<SVGCircleElement>('.star-hitbox')
-		.on('mouseover', function (event, d) {
-		    const parent = select(this.parentNode as SVGGElement);
-		    parent.raise();
-
-		    parent.select<SVGCircleElement>('.star-core')
-			.attr('r', 5);
-
-		    parent.select<SVGCircleElement>('.star-glow')
-			.attr('r', 10)
-			.attr('opacity', 0.36);
-
-		    setCenterSample(d);
-		})
-		.on('mouseout', function () {
-		    const parent = select(this.parentNode as SVGGElement);
-
-		    parent.select<SVGCircleElement>('.star-core')
-			.attr('r', 3.4);
-
-		    parent.select<SVGCircleElement>('.star-glow')
-			.attr('r', 7)
-			.attr('opacity', 0.2);
-
-		    setCenterDefault();
+	    // Map viewBox coordinates to the canvases exactly as the SVG does (preserveAspectRatio xMidYMid meet).
+	    let scale = 1, ox = 0, oy = 0;
+	    const drawHover = () => {
+		octx.setTransform(1, 0, 0, 1, 0, 0);
+		octx.clearRect(0, 0, overlay.width, overlay.height);
+		if (!hovered) return;
+		octx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+		octx.drawImage(spriteFor(color(hovered.clusters)).hover,
+			       hovered.baseX - SPRITE / 2, hovered.baseY - SPRITE / 2, SPRITE, SPRITE);
+	    };
+	    const fitAndPaint = () => {
+		const cw = container.clientWidth, ch = container.clientHeight;
+		scale = Math.min(cw / width, ch / height);
+		ox = (cw - width * scale) / 2; oy = (ch - height * scale) / 2;
+		for (const c of [...layers, overlay]) {
+		    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+		    c.style.width = `${cw}px`; c.style.height = `${ch}px`;
+		}
+		const lctx = layers.map(c => c.getContext('2d')!);
+		lctx.forEach(g => g.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy));
+		points.forEach((d, i) => {
+		    lctx[i % LAYERS].drawImage(spriteFor(fills[i]).base, d.baseX - SPRITE / 2, d.baseY - SPRITE / 2, SPRITE, SPRITE);
 		});
+		drawHover();
+	    };
 
-	    // Animate the star <g> with a single transform instead of rewriting cx/cy on
-	    // three child circles: ~1 DOM write per star per frame instead of ~7.
-	    // The selection is hoisted out of the timer so we don't re-query the DOM at 60fps.
-	    this.universeTimer?.stop();
-	    this.universeTimer = timer((elapsed) => {
-		stars.attr('transform', d => {
-		    const dx = Math.sin(elapsed / 1800 + d.baseY / 40) * 0.9;
-		    const dy = Math.cos(elapsed / 2100 + d.baseX / 45) * 0.9;
-		    return `translate(${dx},${dy})`;
-		});
+	    // Drift: one compositor animation per layer, each with its own period and phase.
+	    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+	    const anims: Animation[] = reduceMotion || typeof layers[0].animate !== 'function' ? [] :
+		layers.map((c, k) => c.animate(
+		    [{ transform: 'translate(-0.9px, 0.7px)' }, { transform: 'translate(0.9px, -0.7px)' }],
+		    { duration: 3600 + k * 700, delay: -k * 900, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+	    const io = new IntersectionObserver(entries => {
+		const on = entries.some(e => e.isIntersecting);
+		anims.forEach(a => on ? a.play() : a.pause());
 	    });
+	    io.observe(container);
+	    const ro = new ResizeObserver(() => fitAndPaint());
+	    ro.observe(container);
+
+	    // Hover: nearest star within 12 viewBox units.
+	    const onMove = (ev: MouseEvent) => {
+		const r = overlay.getBoundingClientRect();
+		const x = (ev.clientX - r.left - ox) / scale, y = (ev.clientY - r.top - oy) / scale;
+		const hit = tree.find(x, y, 12) ?? null;
+		if (hit === hovered) return;
+		hovered = hit;
+		overlay.style.cursor = hit ? 'pointer' : 'default';
+		if (hit) onHover(hit); else onLeave();
+		drawHover();
+	    };
+	    const onOut = () => { if (hovered) { hovered = null; onLeave(); drawHover(); } };
+	    overlay.addEventListener('mousemove', onMove);
+	    overlay.addEventListener('mouseleave', onOut);
+
+	    fitAndPaint();
+	    this.universeStop = () => {
+		anims.forEach(a => a.cancel());
+		io.disconnect(); ro.disconnect();
+		overlay.removeEventListener('mousemove', onMove);
+		overlay.removeEventListener('mouseleave', onOut);
+	    };
+	}
+
+	private stopUniverse(): void {
+	    this.universeStop?.();
+	    this.universeStop = null;
 	}
 }
