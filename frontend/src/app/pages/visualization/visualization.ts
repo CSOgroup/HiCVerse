@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, signal, computed, effect, inject, untracked } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, effect, inject, untracked } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
 import { QueryJobService, QueryJobStatus } from '../../services/query-job.service';
 import { forkJoin, of, Subscription } from 'rxjs';
@@ -46,7 +46,7 @@ type MetadataRow = {
   templateUrl: './visualization.html',
   styleUrl: './visualization.css'
 })
-export class VisualizationComponent implements OnInit {
+export class VisualizationComponent implements OnInit, OnDestroy {
     private metadataService = inject(MetadataService);
     // Which visualization tool is currently open. null = show the gallery.
     activeTool = signal<'promoter' | 'region' | 'rank' | null>(null);
@@ -933,6 +933,13 @@ export class VisualizationComponent implements OnInit {
     // Stop: drop the request (the browser aborts it) and give the page back. The server
     // finishes the query it already started; a repeat of the same query is then cached.
     private heatmapSub?: Subscription;
+
+    /** QueryJobService cancels a job on the server when its subscription ends, but only if something
+     *  unsubscribes: leaving the page used to leave heatmap / comparison jobs running and polled. */
+    ngOnDestroy(): void {
+	this.heatmapSub?.unsubscribe();
+	this.compareSub?.unsubscribe();
+    }
     private queryJobs = inject(QueryJobService);
     heatmapJobStatus = signal<QueryJobStatus>('queued');
     compareJobStatus = signal<QueryJobStatus>('queued');

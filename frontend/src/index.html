@@ -7,47 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <!--
-    HiGlass and its peer dependencies load from unpkg as UMD globals; higlass-embed.ts
-    drives the resulting `hglib`.
-
-    Exact versions + Subresource Integrity, changed 2026-08-13. Three of these used to be
-    floating major tags (react@16, react-dom@16, pixi.js@5), so unpkg resolved them at
-    page load and the bytes executing in a visitor's browser could change with no change
-    in this repo — a compromise of unpkg, or of a publish account for any of these
-    packages, meant arbitrary JS in first-party origin. `integrity` pins the bytes: the
-    browser refuses to execute anything that does not match the hash. SRI and a floating
-    range are mutually exclusive, which is why the versions are now exact.
-
-    The versions below are what the floating tags resolved to on 2026-08-13, so this
-    change pins current behaviour rather than altering it.
-
-    Regenerate a hash with:
-      curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A
-
-    The better fix is to self-host these and drop unpkg from the CSP entirely, but it is
-    not the one-line change it appears to be: package-lock.json carries React 18.3.1 and
-    pixi 6.5.10, while HiGlass 1.13 needs the React 16 API (it calls ReactDOM.render,
-    removed in 18) and pixi 5. Only `higlass` itself matches (1.13.6 in both). Tracked as
-    post-defense work.
+    HiGlass (react@16.14.0, react-dom@16.14.0, pixi.js@5.3.12, higlass@1.13.6 from unpkg, exact
+    versions + Subresource Integrity) is loaded on first use by
+    src/app/components/shared/higlass-loader.ts, not here: as render-blocking tags it made every
+    page wait for ~5 MB of third-party script that only the HiGlass viewer uses. hglib.css is not
+    loaded at all: since v1.13.3 HiGlass injects its styles from JS and the file is a comment.
   -->
-  <link rel="stylesheet"
-        href="https://unpkg.com/higlass@1.13.6/dist/hglib.css"
-        integrity="sha384-NavdpXulZQqvWfG/K9MJHZyfDE5/hv1xh336CcM2XNjXo2FtZ8gK/bI0PVLgiO2S"
-        crossorigin="anonymous">
 </head>
 <body>
-  <script src="https://unpkg.com/react@16.14.0/umd/react.production.min.js"
-          integrity="sha384-N7y5SSAooNlIfb9H750GR82ufkn1JXJFaCjg8pmt+OZuKcZoTvTGfog4d4taG/cF"
-          crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/react-dom@16.14.0/umd/react-dom.production.min.js"
-          integrity="sha384-j7WmMv3OO6n8pZRATOsaMVEdZcHpoaTBIika/l92YM2AkEex72QunlTQlgmu+pI8"
-          crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/pixi.js@5.3.12/dist/pixi.min.js"
-          integrity="sha384-UCCLyLqrZUWoOXfLq7szPwkC8XlfDS5J8qO01dZYyaTiOpUN3fxR7ty8BaJ+LRIP"
-          crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/higlass@1.13.6/dist/hglib.js"
-          integrity="sha384-XqitAjFMCN9u+d4QVwLhc27ZF99A1r3jJaKh6eGL6dq6vg7mlY0xLp5k3V+ylprs"
-          crossorigin="anonymous"></script>
   <app-root></app-root>
 </body>
 </html>
