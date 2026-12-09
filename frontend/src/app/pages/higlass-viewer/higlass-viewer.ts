@@ -147,6 +147,8 @@ export class HiglassViewer implements OnInit {
   // Metadata
   allSamples = signal<SampleMeta[]>([]);
   metaLoading = signal(true);
+  /** The sample list failed to load: said so, instead of showing it as an empty filter result. */
+  metaError = signal(false);
 
   // Filters
   filterOrgan = signal('');
@@ -187,7 +189,7 @@ export class HiglassViewer implements OnInit {
         this.allSamples.set(data);
         this.metaLoading.set(false);
       },
-      error: () => this.metaLoading.set(false),
+      error: () => { this.metaError.set(true); this.metaLoading.set(false); },
     });
 
     this.route.queryParams.subscribe(p => {

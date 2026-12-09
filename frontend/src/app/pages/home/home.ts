@@ -76,19 +76,23 @@ export class Home implements OnInit, OnDestroy {
     stats = signal<{ label: string; value: string; icon?: string }[]>([]);
     updates = signal<UpdateEntry[]>([]);
 
-    loadingUniverse = false;
-    universeError = '';
+    // Signals, not plain fields: this app is zoneless, so a plain field changed inside an HTTP
+    // callback does not re-render, and a metadata error left the placeholders up indefinitely.
+    loadingUniverse = signal(false);
+    universeError = signal('');
+    /** The metadata request failed: show that instead of loading placeholders. */
+    metadataError = signal(false);
 
     // Star plot is expensive to animate, so it can be switched off.
-    universeOpen = true;
+    universeOpen = signal(true);
     private universeData: UniverseRow[] = [];
     /** Stops the star animation and removes its listeners (set while the plot is drawn). */
     private universeStop: (() => void) | null = null;
 
     toggleUniverse(): void {
-	this.universeOpen = !this.universeOpen;
+	this.universeOpen.update(v => !v);
 
-	if (!this.universeOpen) {
+	if (!this.universeOpen()) {
 	    // Stop the animation loop — hiding the DOM alone would keep burning CPU.
 	    this.stopUniverse();
 	    select('#atlas-universe').selectAll('*').remove();
@@ -222,8 +226,9 @@ export class Home implements OnInit, OnDestroy {
     }
 
     loadUniverse(): void {
-	this.loadingUniverse = true;
-	this.universeError = '';
+	this.loadingUniverse.set(true);
+	this.universeError.set('');
+	this.metadataError.set(false);
 
 	this.metadataService.metadata$.subscribe({
 	    next: (data) => {
@@ -239,17 +244,18 @@ export class Home implements OnInit, OnDestroy {
 		    }))
 		    .filter(row => Number.isFinite(row.clusters));
 
-		this.loadingUniverse = false;
+		this.loadingUniverse.set(false);
 		this.universeData = rows;
 
 		setTimeout(() => {
-		    if (this.universeOpen) this.drawUniverse(rows);
+		    if (this.universeOpen()) this.drawUniverse(rows);
 		}, 0);
 	    },
 	    error: (err) => {
 		console.error(err);
-		this.universeError = 'Failed to load cluster overview.';
-		this.loadingUniverse = false;
+		this.universeError.set('Failed to load cluster overview.');
+		this.loadingUniverse.set(false);
+		this.metadataError.set(true);
 	    }
 	});
     }

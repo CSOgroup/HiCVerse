@@ -71,7 +71,10 @@
           <span class="sample-id">{{ s['AtlasID'] }}</span>
           <span class="sample-name">{{ s['AtlasEntry'] }}</span>
         </div>
-        <div *ngIf="filteredSamples().length === 0" class="sample-empty">
+        <div *ngIf="metaError()" class="sample-empty" role="alert">
+          The sample list could not be loaded. Please reload the page in a moment.
+        </div>
+        <div *ngIf="!metaError() && filteredSamples().length === 0" class="sample-empty">
           No samples with Hi-C UUIDs match the filters.
         </div>
       </ng-container>

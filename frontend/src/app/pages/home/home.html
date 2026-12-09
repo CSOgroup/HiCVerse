@@ -23,7 +23,9 @@
 </section>
 
 <section class="stats-grid">
-  @if (stats().length === 0) {
+  @if (metadataError()) {
+    <div class="stat-card stat-error" role="alert">Atlas statistics could not be loaded right now. Please reload the page in a moment.</div>
+  } @else if (stats().length === 0) {
     @for (i of [1,2,3,4]; track i) {
       <div class="stat-card skeleton skeleton-card"></div>
     }
@@ -136,13 +138,13 @@
   <div class="section-header universe-header">
     <h2>hicVerse in spotlight - hover over the star for more details...</h2>
     <button type="button" class="universe-toggle" (click)="toggleUniverse()">
-      {{ universeOpen ? 'Hide star plot' : 'Show star plot' }}
+      {{ universeOpen() ? 'Hide star plot' : 'Show star plot' }}
     </button>
   </div>
 
-  <div class="universe-card" *ngIf="universeOpen">
-    <div *ngIf="loadingUniverse" class="universe-loading">Loading atlas universe...</div>
-    <div *ngIf="universeError" class="universe-error">{{ universeError }}</div>
+  <div class="universe-card" *ngIf="universeOpen()">
+    <div *ngIf="loadingUniverse()" class="universe-loading">Loading atlas universe...</div>
+    <div *ngIf="universeError()" class="universe-error">{{ universeError() }}</div>
     <div id="atlas-universe" class="universe-plot"></div>
   </div>
 </section>

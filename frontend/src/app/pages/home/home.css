@@ -1115,3 +1115,9 @@
   .lab-strip { flex-direction: column; align-items: flex-start; gap: 12px; }
   .lab-strip__actions { align-self: stretch; }
 }
+
+.stat-card.stat-error {
+  grid-column: 1 / -1;
+  color: var(--accent-orange);
+  font-size: 0.95rem;
+}
