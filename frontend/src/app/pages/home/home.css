@@ -625,7 +625,9 @@
 .universe-plot {
   width: 100%;
   height: 750px;
+  position: relative;            /* the star canvas is laid over the SVG */
 }
+
 
 .universe-loading,
 .universe-error {
