@@ -22,6 +22,7 @@ from routers import (
     regions,
     loops,
     compartments,
+    contacts,
     transposable,
     submissions,
     updates,
@@ -121,6 +122,7 @@ app.include_router(annotations.router, prefix=f"{API_PREFIX}/annotations", tags=
 
 # Compartments 
 app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])
+app.include_router(contacts.router, prefix=f"{API_PREFIX}/contacts", tags=["contacts"])
 
 # HiC endpoints
 app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"])
