@@ -20,6 +20,8 @@ sudo install -m 600 -o "$USER" /dev/null /etc/hicverse/s3-ro.env
 cat > /etc/hicverse/s3-ro.env <<'EOF'
 AWS_ACCESS_KEY_ID=<hicverse-r access key>
 AWS_SECRET_ACCESS_KEY=<hicverse-r secret key>
+S3_ENDPOINT=<S3 endpoint URL>
+S3_BUCKET=<HiCVerse bucket name>
 EOF
 ```
 

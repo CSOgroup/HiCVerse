@@ -391,7 +391,7 @@ services:
       #          UNIL NAS, which is exported read-only over CIFS. Mounted :ro so an
       #          accidental write fails here rather than corrupting the share.
       #   Dev default: ./hgapi/data. Prod: point HG_DATA_DIR at the NAS, e.g.
-      #   HG_DATA_DIR=/home/kpiera@ad.unil.ch/nasdcsr/D1c/higlass_db/prod_db/data
+      #   HG_DATA_DIR=/path/to/nas/higlass_db/prod_db/data
       #
       # /state = db.sqlite3 + log/. Small, mutable, MUST be local disk. Django opens
       #          SQLite read-write (even SELECT writes a -journal/-wal), and the

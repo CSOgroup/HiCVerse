@@ -73,17 +73,12 @@ def raw_matrix_atlas_ids(batch6_path: Path, curation: dict, mapq30: dict) -> set
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--release1', default='/home/kpiera/syncd/hicverse/data/metadata/MasterTable_full_metadata.csv')
-    p.add_argument('--curation_claude_master',
-                    default='/home/kpiera/syncd/hicverse/data/metadata/release2/curation_claude_master.csv')
-    p.add_argument('--master_mapq30_update',
-                    default='/home/kpiera/syncd/hicverse/data/metadata/release2/master_mapq30_update.csv')
-    p.add_argument('--mapq30_tracker',
-                    default='/home/kpiera/syncd/hicverse/data/metadata/release2/mapq30_tracker.tsv')
-    p.add_argument('--batch6_mapqunfilt',
-                    default='/home/kpiera/syncd/hicverse/data/metadata/release2/samplesheet_main_nf_batch6_mapqunfilt.csv')
-    p.add_argument('--out',
-                    default='/home/kpiera/syncd/hicverse/data/metadata/release2/curation_master_release2.csv')
+    p.add_argument('--release1', required=True)
+    p.add_argument('--curation_claude_master', required=True)
+    p.add_argument('--master_mapq30_update', required=True)
+    p.add_argument('--mapq30_tracker', required=True)
+    p.add_argument('--batch6_mapqunfilt', required=True)
+    p.add_argument('--out', required=True)
     args = p.parse_args()
 
     release1, header = read_curation_rows(Path(args.release1))

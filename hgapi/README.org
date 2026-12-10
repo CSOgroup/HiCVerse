@@ -4,6 +4,9 @@
 
 * Overview
 
+Derived from [[https://github.com/higlass/higlass-server][higlass-server]] (MIT License,
+Copyright (c) 2016 the President and Fellows of Harvard College); see [[file:LICENSE][LICENSE]].
+
 This directory contains the HiGlass integration used in *hicVerse* for interactive visualization of Hi-C data.
 
 HiGlass is not implemented directly in this repository but is run using the official Docker image:

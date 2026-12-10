@@ -43,7 +43,7 @@ fi
 # Configuration
 # -----------------------------
 
-S3_ENDPOINT="${S3HV_ENDPOINT:-http://scl-s3.unil.ch}"
+S3_ENDPOINT="${S3HV_ENDPOINT:?set S3HV_ENDPOINT}"
 AWS_PROFILE_RW="${AWS_HV_PROFILE_RW:-hicverse-rw}"
 S3_BUCKET="${S3HV_BUCKET:-YOUR_BUCKET_NAME}"
 

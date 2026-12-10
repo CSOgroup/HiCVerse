@@ -4,9 +4,11 @@ Verbatim matters — SigV4 signs the Host header, so anything that rewrites it m
 server recompute a different signature. Path-style addressing means the URL host is the
 endpoint itself, so a raw byte forward is enough.
 """
-import asyncio, sys
+import asyncio, os, sys
+from urllib.parse import urlparse
 
-UP_HOST, UP_PORT = "scl-s3.unil.ch", 80
+_UP = urlparse(os.environ["S3HV_ENDPOINT"])      # e.g. http://<s3-host>; same variable as chromapi/config.py
+UP_HOST, UP_PORT = _UP.hostname, _UP.port or (443 if _UP.scheme == "https" else 80)
 counters = {"req": 0, "down": 0, "up": 0}
 
 
