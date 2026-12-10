@@ -238,13 +238,14 @@ def query_promoter_contact_profile(
         .alias("log2_median_oe")
     ])
 
-    # Fill missing bins with 0 so the profile line has no gaps (data sparsity)
+    # Every bin of the window gets a row. A bin no group sample contacts has median O/E 0
+    # (absent pixels count as zero); its log2 is undefined and stays null — filling it with 0
+    # read as "O/E = 1", i.e. exactly as expected (compare_groups returns null the same way).
     full_range = pl.DataFrame({"relative_bin": list(range(-max_bin_distance, max_bin_distance + 1))})
     out = (
         full_range
         .join(out, on="relative_bin", how="left")
         .with_columns([
-            pl.col("log2_median_oe").fill_null(0.0),
             pl.col("median_oe").fill_null(0.0),
             pl.col("n_contacts").fill_null(0),
             pl.col("n_samples").fill_null(0),

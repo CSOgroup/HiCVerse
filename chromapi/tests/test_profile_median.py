@@ -88,3 +88,7 @@ def test_promoter_profile_uses_the_group_median(monkeypatch):
     assert got[0]["median_oe"] == 1.0          # [0,1,3]; stored-only gave 2
     assert got[2]["median_oe"] == 0.0          # [0,0,4]; stored-only gave 4
     assert got[-3]["median_oe"] == 0.0 and len(got) == 7
+    assert got[0]["log2_median_oe"] == 0.0     # median 1 -> log2 0
+    # median 0 (no group sample contacts the bin): log2 undefined -> null, never 0 (= O/E 1)
+    assert got[2]["log2_median_oe"] is None
+    assert got[-3]["log2_median_oe"] is None
