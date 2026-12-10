@@ -18,6 +18,13 @@ router = APIRouter(tags=["metadata"])
 METADATA_TTL = 24 * 60 * 60
 
 
+def _embargo_key() -> dict:
+    """Part of every metadata cache key: under the download embargo the payload omits
+    embargoed columns (services/metadata.py), so the two variants must not share a key."""
+    import config
+    return {"embargo": bool(config.DOWNLOADS_EMBARGO)}
+
+
 @router.get(
     "",
     summary="List all available Hi-C maps",
@@ -29,7 +36,7 @@ async def list_maps(request: Request):
         return await run_guarded(light_semaphore, meta.list_maps_service)
 
     # ETag + 5 min browser cache: every page load used to download the whole table again.
-    return json_with_etag(request, await cached_json(make_key("metadata_list", {}), _compute, ttl=METADATA_TTL))
+    return json_with_etag(request, await cached_json(make_key("metadata_list", _embargo_key()), _compute, ttl=METADATA_TTL))
 
 
 @router.get(
@@ -59,7 +66,7 @@ async def filter_maps(
             disease,
         )
 
-    result = await cached_json(make_key("metadata_filter", params), _compute, ttl=METADATA_TTL)
+    result = await cached_json(make_key("metadata_filter", {**params, **_embargo_key()}), _compute, ttl=METADATA_TTL)
     return JSONResponse(result)
 
 
@@ -78,7 +85,7 @@ async def fetch_metadata(request: Request):
     async def _compute():
         return await run_guarded(light_semaphore, meta.fetch_maps_metadata)
 
-    return json_with_etag(request, await cached_json(make_key("metadata_fetch", {}), _compute, ttl=METADATA_TTL))
+    return json_with_etag(request, await cached_json(make_key("metadata_fetch", _embargo_key()), _compute, ttl=METADATA_TTL))
 
 
 @router.get(

@@ -6,15 +6,11 @@ import { RouterLink } from '@angular/router';
 import { group, quadtree, range, scaleOrdinal, select } from 'd3';
 import { ThemeService } from '../../services/theme.service';
 import { isMixedCategory } from '../../components/shared/taxonomy';
+import { SiteConfigService } from '../../services/site-config.service';
+import { orderGroups, universeGrouping, universeRows, UniverseGrouping, UniverseRow } from './universe-rows';
 
 type UpdateEntry = { date: string; title: string; text: string };
 
-type UniverseRow = {
-    AtlasID: string;
-    AtlasEntry: string;
-    AtlasCellType: string;
-    clusters: number;
-};
 
 type FeatureLink = {
     label: string;
@@ -50,6 +46,9 @@ type UniversePoint = UniverseRow & {
 })
 export class Home implements OnInit, OnDestroy {
     private themeSvc = inject(ThemeService);
+    /** Download embargo: subtitle wording, and the star plot groups by lineage (no clusters). */
+    readonly site = inject(SiteConfigService);
+    private universeGroupingMode: UniverseGrouping = 'clusters';
 
     /**
      * Partner logos are white-on-transparent artwork drawn for a dark page and
@@ -234,15 +233,10 @@ export class Home implements OnInit, OnDestroy {
 	    next: (data) => {
 		this.buildStats(data);
 
-		const rows: UniverseRow[] = data
-		    .filter(row => row.clusters !== null && row.clusters !== undefined && row.clusters !== '')
-		    .map(row => ({
-			AtlasID: row.AtlasID ?? '',
-			AtlasEntry: row.AtlasEntry ?? row.AtlasID ?? '',
-			AtlasCellType: row.AtlasCellType ?? '',
-			clusters: Number(row.clusters)
-		    }))
-		    .filter(row => Number.isFinite(row.clusters));
+		// Grouped by compartment cluster, or by lineage while the clusters are embargoed
+		// (the API then omits the column) — see universe-rows.ts.
+		this.universeGroupingMode = universeGrouping(data, this.site.downloadsEmbargo());
+		const rows: UniverseRow[] = universeRows(data, this.universeGroupingMode);
 
 		this.loadingUniverse.set(false);
 		this.universeData = rows;
@@ -446,14 +440,13 @@ export class Home implements OnInit, OnDestroy {
 		    .attr('fill', '#9ca3af')
 		    .style('font-size', '10px')
 		    .style('font-weight', '600')
-		    .text(`Cluster ${d.clusters}`);
+		    .text(d.groupLabel);
 	    };
 	    setCenterDefault();
 
-	    const grouped = Array.from(group(data, d => d.clusters).entries())
-		.sort((a, b) => a[0] - b[0]);
+	    const grouped = orderGroups(Array.from(group(data, d => d.group).entries()), this.universeGroupingMode);
 
-	    const clusterCenters = new Map<number, { x: number; y: number; size: number }>();
+	    const clusterCenters = new Map<string, { x: number; y: number; size: number }>();
 
 	    grouped.forEach(([cluster, items], index) => {
 		const angle = (2 * Math.PI * index) / grouped.length - Math.PI / 2;
@@ -476,12 +469,12 @@ export class Home implements OnInit, OnDestroy {
 		'#c084fc'
 	    ];
 
-	    const color = scaleOrdinal<number, string>()
+	    const color = scaleOrdinal<string, string>()
 		.domain(grouped.map(d => d[0]))
 		.range(palette);
 
 	    const points: UniversePoint[] = data.map(d => {
-		const center = clusterCenters.get(d.clusters)!;
+		const center = clusterCenters.get(d.group)!;
 		const angle = Math.random() * 2 * Math.PI;
 
 		const maxSpread = Math.max(32, Math.min(90, 16 + Math.sqrt(center.size) * 6));
@@ -521,7 +514,7 @@ export class Home implements OnInit, OnDestroy {
 		.attr('fill', '#9ca3af')
 		.style('font-size', '12px')
 		.style('font-weight', '700')
-		.text(d => `Cluster ${d[0]} · ${d[1].length}`);
+		.text(d => `${d[1][0]?.groupLabel ?? d[0]} · ${d[1].length}`);
 
 	    this.startStarCanvas(container!, points, color, width, height, setCenterSample, setCenterDefault);
 	}
@@ -540,7 +533,7 @@ export class Home implements OnInit, OnDestroy {
 	 * reduced motion. Hover uses a quadtree and a small overlay canvas that is
 	 * redrawn only when the hovered star changes.
 	 */
-	private startStarCanvas(container: HTMLElement, points: UniversePoint[], color: (c: number) => string,
+	private startStarCanvas(container: HTMLElement, points: UniversePoint[], color: (c: string) => string,
 				width: number, height: number,
 				onHover: (d: UniversePoint) => void, onLeave: () => void): void {
 	    this.stopUniverse();
@@ -585,7 +578,7 @@ export class Home implements OnInit, OnDestroy {
 		}
 		return s;
 	    };
-	    const fills = points.map(p => color(p.clusters));
+	    const fills = points.map(p => color(p.group));
 
 	    const tree = quadtree<UniversePoint>().x(d => d.baseX).y(d => d.baseY).addAll(points);
 	    let hovered: UniversePoint | null = null;
@@ -597,7 +590,7 @@ export class Home implements OnInit, OnDestroy {
 		octx.clearRect(0, 0, overlay.width, overlay.height);
 		if (!hovered) return;
 		octx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-		octx.drawImage(spriteFor(color(hovered.clusters)).hover,
+		octx.drawImage(spriteFor(color(hovered.group)).hover,
 			       hovered.baseX - SPRITE / 2, hovered.baseY - SPRITE / 2, SPRITE, SPRITE);
 	    };
 	    const fitAndPaint = () => {

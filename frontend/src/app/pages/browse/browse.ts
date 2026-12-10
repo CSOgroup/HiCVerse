@@ -164,6 +164,17 @@ export class Browse implements OnInit {
       description: 'Submit a sample sheet to propose new datasets for the atlas.' },
   ];
 
+  /** Under the download embargo the Explore card must not promise downloads. */
+  sectionTitle(s: { key: string; title: string }): string {
+    return s.key === 'explore' && this.site.downloadsEmbargo() ? 'Explore & filter' : s.title;
+  }
+
+  sectionDescription(s: { key: string; description: string }): string {
+    return s.key === 'explore' && this.site.downloadsEmbargo()
+      ? 'Filter and sort the full metadata table; downloads open at publication.'
+      : s.description;
+  }
+
   currentPage = signal(1);
   pageSize = signal(20);
   pageSizeOptions = [10, 20, 25, 50, 100, 250];

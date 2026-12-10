@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { select } from 'd3';
 
 import { ThemeService } from '../../services/theme.service';
+import { SiteConfigService } from '../../services/site-config.service';
 import { chartColors, ChartColors, categoricalColor } from '../shared/theme-colors';
 import { countPureCategories, isMixedCategory } from '../shared/taxonomy';
 import {
@@ -57,6 +58,8 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
   @ViewChild('flowChart') flowChart!: ElementRef<HTMLDivElement>;
 
   private readonly themeSvc = inject(ThemeService);
+  /** Under the download embargo the companion paper's clusters are withheld (not served, not listed). */
+  private readonly site = inject(SiteConfigService);
   // A field, not a getter: chartColors() calls getComputedStyle, which must not run once
   // per datum. Same convention as every other D3 component here.
   private TC: ChartColors = chartColors();
@@ -85,7 +88,7 @@ export class MetadataSchemaComponent implements OnChanges, AfterViewInit {
   });
 
   readonly groups = computed(() =>
-    FIELD_GROUPS.map(g => ({
+    FIELD_GROUPS.filter(g => !(this.site.downloadsEmbargo() && g.fields.includes('clusters'))).map(g => ({
       name: g.name,
       blurb: g.blurb,
       summaries: g.fields

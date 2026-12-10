@@ -101,3 +101,33 @@ def test_site_config_reports_flags(client, monkeypatch):
     assert on.status_code == 200 and on.headers.get("etag")
     body = on.json()
     assert body["downloads_embargo"] is True and "publication" in body["embargo_notice"]
+
+
+# ── the companion paper's compartment clusters are withheld under the download embargo ──
+
+@pytest.fixture
+def client_with_clusters(client):
+    import polars as pl
+    from state import state
+    state.M_main = state.M_main.with_columns(pl.Series("clusters", [3, 7]))
+    return client
+
+
+@pytest.mark.parametrize("url", ["/api/v1/metadata", "/api/v1/metadata/fetch_meta", "/api/v1/metadata/filter"])
+def test_clusters_served_when_off_and_dropped_when_on(client_with_clusters, monkeypatch, url):
+    monkeypatch.setattr(config, "DOWNLOADS_EMBARGO", False)
+    off = client_with_clusters.get(url)
+    assert off.status_code == 200 and all("clusters" in r for r in off.json())
+    monkeypatch.setattr(config, "DOWNLOADS_EMBARGO", True)
+    on = client_with_clusters.get(url)
+    assert on.status_code == 200 and on.json() and all("clusters" not in r for r in on.json())
+    assert all("AtlasID" in r for r in on.json())      # everything else is still served
+
+
+def test_metadata_etag_differs_by_flag(client_with_clusters, monkeypatch):
+    monkeypatch.setattr(config, "DOWNLOADS_EMBARGO", False)
+    e_off = client_with_clusters.get("/api/v1/metadata").headers["etag"]
+    monkeypatch.setattr(config, "DOWNLOADS_EMBARGO", True)
+    r_on = client_with_clusters.get("/api/v1/metadata", headers={"If-None-Match": e_off})
+    assert r_on.status_code == 200, "a cached embargo-off payload must not be revalidated under the embargo"
+    assert r_on.headers["etag"] != e_off
