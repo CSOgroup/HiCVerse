@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What is hicVerse
 
-A cohort-scale Hi-C data platform integrating ~1000 public datasets (ENCODE, 4DN, NCBI) standardized to hg38. The stack is FastAPI + Polars (backend) + Angular 17 (frontend), deployed via Docker Compose behind Traefik. Hi-C contact data is stored as Parquet for analytical queries and as .hic/.mcool for visualization.
+A cohort-scale Hi-C data platform integrating ~1000 public datasets (ENCODE, 4DN, NCBI) standardized to hg38. The stack is FastAPI + Polars (backend) + Angular 21 (frontend), deployed via Docker Compose behind Traefik. Hi-C contacts live in one Delta Lake table (Parquet files on S3-compatible object storage) for analytical queries; .mcool maps (on the same storage) feed HiGlass and downloads.
 
 ---
 
@@ -29,7 +29,7 @@ npx tsc --noEmit
 cd frontend
 npm start          # ng serve — dev server on :4200, proxies /api to backend
 npm run build      # production build → dist/atlas-ang/browser/
-npm test           # karma unit tests
+npm test           # unit tests (@angular/build:unit-test)
 ```
 
 ### Docker (full stack)
@@ -38,8 +38,8 @@ npm test           # karma unit tests
 # Dev environment (reads .env.dev)
 docker compose --env-file .env.dev up --build
 
-# Production
-docker compose --env-file .env.prod up --build -d
+# Production (always with the prod override and the monitoring profile)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring --env-file .env.prod up -d --build
 ```
 
 ---
@@ -62,7 +62,10 @@ docker compose --env-file .env.prod up --build -d
   file per chromosome holding all samples (`AtlasID` is a *column*, not a path level); see
   `_chrom_path()` in `services/subcomp.py`. Only `10kbp` and `50kbp` exist — `routers/compartments.py`
   types the resolution as `Literal["10kbp","50kbp"]`, unlike the 3-way `SUPPORTED_RESOLUTIONS`.
-- `MAX_PIXEL_QUERY_SIZE = 600`, `MAX_GROUP_SAMPLES = 600` (in `services/common.py`)
+- `EXPECTED_DB` — packed cooltools expected per resolution (`expected_<res>.parquet`, `decay_autosomes_<res>.parquet`),
+  the source of `/contacts/decay` and `/contacts/expected`; with `USE_S3` it defaults to `s3://…/releases/r2.0/contacts/expected`
+- `META_DIR` (lookups, bin tables, master) and optional `META_URI` (served metadata tables on S3)
+- `MAX_PIXEL_QUERY_SIZE` (default: the atlas size, `ATLAS_SIZE`) and `MAX_GROUP_SAMPLES` (= the same, in `services/common.py`)
 - `MAX_REGION_SIZE_BY_RESOLUTION` — per-resolution region size caps
 
 **Contact table (Delta Lake):**
@@ -80,6 +83,7 @@ from the sample-block lookup (loaded into `state.ID_TO_LINEAGE` / `state.ID_TO_G
 - `services/region.py` — `query_region_contacts()`, `aggregate_region_contacts()` — region-level Hi-C
 - `services/promoters.py` — `query_promoter_contacts()`, `query_promoter_contact_profile()`, `query_promoter_sample_heatmap()`
 - `services/subcomp.py` — `aggregate_rank_profile()`, `fetch_subcomp_chrom()` for Calder compartment rank data
+- `services/decay.py` — contact decay P(s) per sample and per group from the packed expected tables (`/contacts/decay`)
 
 **Async pattern:** CPU-bound Polars work runs in `run_in_threadpool(lambda: ...)` to avoid blocking the event loop.
 
@@ -89,7 +93,7 @@ from the sample-block lookup (loaded into `state.ID_TO_LINEAGE` / `state.ID_TO_G
 
 ### Frontend (`frontend/src/app/`)
 
-Angular 17 **standalone components** throughout — no NgModules. Uses the Signals API (`signal()`, `computed()`) for all reactive state.
+Angular 21 **standalone components** throughout — no NgModules — and **zoneless** change detection: plain fields changed in callbacks do not re-render, so all reactive state uses the Signals API (`signal()`, `computed()`, `linkedSignal()`). Pages are lazy-loaded routes (`app.routes.ts`): home, about, collection (browse), visualize, igv-view, hic-viewer (HiGlass), query-export, not-found.
 
 **Main visualization page:** `pages/visualization/visualization.ts` — the primary interactive page. Contains all signals for filters, query state, and results. Key patterns:
 - `combineLatest` + `takeUntilDestroyed` + `debounceTime` for auto-reloading profiles when filters change
@@ -118,12 +122,15 @@ All D3 components follow the same pattern: `OnChanges` + `AfterViewInit`, `@View
 
 | Service | Port | Purpose |
 |---|---|---|
-| Traefik | 80 (dev: 8080) | Reverse proxy — routes `/api` → chromapi, `/` → frontend |
+| traefik | 80/443 (dev: 8080) | Reverse proxy — `/api` → chromapi, `/hg` → higlass-api, `/` → frontend; TLS, rate limits, gzip |
 | chromapi | 12000 | FastAPI backend |
 | frontend | 80 (nginx) | Compiled Angular SPA |
-| redis | 6379 | Celery broker |
+| redis | 6379 | Celery broker (noeviction) |
+| redis-cache | — | Response cache + rate-limit counters (allkeys-lru; never the broker) |
 | celery-worker | — | Async export jobs |
-| higlass | — | Hi-C tile server (separate data volume) |
+| celery-interactive | — | Interactive query jobs (`interactive` queue) |
+| higlass-api | — | Hi-C tile server (self-built from higlass-server; reads .mcool from S3) |
+| prometheus, grafana, redis-exporter, celery-exporter, cadvisor | 127.0.0.1 only | Monitoring (`--profile monitoring`) |
 
 **Data root structure (local mode):**
 ```
@@ -131,7 +138,7 @@ All D3 components follow the same pattern: `OnChanges` + `AfterViewInit`, `@View
   pq_db_ice/                                                # Hi-C contacts (Delta table)
   pq_db_ice_sample_blocks.parquet                           # its sample -> lineage / grp lookup
   parquet_calder/{resolution}/{chrom}.parquet               # Calder ranks (AtlasID is a column)
-  metadata/
+  hv_metadata/                         # META_DIR
     MasterTable_full_metadata.csv      # master sample metadata
     lookup_tables/                     # JSON lookups loaded at startup
     bin_tables/bins_{res}.tsv

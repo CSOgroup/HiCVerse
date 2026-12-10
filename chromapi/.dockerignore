@@ -34,7 +34,6 @@ __pycache__
 *.pyd
 tests
 api.html
-api.org
 .git
 .gitignore
 # OS junk

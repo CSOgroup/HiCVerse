@@ -23,7 +23,6 @@ import h5py
 import polars as pl
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SRC = ROOT / "nasdcsr/D1c/higlass_db/prod_db/data/media/mcool"
 DEFAULT_MASTER = ROOT / "data/release2/metadata/master/MasterTable_full_metadata.csv"
 DEFAULT_OUT = ROOT / "data/release2/metadata/master/file_info/MasterTable_mcool_fileAttr.tsv"
 
@@ -83,7 +82,7 @@ def read_attributes(path: Path) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", type=Path, default=DEFAULT_SRC)
+    ap.add_argument("--src", type=Path, required=True, help="directory of <AtlasID>.mcool files")
     ap.add_argument("--master", type=Path, default=DEFAULT_MASTER)
     ap.add_argument("-o", "--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--jobs", type=int, default=16)
