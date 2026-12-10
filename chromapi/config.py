@@ -126,6 +126,18 @@ elif USE_S3:
 else:
     SUB_PQ = DATA_ROOT / "parquet_calder"
 print(f"SUB_PQ: {SUB_PQ}")
+# Cooltools cis expected per sample (the denominator of every served O/E) and its autosome-pooled
+# form, the P(s) behind /contacts/decay: {EXPECTED_DB}/expected_<res>.parquet and
+# {EXPECTED_DB}/decay_autosomes_<res>.parquet. A release-level product (versioned database
+# releases/<version>/contacts/expected/, built by hvtools expected-release); follows SUB_PQ onto S3.
+_expected_env = os.environ.get("EXPECTED_DB")
+if _expected_env:
+    EXPECTED_DB = _expected_env if _expected_env.startswith("s3://") else Path(_expected_env)
+elif USE_S3:
+    EXPECTED_DB = f"s3://{S3HV_BUCKET}/releases/r2.0/contacts/expected"
+else:
+    EXPECTED_DB = DATA_ROOT / "contacts_expected"
+print(f"EXPECTED_DB: {EXPECTED_DB}")
 # Live metadata served in production. Holds real files for shared assets (bin tables,
 # promoter lookups, colors) and for anything written at runtime, plus *relative* symlinks
 # into the active release's frozen metadata — so a release cutover is a symlink swap
