@@ -80,3 +80,9 @@ scripts/archive/
 scripts/misc/
 scripts/loadtest/figures/
 scripts/feature_extraction/
+
+# SQLite files and editor backups
+*.sqlite3
+*~
+\#*\#
+.#*

@@ -8,21 +8,24 @@ Not part of the chromapi runtime: `pandas` and `pybedtools` are NOT in
 chromapi/requirements.txt, and pybedtools additionally needs a working bedtools binary.
 Install those separately before running.
 
-Also reads an external reference outside the repo and outside DATA_ROOT:
-    /mnt/ndata/karol/bioinfo/ref_hg38/hg38_TransposableElements/l1_charite_database/L1_intact.bed
+Inputs: the intact-L1 BED (L1 CHARITE database, hg38) and the 10 kbp bin table; output: the lookup JSON.
+
+    python make_TE_lookup.py --l1-bed L1_intact.bed \
+        --bins <META_DIR>/bin_tables/bins_10kbp.tsv \
+        --out  <META_DIR>/lookup_tables/l1CHARITEintact_lookup_10kbp.json
 """
+import argparse
 import json
 
 import pandas as pd
 import pybedtools as pbt
 
-DATA = '/mnt/ndata/karol/hicVerse/data'
-
-intactL1 = ('/mnt/ndata/karol/bioinfo/ref_hg38/hg38_TransposableElements/'
-            'l1_charite_database/L1_intact.bed')
-# Bin table and output both live under hv_metadata — the tree chromapi serves (META_DIR).
-bins = f'{DATA}/hv_metadata/bin_tables/bins_10kbp.tsv'
-path = f'{DATA}/hv_metadata/lookup_tables/l1CHARITEintact_lookup_10kbp.json'
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument('--l1-bed', required=True, help='intact-L1 BED (L1 CHARITE database, hg38)')
+ap.add_argument('--bins', required=True, help='10 kbp bin table TSV (BinID, chrom, start, end; no header)')
+ap.add_argument('--out', required=True, help='lookup JSON to write (chromapi reads it from META_DIR/lookup_tables)')
+args = ap.parse_args()
+intactL1, bins, path = args.l1_bed, args.bins, args.out
 
 l1 = pd.read_csv(intactL1, sep='\t',
                     header=None, names=['chrom', 'start', 'end',

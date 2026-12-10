@@ -49,6 +49,7 @@ import argparse
 import hashlib
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -61,7 +62,7 @@ DEF_MCOOL    = REPO / "data/release2/maps/master_mcool"
 DEF_MASTER   = REPO / "data/release2/metadata/master/MasterTable_full_metadata.csv"
 DEF_R1_MASTER= REPO / "data/release2/metadata/backup_fromR1/MasterTable_full_metadata.csv"
 DEF_BLACKLIST= REPO / "data/release2/metadata/master/blacklist/r1_blacklist_ids.txt"
-DEF_HICTK    = Path("/mnt/ndata/karol/micromamba/envs/hictk/bin/hictk")
+DEF_HICTK    = Path(os.environ.get("HICTK") or shutil.which("hictk") or "hictk")
 
 RESOLUTION = 1_000_000
 CANONICAL = [f"chr{i}" for i in range(1, 23)] + ["chrX", "chrY"]

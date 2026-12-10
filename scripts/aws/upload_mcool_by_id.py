@@ -38,7 +38,6 @@ from boto3.s3.transfer import TransferConfig
 from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SRC = ROOT / "nasdcsr/D1c/higlass_db/prod_db/data/media/mcool"
 DEFAULT_MASTER = ROOT / "data/release2/metadata/master/MasterTable_full_metadata.csv"
 
 _print_lock = threading.Lock()
@@ -61,7 +60,7 @@ def head_size(s3, bucket, key):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", type=Path, default=DEFAULT_SRC)
+    ap.add_argument("--src", type=Path, required=True, help="directory of <AtlasID>.mcool files")
     ap.add_argument("--master", type=Path, default=DEFAULT_MASTER)
     ap.add_argument("--prefix", default=os.environ.get("MCOOL_PREFIX", "samples/maps/mcool/"))
     ap.add_argument("--bucket", default=os.environ.get("S3HV_BUCKET", ""))
