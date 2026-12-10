@@ -2,9 +2,15 @@
   <div class="page-header">
     <h1 class="page-title">Data collection navigation</h1>
     <p class="page-subtitle">
-      Explore full metadata and QC statistics. Download maps in .mcool format.
+      @if (site.downloadsEmbargo()) {
+        Explore full metadata and QC statistics. Map downloads open at publication.
+      } @else {
+        Explore full metadata and QC statistics. Download maps in .mcool format.
+      }
     </p>
   </div>
+
+  <app-embargo-banner />
 
   <!-- ── Section gallery ── -->
   <div *ngIf="activeTab() === null" class="tool-gallery">
@@ -60,8 +66,8 @@
         </svg>
 
       </span>
-      <span class="tool-title">{{ s.title }}</span>
-      <span class="tool-desc">{{ s.description }}</span>
+      <span class="tool-title">{{ sectionTitle(s) }}</span>
+      <span class="tool-desc">{{ sectionDescription(s) }}</span>
     </button>
   </div>
 
@@ -159,22 +165,24 @@
 	    Reset
 	  </button>
 
-	  <button class="btn btn-secondary download-btn" type="button" (click)="downloadMetadataTable()">
+	  <button class="btn btn-secondary download-btn" type="button" (click)="downloadMetadataTable()"
+	          [disabled]="site.downloadsEmbargo()"
+	          [title]="site.downloadsEmbargo() ? site.notice() : 'Download the metadata table (CSV)'">
 	    Download metadata
 	  </button>
 
 	  <button class="btn btn-secondary" type="button"
 	          (click)="downloadManifest()"
-	          [disabled]="manifestLoading() || filteredData().length === 0
+	          [disabled]="site.downloadsEmbargo() || manifestLoading() || filteredData().length === 0
 	                      || filteredData().length > MAX_MANIFEST_FILES"
-	          [title]="filteredData().length > MAX_MANIFEST_FILES
+	          [title]="site.downloadsEmbargo() ? site.notice() : filteredData().length > MAX_MANIFEST_FILES
 	                   ? ('Too many samples (' + filteredData().length + '); max ' + MAX_MANIFEST_FILES)
 	                   : ('Presigned download URLs for the ' + filteredData().length + ' filtered samples')">
 	    {{ manifestLoading() ? 'Building…' : 'Download manifest' }}
 	  </button>
 	</div>
 
-	<p class="manifest-hint" *ngIf="filteredData().length > 0">
+	<p class="manifest-hint" *ngIf="filteredData().length > 0 && !site.downloadsEmbargo()">
 	  <strong>Download manifest</strong> gives a URL list for the
 	  {{ filteredData().length }} filtered {{ filteredData().length === 1 ? 'sample' : 'samples' }},
 	  fetched in parallel straight from storage — no archive to build or unpack:
@@ -298,7 +306,10 @@
                 </span>
 
                 <span *ngSwitchCase="'hicDownload'" class="download-cell">
-                  <a [href]="mcoolDownloadLink(row)" download>mcool</a>
+                  <a *ngIf="!site.downloadsEmbargo(); else mcoolEmbargoed" [href]="mcoolDownloadLink(row)" download>mcool</a>
+                  <ng-template #mcoolEmbargoed>
+                    <span class="dl-link dl-link--embargo" [title]="site.notice()" aria-disabled="true">mcool</span>
+                  </ng-template>
                   <span class="dl-sep">/</span>
                   <!-- hicVerse republishes every map as .mcool and does not host .hic.
                        4DN and ENCODE serve their own, so those link out; the rest have
@@ -314,11 +325,13 @@
                   </ng-template>
                 </span>
 
-                <a
-                  *ngSwitchCase="'subcompDownload'"
-                  [href]="subcompDownloadLink(row)"
-                  class="dl-link"
-                >bed.gz</a>
+                <ng-container *ngSwitchCase="'subcompDownload'">
+                  <a *ngIf="!site.downloadsEmbargo(); else subcompEmbargoed"
+                     [href]="subcompDownloadLink(row)" class="dl-link">bed.gz</a>
+                  <ng-template #subcompEmbargoed>
+                    <span class="dl-link dl-link--embargo" [title]="site.notice()" aria-disabled="true">bed.gz</span>
+                  </ng-template>
+                </ng-container>
 
                 <span
                   *ngSwitchCase="'tadDownload'"

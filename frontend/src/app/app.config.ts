@@ -1,4 +1,4 @@
-import { ApplicationConfig } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   provideRouter,
@@ -6,10 +6,14 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { SiteConfigService } from './services/site-config.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(),
+    // Download embargo flags (GET /api/v1/site/config) before the first paint, so the notice
+    // banner does not push the page down when it arrives. Fail-open with a short timeout.
+    provideAppInitializer(() => inject(SiteConfigService).load()),
     provideRouter(
       routes,
 

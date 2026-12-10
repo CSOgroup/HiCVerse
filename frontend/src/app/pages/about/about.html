@@ -7,8 +7,13 @@
     <p class="hero-text">
       HiCVerse is a comprehensive atlas of chromatin contact maps aggregated from major public repositories.
       All files have been curated and standardized to provide a unified resource for exploring chromatin
-      architecture across a wide range of biological contexts and experimental conditions. Files are available
-      for download in <code>.mcool</code> format. The highest resolution
+      architecture across a wide range of biological contexts and experimental conditions.
+      @if (site.downloadsEmbargo()) {
+        Files will be available for download in <code>.mcool</code> format upon publication of the HiCVerse papers.
+      } @else {
+        Files are available for download in <code>.mcool</code> format.
+      }
+      The highest resolution
       guaranteed collection-wide is 10&nbsp;kbp, with select files available at higher resolution.
       Per-file attributes — including available normalizations and resolutions — are shown on the
       <a routerLink="/collection">Collection</a> page.
@@ -37,6 +42,9 @@
           Contact maps are available in <code>.mcool</code> format.
           CALDER subcompartment annotations are available per sample as BED files.
         </p>
+        @if (site.downloadsEmbargo()) {
+          <p class="embargo-line">Downloads will be available upon publication of the HiCVerse papers; until then the atlas can be explored here and through the API.</p>
+        }
       </article>
       <article class="info-card">
         <div class="card-icon">⚡</div>

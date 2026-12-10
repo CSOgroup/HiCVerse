@@ -21,6 +21,7 @@ from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Request
 from fastapi.responses import FileResponse
 
+from core.embargo import require_exports_open
 from services.loop_input import read_and_validate_bedpe
 from services.common import ensure_state_loaded, validate_query_chrom
 from state import state
@@ -80,7 +81,7 @@ def _queued(job_id: str, n_samples: int) -> dict:
         "Export every pixel in a genomic region for the selected AtlasID group as a "
         "Parquet file. Async: poll /status, then /download."
     ),
-    dependencies=[Depends(require_export_key)],
+    dependencies=[Depends(require_exports_open), Depends(require_export_key)],
 )
 def export_pixels_region(req: PixelRegionExportRequest):
     validate_query_chrom(req.chrom)
@@ -103,7 +104,7 @@ def export_pixels_region(req: PixelRegionExportRequest):
         "export the contacts at those bin-pairs across the group as Parquet. Currently "
         "10kbp resolution. Async: poll /status, then /download."
     ),
-    dependencies=[Depends(require_export_key)],
+    dependencies=[Depends(require_exports_open), Depends(require_export_key)],
 )
 async def export_pixels_loops(
     request: Request,
@@ -190,6 +191,7 @@ def get_pixel_export_status(job_id: str):
 @router.get(
     "/{job_id}/download",
     summary="Download the pixel export as Parquet",
+    dependencies=[Depends(require_exports_open)],
 )
 def download_pixel_export(job_id: str):
     path = JOBS_DIR / job_id / "pixels.parquet"

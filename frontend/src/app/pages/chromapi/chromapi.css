@@ -336,6 +336,16 @@ button.secondary:hover:not(:disabled) {
   background: var(--surface-solid);
 }
 
+/* Disabled light buttons: keep the light ground and dark label so they stay legible on the dark
+   page (with only opacity they faded into it), and mark them with a dashed border. */
+button.secondary:disabled {
+  background: rgba(224, 229, 240, 0.72);
+  color: #4b5563;
+  border: 1px dashed rgba(var(--fg-rgb), 0.35);
+  box-shadow: none;
+  opacity: 1;
+}
+
 /* Per-section action colours (override the default gradient; same specificity, later wins). */
 /* Chromosome export: deep blue (matches the app background + default button). */
 button.btn-export {

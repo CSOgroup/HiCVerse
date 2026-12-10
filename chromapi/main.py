@@ -2,7 +2,7 @@
 chromAPI: A FastAPI application for querying cis contacts across hicVerse samples.
 
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -109,6 +109,10 @@ configure_access_log()
 # returned before the log ever saw the request — so the exact client it exists to
 # catch, a saved notebook still sending AtlasOrgan, left no trace. Added first, it sits
 # inside the log and those 400s are recorded like any other response.
+# Download embargo (core/embargo.py): gated routes raise EmbargoError -> 403 with a JSON notice.
+from core.embargo import EmbargoError, embargo_handler  # noqa: E402
+app.add_exception_handler(EmbargoError, embargo_handler)
+
 app.middleware("http")(reject_retired_params)
 app.middleware("http")(access_log_middleware)
 
@@ -200,6 +204,20 @@ app.openapi = _public_openapi
 )
 def api_root():
     return {"status": "ok", "service": "chromAPI", "version": "1.0.0"}
+
+
+@app.get(
+    "/api/v1/site/config",
+    summary="Deployment settings the web app needs",
+    description="Download policy of this deployment: whether file downloads and bulk exports are held "
+                "back until publication (DOWNLOADS_EMBARGO / EXPORTS_EMBARGO), the notice to show, "
+                "and a contact.",
+    tags=["metadata"],
+)
+def site_config(request: Request):
+    from core.embargo import site_config as _site_config
+    from core.http_cache import json_with_etag
+    return json_with_etag(request, _site_config(), max_age=60)
 
 
 @app.get("/api/v1/ready", include_in_schema=False)

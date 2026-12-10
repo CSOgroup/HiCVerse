@@ -110,6 +110,12 @@ and HiGlass builds on every pull request that touches them.
 
 ---
 
+** Download embargo
+
+Set =DOWNLOADS_EMBARGO=1= (and optionally =EXPORTS_EMBARGO=1=) in the environment to hold back
+file downloads (and bulk exports) until publication: those routes answer 403 with a notice, and the web
+app greys out its download controls and shows a banner. Queries through the API are unaffected.
+
 * Motivation
 
 hicVerse addresses key challenges in large-scale 3D genomics:

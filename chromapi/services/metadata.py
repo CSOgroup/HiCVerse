@@ -1,4 +1,6 @@
 import polars as pl
+
+import config
 from state import get_app_state
 
 # Held in M_main because the services join contacts to metadata on it, but never served:
@@ -8,6 +10,15 @@ from state import get_app_state
 # public identifier.
 INTERNAL_COLUMNS = ["ChromAPI_ID"]
 
+# Withheld while the download embargo is on (config.DOWNLOADS_EMBARGO): `clusters` holds the
+# compartment clusters of the companion paper (compartments/calder/clusters), unpublished until
+# both papers are out. Dropped server side, so no metadata response carries it.
+EMBARGOED_COLUMNS = ["clusters"]
+
+
+def hidden_columns() -> list[str]:
+    return INTERNAL_COLUMNS + (EMBARGOED_COLUMNS if config.DOWNLOADS_EMBARGO else [])
+
 
 def get_maps_df() -> pl.DataFrame:
     state = get_app_state()
@@ -16,7 +27,7 @@ def get_maps_df() -> pl.DataFrame:
         raise RuntimeError("Application state not loaded")
 
     return state.M_main.drop(
-        [c for c in INTERNAL_COLUMNS if c in state.M_main.columns]
+        [c for c in hidden_columns() if c in state.M_main.columns]
     )
 
 

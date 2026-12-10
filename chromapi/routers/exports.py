@@ -16,6 +16,7 @@ from worker import celery_app
 from tasks import chromosome_export_task
 from models.chrom import ChromosomeExportRequest
 from core.security import require_export_key
+from core.embargo import require_exports_open
 from config import (JOBS_DIR, CHR_EXPORT_LIMITS, MAX_HEATMAP_CELLS, MAX_PIXEL_QUERY_SIZE,
                     PIXEL_EXPORT_LIMITS)
 
@@ -64,6 +65,7 @@ def export_limits():
         "`GET /api/v1/bins/tables/{resolution}` resolves them. Do not compute bins "
         "yourself — they are not `floor(position / resolution)`, see that endpoint."
     ),
+    dependencies=[Depends(require_exports_open)],
 )
 def export_chromosome(req: ChromosomeExportRequest, owner: str = Depends(require_export_key)):
     # Enforce the cap here rather than only inside the task. It is enforced in
@@ -135,6 +137,7 @@ def get_export_status(task_id: str):
         "Stream the Parquet file produced by a successful export job. "
         "The export_id is returned in the status response once the task succeeds."
     ),
+    dependencies=[Depends(require_exports_open)],
 )
 def download_export(export_id: str):
     # Validate before the glob. `export_id` is interpolated into a glob *pattern*, where

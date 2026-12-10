@@ -220,6 +220,26 @@ CACHE_TTL_DEFAULT = int(os.environ.get("CACHE_TTL_DEFAULT") or "900")  # 15 min
 # baked into the cache-key namespace (hv:cache:v{DATA_VERSION}:...).
 DATA_VERSION = os.environ.get("DATA_VERSION") or "1"
 
+# --- Download embargo -------------------------------------------------------
+# Until the HiCVerse papers are published, the harmonised files (.mcool maps, CALDER
+# subcompartment BEDs, the download manifest, whole-chromosome CSV dumps) can be held back
+# while the atlas stays explorable through the web app and the query API.
+#   DOWNLOADS_EMBARGO=1  -> /files/{id}/mcool, /files/{id}/subcomp, /files/manifest and
+#                           /compartments/chrom?format=csv answer 403 (core/embargo.py);
+#                           the web app greys out its download controls and shows a notice.
+#   EXPORTS_EMBARGO=1    -> the bulk export jobs (/exports/chromosome, /exports/pixels/*)
+#                           answer 403 too. Off by default: exports are capped per job.
+# Interactive queries (regions, promoters, compartments, metadata, contacts/decay) are
+# never affected. SITE_CONTACT (optional) is returned with the 403 so callers know whom
+# to ask; without it the body points at the About page.
+def _flag(name: str) -> bool:
+    return (os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+DOWNLOADS_EMBARGO = _flag("DOWNLOADS_EMBARGO")
+EXPORTS_EMBARGO = _flag("EXPORTS_EMBARGO")
+SITE_CONTACT = os.environ.get("SITE_CONTACT") or ""
+
 # --- API-key gating for exports -------------------------------------------
 # Registry of keys that may submit export jobs, as "key1:owner1,key2:owner2".
 # Empty => gating is OFF (endpoints stay open, logged once) so this can be rolled

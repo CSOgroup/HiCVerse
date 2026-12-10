@@ -66,6 +66,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monito
   the source of `/contacts/decay` and `/contacts/expected`; with `USE_S3` it defaults to `s3://…/releases/r2.0/contacts/expected`
 - `META_DIR` (lookups, bin tables, master) and optional `META_URI` (served metadata tables on S3)
 - `MAX_PIXEL_QUERY_SIZE` (default: the atlas size, `ATLAS_SIZE`) and `MAX_GROUP_SAMPLES` (= the same, in `services/common.py`)
+- `DOWNLOADS_EMBARGO` / `EXPORTS_EMBARGO` (env, default off) — hold back file downloads / bulk exports until publication; gated routes answer 403 (`core/embargo.py`), the UI reads `GET /api/v1/site/config`
 - `MAX_REGION_SIZE_BY_RESOLUTION` — per-resolution region size caps
 
 **Contact table (Delta Lake):**

@@ -905,3 +905,22 @@ select option {
 }
 
 .dl-sep { opacity: 0.4; margin: 0 4px; }
+
+/* Download embargo: greyed but legible in both themes (not struck through — it is coming, not gone). */
+.dl-link--embargo {
+  color: var(--text-3);
+  font-weight: 700;
+  cursor: not-allowed;
+  border-bottom: 1px dotted var(--text-4);
+}
+
+/* Disabled secondary buttons keep readable text on their own ground in both themes
+   (opacity alone left them nearly invisible on the dark page). */
+.btn-secondary:disabled,
+.btn-secondary:disabled:hover {
+  background: rgba(var(--surface-raised-rgb), 0.6);
+  color: var(--text-3);
+  border: 1px dashed rgba(var(--fg-rgb), 0.28);
+  box-shadow: none;
+  opacity: 1;
+}

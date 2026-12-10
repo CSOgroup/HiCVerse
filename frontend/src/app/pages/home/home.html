@@ -3,7 +3,11 @@
     <p class="eyebrow">Scientific Data Portal</p>
     <h1>Hi-C Verse</h1>
     <p class="subtitle">
-      A modular web platform for exploring, querying and downloading Hi-C data.
+      @if (site.downloadsEmbargo()) {
+        A modular web platform for exploring and querying Hi-C data.
+      } @else {
+        A modular web platform for exploring, querying and downloading Hi-C data.
+      }
     </p>
     <div class="hero-actions">
       <a routerLink="/about" class="btn btn-secondary">About</a>

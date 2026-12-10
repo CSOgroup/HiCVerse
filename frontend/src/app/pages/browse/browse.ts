@@ -15,6 +15,8 @@ import { FormsModule } from '@angular/forms';
 import { CollectionOverviewComponent } from '../../components/collection-overview/collection-overview';
 import { MetadataSchemaComponent } from '../../components/metadata-schema/metadata-schema';
 import { SampleRequestComponent } from '../../components/sample-request/sample-request';
+import { EmbargoBannerComponent } from '../../components/shared/embargo-banner';
+import { SiteConfigService } from '../../services/site-config.service';
 
 type BrowseRow = {
   [key: string]: any;
@@ -108,7 +110,8 @@ type ColumnDef = {
     NgSwitchDefault,
     CollectionOverviewComponent,
     MetadataSchemaComponent,
-    SampleRequestComponent
+    SampleRequestComponent,
+    EmbargoBannerComponent
   ],
   templateUrl: './browse.html',
   styleUrl: './browse.css',
@@ -116,6 +119,8 @@ type ColumnDef = {
 export class Browse implements OnInit {
     private metadataService = inject(MetadataService);
     private http = inject(HttpClient);
+    /** Download embargo: download controls render greyed with this reason as the tooltip. */
+    readonly site = inject(SiteConfigService);
   allData = signal<BrowseRow[]>([]);
   /** The rows exactly as the API returned them, every field.
    *
@@ -158,6 +163,17 @@ export class Browse implements OnInit {
     { key: 'request', title: 'Request addition',
       description: 'Submit a sample sheet to propose new datasets for the atlas.' },
   ];
+
+  /** Under the download embargo the Explore card must not promise downloads. */
+  sectionTitle(s: { key: string; title: string }): string {
+    return s.key === 'explore' && this.site.downloadsEmbargo() ? 'Explore & filter' : s.title;
+  }
+
+  sectionDescription(s: { key: string; description: string }): string {
+    return s.key === 'explore' && this.site.downloadsEmbargo()
+      ? 'Filter and sort the full metadata table; downloads open at publication.'
+      : s.description;
+  }
 
   currentPage = signal(1);
   pageSize = signal(20);
@@ -534,6 +550,7 @@ export class Browse implements OnInit {
    * invalidating the whole download.
    */
   downloadManifest(): void {
+    if (this.site.downloadsEmbargo()) return;
     const ids = this.filteredData().map(r => r.AtlasID).filter(Boolean);
 
     if (!ids.length) {
@@ -575,6 +592,7 @@ export class Browse implements OnInit {
   }
 
   downloadMetadataTable(): void {
+  if (this.site.downloadsEmbargo()) return;
   const rows = this.allData();
 
   if (!rows.length) {

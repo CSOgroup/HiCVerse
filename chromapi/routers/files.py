@@ -14,11 +14,12 @@ from datetime import datetime, timedelta, timezone
 import boto3
 import polars as pl
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from config import MANIFEST_URL_TTL_SECONDS, MAX_MANIFEST_FILES
+from core.embargo import require_downloads_open
 from services.common import filter_group_samples
 from state import state
 
@@ -200,8 +201,10 @@ def _safe_filename(value: str) -> str:
         "compressed, so zipping them would cost full CPU for a few percent, and it would "
         "route every byte through the API host, which the single-file download "
         "deliberately avoids by redirecting to object storage.\n\n"
-        "Retrieve with:  xargs -n 1 curl -O -L < hicverse_files.txt"
+        "Retrieve with:  xargs -n 1 curl -O -L < hicverse_files.txt\n\n"
+        "403 while the download embargo is on (DOWNLOADS_EMBARGO)."
     ),
+    dependencies=[Depends(require_downloads_open)],
 )
 async def mcool_manifest(
     samples: list[str] | None = Query(None, description="AtlasIDs; repeat the parameter"),
@@ -311,8 +314,10 @@ async def mcool_manifest(
     description=(
         "Resolve the Atlas ID to its corresponding .mcool file on S3, "
         "generate a 1-hour presigned URL, and redirect the client to it. "
-        "Returns 404 if the Atlas ID is unknown or no .mcool file is found."
+        "Returns 404 if the Atlas ID is unknown or no .mcool file is found, and 403 while "
+        "the download embargo is on (DOWNLOADS_EMBARGO)."
     ),
+    dependencies=[Depends(require_downloads_open)],
 )
 async def download_mcool(atlas_id: str):
     if not S3_BUCKET or not S3_ENDPOINT:
@@ -343,8 +348,10 @@ async def download_mcool(atlas_id: str):
         "Redirect to a 1-hour presigned URL for the sample's Calder subcompartment "
         "calls as a bgzipped BED. Same calls the /compartments endpoints serve as "
         "parquet, in the form a genome browser or bedtools will take. Returns 404 if "
-        "the Atlas ID is unknown or the file has not been published."
+        "the Atlas ID is unknown or the file has not been published, and 403 while the "
+        "download embargo is on (DOWNLOADS_EMBARGO)."
     ),
+    dependencies=[Depends(require_downloads_open)],
 )
 async def download_subcomp(atlas_id: str):
     if not S3_BUCKET or not S3_ENDPOINT:
