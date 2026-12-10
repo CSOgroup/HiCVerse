@@ -88,6 +88,10 @@ services:
     logging: *default-logging
     volumes:
       - "./data:/data"
+      # Job outputs (exports, interactive jobs) can be large: an optional separate host dir keeps
+      # them off the disk that holds the code and .env (prod: HV_JOBS_HOST_DIR=/srv/hvdata/jobs).
+      # Default: the same place as before, ./data/jobs.
+      - "${HV_JOBS_HOST_DIR:-./data/jobs}:/data/jobs"
       # AWS credentials for the container Traefik forwards all /api traffic to, running
       # as root. Both consumers — boto3 in routers/files.py and Polars via
       # POLARS_S3_OPTIONS — use the *read-only* profile (AWS_HV_PROFILE_R, default
@@ -302,6 +306,10 @@ services:
       start_period: 180s
     volumes:
       - "./data:/data"
+      # Job outputs (exports, interactive jobs) can be large: an optional separate host dir keeps
+      # them off the disk that holds the code and .env (prod: HV_JOBS_HOST_DIR=/srv/hvdata/jobs).
+      # Default: the same place as before, ./data/jobs.
+      - "${HV_JOBS_HOST_DIR:-./data/jobs}:/data/jobs"
       # Read-only: the worker executes this code, it has no reason to write it. Mounted
       # read-write, a write primitive in the worker could rewrite its own source on the
       # host — code execution that survives a rebuild. Safe to pin now because the beat
