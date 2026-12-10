@@ -660,3 +660,9 @@ body.theme-day .contact-card.primary .role-note {
     gap: 16px;
   }
 }
+
+.embargo-line {
+  margin-top: 0.5rem;
+  color: var(--accent-amber);
+  font-weight: 600;
+}

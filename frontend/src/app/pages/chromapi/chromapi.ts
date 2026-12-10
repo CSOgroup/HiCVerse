@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, signal, computed, linkedSignal, inject } from '@angular/core';
 import { MetadataService } from '../../services/metadata.service';
+import { SiteConfigService } from '../../services/site-config.service';
+import { EmbargoBannerComponent } from '../../components/shared/embargo-banner';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
 import { QUERY_CHROMOSOMES } from '../../components/shared/genome';
@@ -84,13 +86,15 @@ type ExportLimits = {
 @Component({
   selector: 'app-chromapi',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule],
+  imports: [CommonModule, FormsModule, HttpClientModule, EmbargoBannerComponent],
   templateUrl: './chromapi.html',
     styleUrl: './chromapi.css',
 })
 
 export class ChromapiComponent implements OnDestroy {
     private metadataService = inject(MetadataService);
+    /** Bulk exports can be held back until publication (EXPORTS_EMBARGO); off by default. */
+    readonly site = inject(SiteConfigService);
     // Which tool is open. null = show the gallery.
     activeTool = signal<'export' | 'loops' | null>(null);
 

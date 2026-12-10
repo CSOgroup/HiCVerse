@@ -1,6 +1,7 @@
 """
 API endpoints for fetching subcompartment annotations for genomic regions or whole chromosomes.
 """
+from core.embargo import require_downloads_open
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response, JSONResponse
 from typing import Literal, List
@@ -116,6 +117,8 @@ async def subcomp_chrom(
     ),
 ):
     validate_query_chrom(chrom)
+    if format == "csv":
+        require_downloads_open()   # the CSV is a file download (403 under the embargo)
     # Heavy: whole-chromosome matrix across all samples.
     df = await run_guarded(
         heavy_semaphore,

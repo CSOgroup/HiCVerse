@@ -63,6 +63,7 @@ docker compose --env-file .env.prod up --build -d
   `_chrom_path()` in `services/subcomp.py`. Only `10kbp` and `50kbp` exist — `routers/compartments.py`
   types the resolution as `Literal["10kbp","50kbp"]`, unlike the 3-way `SUPPORTED_RESOLUTIONS`.
 - `MAX_PIXEL_QUERY_SIZE = 600`, `MAX_GROUP_SAMPLES = 600` (in `services/common.py`)
+- `DOWNLOADS_EMBARGO` / `EXPORTS_EMBARGO` (env, default off) — hold back file downloads / bulk exports until publication; gated routes answer 403 (`core/embargo.py`), the UI reads `GET /api/v1/site/config`
 - `MAX_REGION_SIZE_BY_RESOLUTION` — per-resolution region size caps
 
 **Contact table (Delta Lake):**

@@ -7,6 +7,7 @@
   </section>
 
   <div class="content">
+    <app-embargo-banner kind="exports" />
 
     <!-- ── Tool gallery ── -->
     <div *ngIf="activeTool() === null" class="tool-gallery">
@@ -227,7 +228,7 @@
 
           <div class="actions">
             <button type="button" class="btn-pixel" (click)="submitPixelExport()"
-                    [disabled]="isSubmitting || overSampleLimit() || selectedAtlasIds().size === 0">
+                    [disabled]="site.exportsEmbargo() || isSubmitting || overSampleLimit() || selectedAtlasIds().size === 0">
               {{ isSubmitting ? 'Submitting...' : 'Export pixels (Parquet)' }}
             </button>
             <button type="button" class="secondary" (click)="reset()" [disabled]="isSubmitting">Reset</button>
@@ -476,7 +477,7 @@
               type="button"
               class="btn-export"
               (click)="exportChromosome()"
-              [disabled]="isExporting || overSampleLimit() || selectedAtlasIds().size === 0"
+              [disabled]="site.exportsEmbargo() || isExporting || overSampleLimit() || selectedAtlasIds().size === 0"
               >
               {{ isExporting ? 'Exporting...' : 'Export chromosome parquet' }}
             </button>

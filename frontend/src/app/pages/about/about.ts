@@ -1,5 +1,6 @@
 import { Component, AfterViewInit, ElementRef, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { SiteConfigService } from '../../services/site-config.service';
 
 @Component({
   selector: 'app-about',
@@ -12,6 +13,8 @@ export class About implements AfterViewInit {
 
   readonly currentYear = new Date().getFullYear();
 
+  /** Download embargo: one line under 'Downloadable content' when it is on. */
+  readonly site = inject(SiteConfigService);
   private route = inject(ActivatedRoute);
   private host = inject(ElementRef<HTMLElement>);
 
