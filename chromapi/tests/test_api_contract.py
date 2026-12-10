@@ -27,10 +27,18 @@ def test_gene_autocomplete_shape(client):
 
 
 def test_no_samples_matched_is_404(client):
-    # A filter that matches nothing in the fake metadata -> 404 (standardized).
+    # Valid values whose combination matches nothing in the fake metadata -> 404 (standardized).
+    r = client.get("/api/v1/transposable/query_l1intact_profile",
+                   params={"uid": "L1_A", "AtlasCellType": "HeLa", "DiseaseType": "healthy"})
+    assert r.status_code == 404
+
+
+def test_unknown_filter_value_is_400(client):
+    # A value the column never takes is a typo, not "no data": 400 listing the valid values.
     r = client.get("/api/v1/transposable/query_l1intact_profile",
                    params={"uid": "L1_A", "AtlasCellType": "DOES_NOT_EXIST"})
-    assert r.status_code == 404
+    assert r.status_code == 400
+    assert "Valid values" in r.json()["detail"]
 
 
 def test_pixel_neighborhood_serializes_200(client, monkeypatch):

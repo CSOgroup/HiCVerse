@@ -114,30 +114,37 @@ from core.embargo import EmbargoError, embargo_handler  # noqa: E402
 app.add_exception_handler(EmbargoError, embargo_handler)
 
 app.middleware("http")(reject_retired_params)
+
+# Every router that selects samples by metadata refuses query parameters its endpoints do not
+# declare (core/strict_query.py): a misspelt or unsupported filter is a 400, not a silent
+# whole-atlas answer. Retired names above get their specific message first.
+from fastapi import Depends  # noqa: E402
+from core.strict_query import reject_unknown_query_params  # noqa: E402
+STRICT_QUERY = [Depends(reject_unknown_query_params)]
 app.middleware("http")(access_log_middleware)
 
 # Metadata, bin tables, and file downloads
-app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"])
-app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"])
+app.include_router(metadata.router, prefix=f"{API_PREFIX}/metadata", tags=["metadata"], dependencies=STRICT_QUERY)
+app.include_router(files.router, prefix=f"{API_PREFIX}/files", tags=["files"], dependencies=STRICT_QUERY)
 app.include_router(bin_tables.router, prefix=f"{API_PREFIX}/bins", tags=["bins"])
 # Reference annotations (genes/cytobands) — shipped as assets, replaces the
 # browser's former runtime calls to api.genome.ucsc.edu.
 app.include_router(annotations.router, prefix=f"{API_PREFIX}/annotations", tags=["annotations"])
 
 # Compartments 
-app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"])
-app.include_router(contacts.router, prefix=f"{API_PREFIX}/contacts", tags=["contacts"])
+app.include_router(compartments.router, prefix=f"{API_PREFIX}/compartments", tags=["compartments"], dependencies=STRICT_QUERY)
+app.include_router(contacts.router, prefix=f"{API_PREFIX}/contacts", tags=["contacts"], dependencies=STRICT_QUERY)
 
 # HiC endpoints
-app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"])
+app.include_router(exports.router, prefix=f"{API_PREFIX}/exports", tags=["exports"], dependencies=STRICT_QUERY)
 app.include_router(jobs.router, prefix=f"{API_PREFIX}/jobs", tags=["jobs"])
-app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"])
-app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"])
+app.include_router(promoters.router, prefix=f"{API_PREFIX}/promoters", tags=["promoters"], dependencies=STRICT_QUERY)
+app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["regions"], dependencies=STRICT_QUERY)
 # Pixel export — metadata-group selected, Parquet only. Two input modes: /region and
 # /loops (BEDPE). Sibling of chromosome export under /exports. The internal module is
 # still named `loops` for historical reasons.
-app.include_router(loops.router, prefix=f"{API_PREFIX}/exports/pixels", tags=["exports"])
-app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"])
+app.include_router(loops.router, prefix=f"{API_PREFIX}/exports/pixels", tags=["exports"], dependencies=STRICT_QUERY)
+app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"], dependencies=STRICT_QUERY)
 
 # Community sample submissions (SQLite-backed; curator-reviewed)
 app.include_router(submissions.router, prefix=f"{API_PREFIX}/submissions", tags=["submissions"])
