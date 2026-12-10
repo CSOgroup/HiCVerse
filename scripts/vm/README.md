@@ -86,3 +86,21 @@ wiped, and a worker's folder is removed when it exits. Flushes are logged to
 - lock file: two runs never overlap
 - files are written under a temp name and renamed, so open beddb handles are not disturbed
 - exit status is rclone's, so a failed sync shows as failed in `systemctl status`
+
+## 5. Job outputs on the data disk (`.env.prod`)
+
+Exports and interactive jobs write to `/data/jobs` in chromAPI and the Celery workers. By default that is
+`./data/jobs` in the checkout, on the same small disk as the code and `.env.prod`; a few large exports
+(a whole-chromosome export can be several GB; retention allows up to `JOBS_MAX_GB`, default 50) could fill it.
+Put the jobs on the data disk instead:
+
+```bash
+sudo mkdir -p /srv/hvdata/jobs
+sudo rsync -a ~/HiCVerse/data/jobs/ /srv/hvdata/jobs/      # keep finished exports downloadable
+echo 'HV_JOBS_HOST_DIR=/srv/hvdata/jobs' | sudo tee -a .env.prod
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring --env-file .env.prod \
+  up -d chromapi celery-worker celery-interactive
+# check: submit a small export, download it, and see the file under /srv/hvdata/jobs
+```
+Rollback: remove the `HV_JOBS_HOST_DIR` line and recreate the same services. Once all is well, the old
+`~/HiCVerse/data/jobs` can be deleted.
