@@ -13,13 +13,14 @@ is a re-harmonisation), and release 2's padding makes its shards smaller and mor
 - 36 files of ~180 MB against 16 of ~500 MB for chr22 at 10kbp. So "files touched" flatters
 release 2 and "bytes read" is the honest number.
 """
+import os
 import json, socket, sys, time
 from pathlib import Path
 
 import polars as pl
 
 ROOT = Path("/mnt/ndata/karol/hicVerse/data")
-BUCKET = "recn-fac-fbm-dbc-gciriell-hicverse"
+BUCKET = os.environ["S3HV_BUCKET"]          # the HiCVerse bucket (same variable as chromapi/config.py)
 PROXY = "http://127.0.0.1:18080"
 CTL = ("127.0.0.1", 18081)
 GROUP_SIZE = 50          # 10kbp

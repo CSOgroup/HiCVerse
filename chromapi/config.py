@@ -58,7 +58,7 @@ if USE_S3:
     CONTACTS_DB = os.environ.get("CONTACTS_DB") or f"s3://{S3HV_BUCKET}/contacts/pq_db_ice"
     # delta-rs reads S3 itself (not through Polars' options), with object_store keys.
     # object_store does not read ~/.aws profiles: given only AWS_PROFILE it falls back to the
-    # instance-metadata endpoint and times out (measured on scl-s3, 30 Nov). So the keys are
+    # instance-metadata endpoint and times out (measured on the UNIL S3 endpoint, 30 Nov). So the keys are
     # taken from the environment if set, otherwise resolved from the read-only profile once,
     # here, with boto3 (already a dependency). Never logged.
     def _contacts_s3_credentials() -> dict:

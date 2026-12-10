@@ -11,13 +11,14 @@ together) and once over n samples drawn at random from the whole cohort (the sca
 AtlasID-ordered assignment produces). Identical database, identical query, identical
 compression — the only variable is which shards the requested IDs live in.
 """
+import os
 import json, random, socket, time
 from pathlib import Path
 
 import polars as pl
 
 ROOT = Path("/mnt/ndata/karol/hicVerse/data")
-BUCKET = "recn-fac-fbm-dbc-gciriell-hicverse"
+BUCKET = os.environ["S3HV_BUCKET"]          # the HiCVerse bucket (same variable as chromapi/config.py)
 CTL = ("127.0.0.1", 18081)
 GROUP_SIZE, RES, CHROM = 50, "10kbp", "chr22"
 BIN_MIN, BIN_MAX = 284000, 284199

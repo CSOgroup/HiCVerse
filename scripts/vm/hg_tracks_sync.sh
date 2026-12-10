@@ -14,7 +14,9 @@
 # Config:  /etc/hicverse/s3-ro.env (or $HG_SYNC_ENV), mode 600, with
 #            AWS_ACCESS_KEY_ID=...        # hicverse-r, read-only
 #            AWS_SECRET_ACCESS_KEY=...
-#          optional: S3_ENDPOINT, S3_BUCKET, HG_MEDIA_DIR
+#            S3_ENDPOINT=...              # the S3 endpoint URL
+#            S3_BUCKET=...                # the HiCVerse bucket
+#          optional: HG_MEDIA_DIR
 # Needs:   rclone (sudo dnf install -y rclone, from EPEL; or the static binary from rclone.org)
 #
 # Safe to run repeatedly (systemd timer): copies only changed files, holds a lock so two runs
@@ -26,8 +28,9 @@ ENV_FILE=${HG_SYNC_ENV:-/etc/hicverse/s3-ro.env}
 [[ -r "$ENV_FILE" ]] || { echo "error: cannot read $ENV_FILE (read-only S3 key)" >&2; exit 1; }
 set -a; . "$ENV_FILE"; set +a
 
-S3_ENDPOINT=${S3_ENDPOINT:-http://scl-s3.unil.ch}
-S3_BUCKET=${S3_BUCKET:-recn-fac-fbm-dbc-gciriell-hicverse}
+S3_ENDPOINT=${S3_ENDPOINT:-${S3HV_ENDPOINT:-}}
+S3_BUCKET=${S3_BUCKET:-${S3HV_BUCKET:-}}
+[[ -n "$S3_ENDPOINT" && -n "$S3_BUCKET" ]] || { echo "error: set S3_ENDPOINT and S3_BUCKET in $ENV_FILE" >&2; exit 1; }
 HG_MEDIA_DIR=${HG_MEDIA_DIR:-/srv/hvdata/hg_media}
 MAX_DELETE=${MAX_DELETE:-50}
 DRY=()
