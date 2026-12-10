@@ -150,6 +150,23 @@ body {
   overflow-x: hidden;
 }
 
+/* ── HiGlass context menu ───────────────────────────────────────────────
+   HiGlass mounts its right-click menu in a div.hg-popup appended straight to
+   <body>, outside every Angular component, and paints it light (#fffffff2)
+   with no text colour of its own: its items inherit whatever <body> has.
+   Nothing here sets one, so <body> carries the initial colour, CanvasText,
+   which the browser resolves on <html>; the :root rule above makes <html>
+   color-scheme: dark in both themes (body.theme-day only switches <body>), so
+   that is near-white, and the menu came out white-on-white in day and night.
+   HiGlass stays light in both site themes (see buildViewconf in
+   higlass-viewer.ts), so its menu does too: dark text, as HiGlass intends.
+   Its hashed classes still win where they set a colour (blue hover with
+   white text, and the dark-theme variant), being on the elements themselves. */
+.hg-popup {
+  color-scheme: light;
+  color: #222;
+}
+
 /* ── Loading skeletons ───────────────────────────────────────────────────
    Global so every page can use the same placeholder while data loads.      */
 .skeleton {
