@@ -139,8 +139,9 @@ short row is written without complaint.
 The current release's contacts are one **Delta Lake table** (`CONTACTS_DB`; deployed at
 `s3://<bucket>/contacts/pq_db_ice`), read through delta-rs. It replaced the earlier
 KR shard tree (`{PQ_DB}/{resolution}/{chrom}/group_NNN.parquet`, columns `RawCount`,
-`BalancedCount`, `KR_OE`). That tree is **not current**: it is a legacy backup kept on object
-storage (`hot/db_parquet_v2`) until its deletion is signed off; nothing reads it.
+`BalancedCount`, `KR_OE`). That KR-era Parquet store (`hot/db_parquet_v2`) is **retired**: it is no
+longer on object storage and is kept on local disk only as a rollback copy from the Delta cutover
+(3 Dec 2026); nothing reads it.
 
 **Normalisation: ICE.** `balanced` is the iteratively corrected (ICE, cis) value from the
 `.mcool`, and `oe` is observed / expected computed by cooltools on that ICE matrix. The
