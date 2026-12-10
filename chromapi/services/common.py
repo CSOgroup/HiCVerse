@@ -12,6 +12,49 @@ from state import state
 # Same cap as a pixel query: the whole atlas by default (config.MAX_PIXEL_QUERY_SIZE).
 MAX_GROUP_SAMPLES = MAX_PIXEL_QUERY_SIZE
 
+# Metadata columns a cohort can be selected by (exact match). Assay is offered by
+# /metadata/filter; the group endpoints use the others.
+FILTER_COLUMNS = ("AtlasCellLineage", "AtlasCellType", "AtlasTissue", "DiseaseType",
+                  "CancerType", "AtlasSampleType", "Assay")
+# column -> (the table it was computed from, its values). Checked by identity, so a reloaded
+# table (new release, test fixture) is never answered from the previous one's vocabulary.
+_VOCAB: dict[str, tuple[Any, frozenset[str]]] = {}
+_MAX_LISTED = 60
+
+
+def filter_vocabulary(column: str) -> frozenset[str]:
+    """The values a metadata column takes in the loaded table (cached per table object)."""
+    df = state.M_main
+    if df is None or column not in df.columns:
+        return frozenset()
+    cached = _VOCAB.get(column)
+    if cached is None or cached[0] is not df:
+        vocab = frozenset(str(v) for v in df[column].drop_nulls().unique().to_list() if str(v) != "")
+        _VOCAB[column] = (df, vocab)
+        return vocab
+    return cached[1]
+
+
+def check_filter_value(column: str, value: str) -> None:
+    """400 for a value the column never takes, listing the valid ones.
+
+    An unknown value used to return an empty cohort (or a 404 further down) that looks
+    like "no data" rather than "typo". The vocabulary is the loaded table itself, so the
+    check costs a set lookup.
+    """
+    vocab = filter_vocabulary(column)
+    if not vocab or value in vocab:
+        return
+    near = sorted(v for v in vocab if v.lower() == value.lower())
+    hint = f" Did you mean {near[0]!r}? Values are case-sensitive." if near else ""
+    listed = sorted(vocab)
+    more = f", … ({len(listed) - _MAX_LISTED} more)" if len(listed) > _MAX_LISTED else ""
+    raise HTTPException(
+        400,
+        f"Unknown value {value!r} for {column}.{hint} Valid values: "
+        f"{', '.join(listed[:_MAX_LISTED])}{more}.",
+    )
+
 
 def filter_group_samples(
     AtlasCellLineage: str | None = None,
@@ -48,6 +91,12 @@ def filter_group_samples(
         raise HTTPException(500, "Metadata is not loaded")
 
     df = state.M_main
+
+    for column, value in (("AtlasSampleType", AtlasSampleType), ("AtlasCellLineage", AtlasCellLineage),
+                          ("AtlasCellType", AtlasCellType), ("DiseaseType", DiseaseType),
+                          ("CancerType", CancerType), ("AtlasTissue", AtlasTissue)):
+        if value:
+            check_filter_value(column, value)
 
     if AtlasSampleType:
         df = df.filter(pl.col("AtlasSampleType") == AtlasSampleType)

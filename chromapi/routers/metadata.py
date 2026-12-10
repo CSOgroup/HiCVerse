@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from core.cache import cached_json, make_key
 from core.http_cache import json_with_etag
 from core.limits import light_semaphore, run_guarded
 from services import metadata as meta
+from services.common import check_filter_value
 
 router = APIRouter(tags=["metadata"])
 
@@ -43,18 +44,44 @@ async def list_maps(request: Request):
     "/filter",
     summary="Filter Hi-C maps by metadata fields",
     description=(
-        "Return the subset of samples matching the provided metadata filters. "
-        "All parameters are optional; omitting a parameter returns all values for that field. "
-        "Filters are applied as case-insensitive substring matches."
+        "Return the samples matching the given metadata filters (all optional; none returns every sample). "
+        "Column-name filters — AtlasCellLineage, AtlasCellType, AtlasTissue, DiseaseType, CancerType, "
+        "AtlasSampleType, Assay — match exactly, the same names and semantics as every other cohort "
+        "endpoint; an unknown value answers 400 with the valid values. The short names cell_type, tissue, "
+        "assay and disease are kept for compatibility: case-insensitive substring matches on AtlasCellType, "
+        "AtlasTissue, Assay and DiseaseType. Giving a short name and its column name with different values "
+        "is a 400. min_cis_contacts applies the usual cis-depth floor. Unknown query parameters answer 400."
     ),
 )
 async def filter_maps(
-    cell_type: str | None = Query(None),
-    tissue: str | None = Query(None),
-    assay: str | None = Query(None),
-    disease: str | None = Query(None),
+    AtlasCellLineage: str | None = Query(None, description="Exact match, e.g. Lymphoid."),
+    AtlasCellType: str | None = Query(None, description="Exact match, e.g. B-cell."),
+    AtlasTissue: str | None = Query(None, description="Exact match, e.g. Blood."),
+    DiseaseType: str | None = Query(None, description="Exact match, e.g. Healthy."),
+    CancerType: str | None = Query(None, description="Exact match."),
+    AtlasSampleType: str | None = Query(None, description="Exact match, e.g. Cell line."),
+    Assay: str | None = Query(None, description="Exact match, e.g. insituHi-C."),
+    min_cis_contacts: float | None = Query(None, ge=0, description="Cis-depth floor; omit or 0 to disable."),
+    cell_type: str | None = Query(None, description="Compatibility alias: case-insensitive substring of AtlasCellType."),
+    tissue: str | None = Query(None, description="Compatibility alias: case-insensitive substring of AtlasTissue."),
+    assay: str | None = Query(None, description="Compatibility alias: case-insensitive substring of Assay."),
+    disease: str | None = Query(None, description="Compatibility alias: case-insensitive substring of DiseaseType."),
 ):
-    params = {"cell_type": cell_type, "tissue": tissue, "assay": assay, "disease": disease}
+    exact = {"AtlasCellLineage": AtlasCellLineage, "AtlasCellType": AtlasCellType, "AtlasTissue": AtlasTissue,
+             "DiseaseType": DiseaseType, "CancerType": CancerType, "AtlasSampleType": AtlasSampleType,
+             "Assay": Assay}
+    for alias, column, value in (("cell_type", "AtlasCellType", cell_type), ("tissue", "AtlasTissue", tissue),
+                                 ("assay", "Assay", assay), ("disease", "DiseaseType", disease)):
+        full = exact[column]
+        if value and full and value.lower() != full.lower():
+            raise HTTPException(400, f"Conflicting filters: {alias}={value!r} and {column}={full!r}. "
+                                     f"Use one of them ({column} matches exactly; {alias} is a substring alias).")
+    for column, value in exact.items():
+        if value:
+            check_filter_value(column, value)
+
+    params = {"cell_type": cell_type, "tissue": tissue, "assay": assay, "disease": disease,
+              "exact": exact, "min_cis_contacts": min_cis_contacts}
 
     async def _compute():
         return await run_guarded(
@@ -64,6 +91,8 @@ async def filter_maps(
             tissue,
             assay,
             disease,
+            exact,
+            min_cis_contacts,
         )
 
     result = await cached_json(make_key("metadata_filter", {**params, **_embargo_key()}), _compute, ttl=METADATA_TTL)

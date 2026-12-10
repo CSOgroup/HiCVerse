@@ -62,8 +62,18 @@ def filter_maps_service(
     tissue: str | None = None,
     assay: str | None = None,
     disease: str | None = None,
+    exact: dict[str, str | None] | None = None,
+    min_cis_contacts: float | None = None,
 ) -> list[dict]:
+    """Samples matching the filters.
 
+    The short names (cell_type, tissue, assay, disease) keep their original meaning:
+    case-insensitive substring matches on AtlasCellType, AtlasTissue, Assay, DiseaseType.
+    `exact` holds column-name filters ({"AtlasCellLineage": "Lymphoid", ...}), matched
+    exactly, like every other cohort endpoint (services/common.filter_group_samples);
+    values are validated there before this runs. `min_cis_contacts` is the same depth
+    floor the group endpoints apply.
+    """
     df = get_maps_df()
 
     for column, needle in (
@@ -74,5 +84,12 @@ def filter_maps_service(
     ):
         if needle:
             df = df.filter(_icontains(column, needle))
+
+    for column, value in (exact or {}).items():
+        if value and column in df.columns:
+            df = df.filter(pl.col(column) == value)
+
+    if min_cis_contacts is not None and min_cis_contacts > 0 and "total_cis_contacts" in df.columns:
+        df = df.filter(pl.col("total_cis_contacts") >= min_cis_contacts)
 
     return df.to_dicts()
