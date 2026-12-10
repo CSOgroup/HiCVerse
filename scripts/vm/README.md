@@ -1,16 +1,16 @@
 # VM: HiGlass data from S3
 
 The VM reads everything from the HiCVerse S3 bucket with the **read-only** key (`hicverse-r`);
-nothing on the VM mounts neutrino or the NAS for these files.
+nothing on the VM mounts the compute server or the NAS for these files.
 
 | files | how the VM gets them |
 |---|---|
 | `.mcool` maps (1.4 TB) | streamed by hgapi from `samples/maps/mcool/` (`tilesets/s3_cooler.py`, `HG_MCOOL_FROM_S3=yes`) |
 | beddb tracks (2.2 GB, SQLite) | copied to local disk by `hg_tracks_sync.sh` (nightly timer) |
 | HiGlass registry (`db.sqlite3`) | local (`HG_STATE_DIR`), unchanged |
-| release-1 `uploads/` tilesets | still from `HG_DATA_DIR` (NAS) until decided |
+| legacy-cohort `uploads/` tilesets | not served: the VM's HiGlass serves the current release only (local `HG_DATA_DIR`, no NAS) |
 
-Prerequisite: the data disk mounted at `/srv/hvdata` (see `data/notes/vm_tmp_instructions.org`).
+Prerequisite: the VM's data disk mounted at `/srv/hvdata`.
 
 ## 1. Read-only key, once
 
@@ -35,8 +35,8 @@ mkdir -p /srv/hvdata/hg_media /srv/hvdata/hg_s3_cache
 /opt/hicverse/hg_tracks_sync.sh                # ~10 s: 1,040 beddb -> /srv/hvdata/hg_media/beddb
 ```
 
-Tested on neutrino (2026-12-02): 1,040 files in 7 s, a second run copies nothing, files
-identical to the NAS copies served today, and the read-only key cannot write (403).
+Tested (2026-12-02): 1,040 files in 7 s, a second run copies nothing, files identical to the
+previously served copies, and the read-only key cannot write (403).
 
 ## 3. Nightly timer
 
@@ -57,15 +57,15 @@ Run it on demand after a release: `sudo systemctl start hicverse-hg-tracks-sync.
 ```bash
 # already there for chromAPI (reused by HiGlass):
 #   S3HV_BUCKET, S3HV_ENDPOINT, AWS_HV_PROFILE_R=hicverse-r, AWS_PROFILE_DIR (read-only profile)
-MCOOL_PREFIX=samples/maps/mcool/        # downloads AND HiGlass; only after the copy email
-HG_MCOOL_FROM_S3=yes                    # HiGlass's own switch; only after the copy email
+MCOOL_PREFIX=samples/maps/mcool/        # downloads AND HiGlass
+HG_MCOOL_FROM_S3=yes                    # HiGlass's own switch
 HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb   # only after hg_tracks_sync.sh has run once
 HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
 HG_S3_CACHE_MAX_GB=20                   # per worker; total cache <= WORKERS x 20 GB (default 4 x 20)
 
 # production uses BOTH compose files: the prod file holds the HTTPS routes, TLS and middlewares.
 # Without it the recreated container loses its public route (and /api, /hg answer with the page HTML).
-sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d --build higlass-api
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring --env-file .env.prod up -d --build higlass-api
 ```
 
 SELinux (Rocky): if hgapi gets "permission denied" on these folders, label them once:

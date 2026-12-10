@@ -1,4 +1,4 @@
-#+TITLE: HiGlass (hicVerse Integration)
+#+TITLE: hgapi: the HiGlass tile server of HiCVerse
 #+AUTHOR: Karol Piera
 #+OPTIONS: toc:2 num:nil
 
@@ -7,58 +7,56 @@
 Derived from [[https://github.com/higlass/higlass-server][higlass-server]] (MIT License,
 Copyright (c) 2016 the President and Fellows of Harvard College); see [[file:LICENSE][LICENSE]].
 
-This directory contains the HiGlass integration used in *hicVerse* for interactive visualization of Hi-C data.
+=hgapi/= is the tile API behind the map views of HiCVerse: a trimmed copy of higlass-server
+(Django REST, clodius tiles), built by this repository's =Dockerfile= and run as the
+=higlass-api= service in =docker-compose.yml=. The web app embeds the HiGlass viewer and reads
+tiles from it under =/hg= (Traefik route). It shares no code path with chromAPI or the contact
+database: a map can be viewed at any zoom even where no query reads.
 
-HiGlass is not implemented directly in this repository but is run using the official Docker image:
+* What it serves
 
-#+BEGIN_SRC yaml
-image: higlass/higlass-docker
-#+END_SRC
+- *Contact maps (.mcool).* With =HG_MCOOL_FROM_S3=yes=, a registered datafile =mcool/<AtlasID>.mcool=
+  is read straight from the HiCVerse bucket on S3 by =tilesets/s3_cooler.py= (fsspec with an
+  on-disk block cache per gunicorn worker; no FUSE mount). Otherwise tiles come from the local
+  =/data/media= folder, as in stock higlass-server.
+- *CALDER subcompartment tracks (.beddb).* SQLite files, so they must be local: they are copied
+  from S3 to the VM's disk by =scripts/vm/hg_tracks_sync.sh= (systemd timer) and mounted at
+  =/data/media/beddb=.
+- *Tileset registry.* Django's SQLite database (tileset uids, datafile names) lives on the small
+  writable =/state= volume.
 
-* Directory Structure
+* Layout
 
 #+BEGIN_SRC text
-higlass/
-  scripts/    Helper scripts for ingestion and integration with hicVerse
-  prod_db/    HiGlass production data (ingested datasets and tilesets)
+hgapi/
+  Dockerfile, entrypoint.sh, gunicorn_conf.py   image and process setup (gunicorn workers)
+  requirements-slim.txt                         Python dependencies
+  higlass_server/                               Django project (settings, urls)
+  tilesets/                                     tileset models, views, tile generation;
+                                                s3_cooler.py = .mcool from S3
+  fragments/                                    fragment endpoints from higlass-server
+  manage.py
 #+END_SRC
 
-* Components
+* Volumes and settings (docker-compose.yml)
 
-** scripts/
+| Mount / variable        | Purpose                                                              |
+|-------------------------+----------------------------------------------------------------------|
+| =/data= (read-only)     | tile datafiles (=media/=); =HG_DATA_DIR=                              |
+| =/state= (read-write)   | =db.sqlite3= and logs; must be local disk; =HG_STATE_DIR=             |
+| =/cache=                | S3 block cache, one folder per worker; =HG_S3_CACHE_HOST_DIR=         |
+| =/data/media/beddb=     | beddb tracks synced from S3; =HG_BEDDB_HOST_DIR=                      |
+| =HG_MCOOL_FROM_S3=      | =yes= to read .mcool from S3 (default =no=)                           |
+| =HG_SECRET_KEY=, =HG_ALLOWED_HOSTS=, =HG_CORS_ALLOWED_ORIGINS= | Django security settings |
+| =HG_BASEPATH=           | URL prefix (default =/hg=)                                           |
 
-Contains utility scripts for interaction with higlass (file digestion)
+The admin and metrics routes are not exposed publicly (see the Traefik router in
+=docker-compose.yml=); uploads are off by default.
 
-** prod_db/
+* Running
 
-This directory represents the HiGlass data backend:
-
-- Stores ingested Hi-C files and tilesets
-- Used by the HiGlass Docker container at runtime
-- Intended for *production use*
-
-* Usage
-
-HiGlass is launched via Docker (see =docker-compose.yml=):
+Part of the full stack; see the top-level =README.org=. On its own:
 
 #+BEGIN_SRC bash
-docker compose up higlass
+docker compose --env-file .env.dev up -d --build higlass-api
 #+END_SRC
-
-Once running, HiGlass is available at:
-
-#+BEGIN_SRC text
-http://localhost:<HIGLASS_PORT>/app
-#+END_SRC
-
-* Notes
-
-- HiGlass uses its own internal database structure inside =/data=
-- Large data files in =prod_db/= should *not* be tracked in Git
-- This setup is intended for production deployment, not lightweight local testing
-- Interaction with hicVerse is handled via pre-generated view configurations and ingestion scripts
-
-* Integration with hicVerse
-
-HiGlass serves as the visualization layer that can opened from the browser. 
-

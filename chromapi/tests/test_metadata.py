@@ -5,7 +5,7 @@ the master table — and until now none of them had cover. They are also fully
 exercisable from the synthetic `state.M_main` in conftest, with no parquet or CSV
 on disk, which is why they come first.
 
-CI runs pytest with CACHE_ENABLED=false (.github/workflows/ci.yml), so these
+CI runs pytest with CACHE_ENABLED=false (.github/workflows/ci-chromapi.yml), so these
 exercise the cache-disabled path: `cached_json` must be transparent when Redis is
 out of the picture. That is the fail-open guarantee core/cache.py promises.
 """

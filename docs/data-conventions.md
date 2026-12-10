@@ -21,12 +21,12 @@ accession-named originals rather than copies or renames.
 
 **ChromAPI_ID** is an integer alias of AtlasID. It exists because it is compact
 enough to be a column in every contact row and because it orders the contact table
-(§3). Release 1 assigned it densely in AtlasID order; release 2 assigns it in blocks
+(§3). The legacy cohort assigned it densely in AtlasID order; the current release assigns it in blocks
 by lineage so a cohort's rows sit together, which leaves gaps (0–4400 for 1040
 samples).
 
 Its one authority is `lookup_tables/AtlasID_to_chromAPI.json`. It is **not**
-metadata and appears in no metadata file: release 2's master carried a copy that
+metadata and appears in no metadata file: the current release's master once carried a copy that
 disagreed with the map for all 1040 samples, and because the two numberings
 overlapped in range the metadata join matched the wrong row instead of failing —
 samples came back under other samples' names. chromapi derives the column from the
@@ -44,7 +44,7 @@ contact table are regenerated together.
 <Source_ID>_<SampleName>_<SampleType>_<AssayType>_<Genome>_<HealthStatus>
 ```
 
-Release-1 map filenames use a shortened form:
+Legacy-cohort map filenames use a shortened form:
 
 ```
 <SourceAccession>_<Sample>_<SampleType>_<HealthStatus>.<hic|mcool>
@@ -61,9 +61,12 @@ Chromosome naming is unified to `chr1`…`chr22`, `chrX`, `chrY`.
 **Resolutions:** `10kbp`, `50kbp`, `100kbp` throughout — except Calder
 subcompartments, which exist only at `10kbp` and `50kbp` (§4).
 
-**Releases:** release 1 is the frozen first cohort (794 samples); release 2 is the
-current expansion (1042 samples in the curation table, 285 of them new). The two
-trees are kept strictly disjoint — a file belongs to exactly one release.
+**Releases.** The *legacy cohort* (794 samples, KR-normalised, served by the platform's earlier
+version; folder `release1/`) is frozen. The *current release* (1,040 samples, ICE + cooltools O/E;
+folder and table tag `r2.0`) is the one described in the HiCVerse paper, where it is called the
+**first release**: in text written for users, say "first release", never "release 2" or "r2.0".
+`r2.0`/`release2` stay as literal folder and file names. The two trees are kept strictly disjoint —
+a file belongs to exactly one of them.
 
 ---
 
@@ -123,7 +126,7 @@ warns and continues), `updates.json` (feed renders empty), and the curation sink
   `chrom_ref_qc`, `calder_qc`, `clusters`, `Resolutions_MCOOL`,
   `Normalizations_MCOOL`
 
-The release-2 curation table carries the curation and provenance blocks (27
+The current release's curation table carries the curation and provenance blocks (27
 columns); the QC block is added by the release build. That column list is a
 *positional* row layout — `models/submission.CURATION_COLUMNS` must match the
 file's header exactly, because approved submissions are appended by position and a
@@ -133,11 +136,12 @@ short row is written without complaint.
 
 ## 3. The contact table
 
-Release 2 contacts are one **Delta Lake table** (`CONTACTS_DB`; deployed at
-`s3://<bucket>/contacts/pq_db_ice`), read through delta-rs. It replaced the release-1/2
+The current release's contacts are one **Delta Lake table** (`CONTACTS_DB`; deployed at
+`s3://<bucket>/contacts/pq_db_ice`), read through delta-rs. It replaced the earlier
 KR shard tree (`{PQ_DB}/{resolution}/{chrom}/group_NNN.parquet`, columns `RawCount`,
-`BalancedCount`, `KR_OE`), which stays on object storage (`hot/db_parquet_v2`) until it
-is retired explicitly.
+`BalancedCount`, `KR_OE`). That KR-era Parquet store (`hot/db_parquet_v2`) is **retired**: it is no
+longer on object storage and is kept on local disk only as a rollback copy from the Delta cutover
+(3 Dec 2026); nothing reads it.
 
 **Normalisation: ICE.** `balanced` is the iteratively corrected (ICE, cis) value from the
 `.mcool`, and `oe` is observed / expected computed by cooltools on that ICE matrix. The
@@ -184,7 +188,7 @@ resolution as `Literal["10kbp","50kbp"]` rather than using the three-way
 `SUPPORTED_RESOLUTIONS`. A missing file is not an error: the fetch helpers in
 `services/subcomp.py` return an empty frame and the router answers 404.
 
-Release 2's per-sample Calder output was repacked into this flat layout
+The current release's per-sample Calder output was repacked into this flat layout
 (`releases/r2.0/compartments/calder/parquet_db`), which is what the API reads.
 
 ---

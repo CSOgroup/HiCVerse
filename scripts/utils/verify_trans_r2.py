@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import os
 import random
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 R1_TRANS = REPO / "data/release1/trans_contact"
 MCOOL    = REPO / "data/release2/maps/master_mcool"
 MASTER   = REPO / "data/release2/metadata/master/MasterTable_full_metadata.csv"
-HICTK    = Path("/mnt/ndata/karol/micromamba/envs/hictk/bin/hictk")
+HICTK    = Path(os.environ.get("HICTK") or shutil.which("hictk") or "hictk")   # hictk binary: $HICTK or PATH
 CANON    = {f"chr{i}" for i in range(1, 23)} | {"chrX", "chrY"}
 
 

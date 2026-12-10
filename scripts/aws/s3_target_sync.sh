@@ -11,7 +11,7 @@ usage() {
     echo "Remote path means path inside the bucket, e.g. hot/db_parquet/10kbp"
     echo
     echo "Example:"
-    echo "  $0 -t /mnt/ndata/karol/atlas_hic_public/main_collection/mcool -s hot/db_parquet/10kbp"
+    echo "  $0 -t /path/to/local/dir -s <prefix/in/bucket>"
 }
 
 S3_PREFIX=""

@@ -22,19 +22,22 @@ reprocessed to one genome build (hg38) under a single metadata schema. Live at
 - One genome build (hg38) and one chromosome naming scheme.
 - The query database covers *chr1–22 and chrX*; chrY and chrM stay in the
   =.mcool=/=.hic= files but are excluded from the derived stores.
-- Every sample as =.mcool= and =.hic= for visualization and download, and as sharded
-  *Parquet* for cohort-scale queries.
+- Every sample as =.mcool= for visualization and download (with =.hic= linked from 4DN and
+  ENCODE where they host it), CALDER subcompartments as BED, and its contacts as rows of one
+  *Delta Lake* table for cohort-scale queries.
 
 ** chromAPI (query engine)
-- FastAPI backend with Polars over Parquet, read from S3 or local disk.
-- Contacts are sharded by sample group and chromosome, so a query loads only the shards
-  it needs.
+- FastAPI backend with Polars and delta-rs over one Delta Lake table (Parquet files on S3 or local
+  disk).
+- The table is partitioned by resolution, chromosome and lineage and sorted by sample group and
+  distance inside each file, so a cohort query reads only the files and row groups it needs.
 - Queries: genomic regions, group comparisons (A vs B), promoter-centric contact
-  profiles, loop annotation, compartment rank profiles, metadata filtering.
+  profiles, loop annotation, compartment rank profiles, contact decay P(s) per sample or group,
+  metadata filtering.
 - Exports: pixels, regions and whole chromosomes as Parquet, with chromosome coordinates;
   downloads of the original =.mcool= files.
 - Guarded for a shared deployment: concurrency limits with a short wait queue,
-  per-client rate limiting, and API keys for heavy exports.
+  per-client rate limiting, response caching, and optional API keys for heavy exports.
 
 ** Web platform
 - Angular frontend: *Collection* (browse and filter the atlas), *Visualize* (region,
@@ -49,11 +52,12 @@ reprocessed to one genome build (hg38) under a single metadata schema. Live at
 
 | Representation       | Used for                                    |
 |----------------------+---------------------------------------------|
-| =.mcool= / =.hic=    | visualization (HiGlass, IGV) and download   |
-| Parquet (sharded)    | cohort-scale analytical queries (chromAPI)  |
+| =.mcool=             | map viewing (HiGlass) and download          |
+| Delta Lake table     | cohort-scale analytical queries (chromAPI)  |
+| CALDER Parquet / BED | subcompartment ranks (queries, IGV view)    |
 | master metadata CSV  | sample annotation, filtering, grouping      |
 
-Sample identifiers, the metadata layout, contact sharding and where the backend reads
+Sample identifiers, the metadata layout, the contact table and where the backend reads
 from are described in [[file:docs/data-conventions.md][docs/data-conventions.md]].
 
 ---
@@ -68,6 +72,7 @@ Docker Compose behind Traefik:
 | =frontend=      | compiled Angular SPA (nginx)                               |
 | =chromapi=      | FastAPI query engine                                       |
 | =celery-worker= | asynchronous export jobs                                   |
+| =celery-interactive= | interactive query jobs                                |
 | =redis=         | Celery broker                                              |
 | =redis-cache=   | response cache and rate-limit counters                     |
 | =higlass-api=   | HiGlass tile server                                        |
@@ -128,6 +133,15 @@ scalable and reproducible exploration of chromatin architecture.
 * Citation
 
 See [[file:CITATION.cff][CITATION.cff]] (GitHub shows it as "Cite this repository").
+
+---
+
+* Data sources & licences
+
+Hi-C maps are reprocessed from public data: NCBI GEO, the ENCODE portal and the 4D Nucleome Data
+Portal (each map links to its original record). Gene, promoter and cytoband annotations in
+=chromapi/assets/hg38/= come from NCBI RefSeq (via UCSC) and UCSC; =hg38.chrom.sizes= from UCSC.
+Please cite the original studies alongside HiCVerse when you use their maps.
 
 ---
 
