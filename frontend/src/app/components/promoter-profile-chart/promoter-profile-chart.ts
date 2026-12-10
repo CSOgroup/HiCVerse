@@ -16,7 +16,8 @@ import { ThemeService } from '../../services/theme.service';
 
 type ProfilePoint = {
   relative_bin: number;
-  log2_median_oe: number;
+  /** null where no group sample contacts the bin (median O/E 0, log2 undefined): drawn as a gap. */
+  log2_median_oe: number | null;
   n_samples: number;
   n_contacts: number;
   target_start: number;
@@ -98,10 +99,11 @@ export class PromoterProfileChartComponent implements OnChanges {
         nSamples: profile.nSamples ?? 0,
         color: color(String(index)),
         data: (profile.result?.data ?? [])
-          .filter((d: any) => d.log2_median_oe !== null && d.relative_bin !== null)
+          .filter((d: any) => d.relative_bin !== null)
           .map((d: any) => ({
             relative_bin: Number(d.relative_bin),
-            log2_median_oe: Number(d.log2_median_oe),
+            log2_median_oe: d.log2_median_oe === null || d.log2_median_oe === undefined
+              ? null : Number(d.log2_median_oe),
             n_samples: Number(d.n_samples),
             n_contacts: Number(d.n_contacts),
             target_start: Number(d.target_start),
@@ -109,11 +111,12 @@ export class PromoterProfileChartComponent implements OnChanges {
           }))
           .sort((a: ProfilePoint, b: ProfilePoint) => a.relative_bin - b.relative_bin),
       }))
-      .filter(s => s.data.length > 0);
+      .filter(s => s.data.some((d: ProfilePoint) => d.log2_median_oe !== null));
 
     if (!this.profileSeries.length) return;
 
     const allPoints = this.profileSeries.flatMap(s => s.data);
+    const valued = allPoints.filter(d => d.log2_median_oe !== null) as (ProfilePoint & { log2_median_oe: number })[];
     const width = el.clientWidth || 900;
     const height = 420;
     const margin = { top: 35, right: 80, bottom: 60, left: 75 };
@@ -128,8 +131,8 @@ export class PromoterProfileChartComponent implements OnChanges {
       .nice()
       .range([margin.left, width - margin.right]);
 
-    const yMin = min(allPoints, d => d.log2_median_oe) ?? -1;
-    const yMax = max(allPoints, d => d.log2_median_oe) ?? 1;
+    const yMin = min(valued, d => d.log2_median_oe) ?? -1;
+    const yMax = max(valued, d => d.log2_median_oe) ?? 1;
 
     this.yScale = scaleLinear()
       .domain([yMin, yMax])
@@ -186,8 +189,10 @@ export class PromoterProfileChartComponent implements OnChanges {
     // Lines + dots
     this.profileSeries.forEach((series, index) => {
       const line = d3Line<ProfilePoint>()
+        .defined(d => d.log2_median_oe !== null)          // no contacts in the group: a gap, not O/E = 1
         .x(d => x(d.relative_bin))
-        .y(d => this.yScale(d.log2_median_oe));
+        .y(d => this.yScale(d.log2_median_oe as number));
+      const points = series.data.filter(d => d.log2_median_oe !== null) as (ProfilePoint & { log2_median_oe: number })[];
 
       svg.append('path')
         .datum(series.data)
@@ -197,7 +202,7 @@ export class PromoterProfileChartComponent implements OnChanges {
         .attr('d', line);
 
       svg.selectAll(`circle.profile-${index}`)
-        .data(series.data)
+        .data(points)
         .join('circle')
         .attr('class', `profile-dot profile-${index}`)
         .attr('cx', d => x(d.relative_bin))
@@ -261,7 +266,7 @@ export class PromoterProfileChartComponent implements OnChanges {
       threshLabel.attr('y', clamped + 4).text(`▶ ${this.threshold.toFixed(2)}`);
       dragHandle.attr('y', clamped - 8);
       svg.selectAll<SVGCircleElement, ProfilePoint>('.profile-dot')
-        .attr('opacity', d => d.log2_median_oe >= this.threshold ? 1 : 0.2);
+        .attr('opacity', d => d.log2_median_oe !== null && d.log2_median_oe >= this.threshold ? 1 : 0.2);
       this.emitSelected();
     };
 
@@ -277,7 +282,8 @@ export class PromoterProfileChartComponent implements OnChanges {
     const selected: ConstellationPoint[] = [];
     this.profileSeries.forEach(series => {
       series.data
-        .filter(d => d.log2_median_oe >= this.threshold)
+        .filter((d): d is ProfilePoint & { log2_median_oe: number } =>
+          d.log2_median_oe !== null && d.log2_median_oe >= this.threshold)
         .forEach(d => selected.push({ ...d, seriesLabel: series.label, seriesColor: series.color }));
     });
     this.selectedBinsChange.emit(selected);
