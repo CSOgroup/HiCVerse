@@ -40,10 +40,15 @@ export function universeRows(data: any[], grouping: UniverseGrouping): UniverseR
     .map(r => ({ ...base(r), group: String(r.AtlasCellLineage), groupLabel: String(r.AtlasCellLineage) }));
 }
 
-/** Group order around the orbit: clusters by number, lineages largest first (then by name). */
+/** Group order around the orbit: clusters by number; lineages interleaved largest, smallest,
+ *  second largest, … so the two big lineages are not drawn side by side on top of each other. */
 export function orderGroups<T>(groups: [string, T[]][], grouping: UniverseGrouping): [string, T[]][] {
-  return [...groups].sort((a, b) =>
-    grouping === 'clusters'
-      ? Number(a[0]) - Number(b[0])
-      : b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  if (grouping === 'clusters') return [...groups].sort((a, b) => Number(a[0]) - Number(b[0]));
+  const bySize = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const out: [string, T[]][] = [];
+  for (let i = 0, j = bySize.length - 1; i <= j; i++, j--) {
+    out.push(bySize[i]);
+    if (i !== j) out.push(bySize[j]);
+  }
+  return out;
 }

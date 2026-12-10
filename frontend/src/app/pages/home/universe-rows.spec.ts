@@ -23,9 +23,9 @@ describe('home star plot grouping', () => {
     expect(rows.map(r => r.groupLabel)).toEqual(['Lymphoid', 'Lymphoid', 'Epithelial']);
   });
 
-  it('orders clusters by number and lineages by size', () => {
+  it('orders clusters by number and interleaves lineages large/small', () => {
     expect(orderGroups([['7', [1]], ['3', [1, 2]]], 'clusters').map(g => g[0])).toEqual(['3', '7']);
-    expect(orderGroups([['Epithelial', [1]], ['Lymphoid', [1, 2]]], 'lineage').map(g => g[0]))
-      .toEqual(['Lymphoid', 'Epithelial']);
+    const g: [string, number[]][] = [['A', [1, 2, 3, 4]], ['B', [1, 2, 3]], ['C', [1, 2]], ['D', [1]]];
+    expect(orderGroups(g, 'lineage').map(x => x[0])).toEqual(['A', 'D', 'B', 'C']);
   });
 });
