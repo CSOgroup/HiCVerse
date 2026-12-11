@@ -1,8 +1,5 @@
-# Container stdout retention. Docker's json-file driver defaults to NO max-size, so a
-# long-running container's log grows until the disk is full — and it is deleted outright
-# when the container is recreated, which is why the durable access record is a file under
-# DATA_ROOT (see chromapi/core/access_log.py) rather than this stream. These caps make
-# stdout a bounded, recent-history buffer, which is all it should be.
+# Bounded container stdout (json-file has no size cap by default). The durable access
+# record is a file under DATA_ROOT (chromapi/core/access_log.py), not this stream.
 x-logging: &default-logging
   driver: "json-file"
   options:
@@ -11,42 +8,20 @@ x-logging: &default-logging
 
 services:
   traefik:
-    # v3.0 pinned the Docker API version to 1.24 *in code* (client.WithVersion), which
-    # overrides DOCKER_API_VERSION and cannot be configured around — the env var below
-    # had no effect on it. The production daemon requires a minimum of 1.40, so v3.0's
-    # docker provider could never connect. v3.7.x negotiates the version correctly, and
-    # also carries CVE fixes that v3.0 (early 2024) predates.
+    # v3.1+ negotiates the Docker API version; v3.0 pinned 1.24, which current daemons reject.
     image: traefik:${TRAEFIK_VERSION:-v3.7.10}
     container_name: hicverse-traefik
     logging: *default-logging
     environment:
-      # Belt-and-braces alongside the image bump: honoured by Docker client versions that
-      # read it, ignored by those that pin. Harmless either way.
-      #
-      # The symptom this fixes, for the next person who meets it:
-      #
-      #   ERR Failed to retrieve information of the docker client and server host
-      #   error="client version 1.24 is too old. Minimum supported API version is 1.40"
-      #
-      # The failure mode is vicious because it does not look like a failure. Traefik
-      # starts, binds :80 and :443, serves TLS and writes access logs — but it has
-      # discovered zero containers, so it holds zero routers and answers *every* request
-      # with a 404 and no RouterName. The site appears up while nothing is routed, and
-      # because no router matches, no middleware runs either, so the security headers
-      # silently vanish too. It reads as five unrelated faults; it is one.
+      # See scripts/vm/README.md ("Notes") for the symptom of an API-version mismatch.
       - "DOCKER_API_VERSION=${DOCKER_API_VERSION:-1.44}"
     command:
       - "--api.dashboard=${TRAEFIK_DASHBOARD:-false}"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
-      # Edge access log. Until now nothing logged at the edge at all: chromapi's own
-      # middleware covers /api only, so the frontend and every /hg route were invisible.
-      # After launch that is the difference between reconstructing an incident and
-      # guessing about it.
-      #
-      # headers.defaultmode=drop matters — API keys travel in X-API-Key, and the default
-      # would put them in the log. Only the three headers named below are kept.
+      # Edge access log (JSON). Headers are dropped by default so X-API-Key is never
+      # logged; only the three named below are kept.
       - "--accesslog=true"
       - "--accesslog.format=json"
       - "--accesslog.fields.headers.defaultmode=drop"
@@ -77,8 +52,7 @@ services:
       - "traefik.http.routers.frontend.entrypoints=web"
       - "traefik.http.routers.frontend.priority=1"
       - "traefik.http.services.frontend.loadbalancer.server.port=80"
-      # gzip at the edge (defined on the chromapi service labels). Compresses the
-      # large JSON/HTML payloads on the wire — cheap CPU on Traefik (Go), none on Python.
+      # gzip at the edge (middleware defined on the chromapi labels).
       - "traefik.http.routers.frontend.middlewares=hv-compress"
 
   chromapi:
@@ -88,51 +62,31 @@ services:
     logging: *default-logging
     volumes:
       - "./data:/data"
-      # Job outputs (exports, interactive jobs) can be large: an optional separate host dir keeps
-      # them off the disk that holds the code and .env (prod: HV_JOBS_HOST_DIR=/srv/hvdata/jobs).
-      # Default: the same place as before, ./data/jobs.
+      # Job outputs (exports, interactive jobs); HV_JOBS_HOST_DIR can put them on a larger disk.
       - "${HV_JOBS_HOST_DIR:-./data/jobs}:/data/jobs"
-      # AWS credentials for the container Traefik forwards all /api traffic to, running
-      # as root. Both consumers — boto3 in routers/files.py and Polars via
-      # POLARS_S3_OPTIONS — use the *read-only* profile (AWS_HV_PROFILE_R, default
-      # "hicverse-r") and nothing else. A developer's ~/.aws typically also holds
-      # `default` and a read-write profile, so mounting the whole directory hands the
-      # public-facing container write access to the Hi-C bucket it never uses: any
-      # file-read primitive becomes "modify or delete the atlas" rather than "read it".
-      #
-      # Point AWS_PROFILE_DIR at a directory containing ONLY the read-only profile:
-      #   mkdir -p /opt/hicverse/secrets/aws-ro && chmod 700 /opt/hicverse/secrets/aws-ro
-      #   # credentials:  [hicverse-r] with just that profile's key pair
-      #   # config:       [profile hicverse-r] + region
-      # Defaults to ${HOME}/.aws so dev is unchanged.
+      # Must hold ONLY the read-only S3 profile (AWS_HV_PROFILE_R); see scripts/vm/README.md.
       - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
-      # The contact database: one Delta table. Empty = DATA_ROOT/pq_db_ice locally, or
-      # s3://$S3HV_BUCKET/contacts/pq_db_ice when USE_S3 is on. CONTACTS_VERSION pins a table
-      # version (a release; empty = latest). CONTACTS_SAMPLES is the sample-block lookup,
-      # default <table>_sample_blocks.parquet next to it.
-      #
-      # The table, META_MASTER and lookup_tables/AtlasID_to_chromAPI.json name samples by
-      # the same ChromAPI_ID and must belong to one release; state.load() refuses to boot
-      # when they disagree.
+      # Contact database (Delta table). Empty = DATA_ROOT/pq_db_ice, or
+      # s3://$S3HV_BUCKET/contacts/pq_db_ice with USE_S3=1. CONTACTS_VERSION pins a table
+      # version (empty = latest); CONTACTS_SAMPLES defaults to <table>_sample_blocks.parquet.
+      # Table, metadata and ID lookup must come from one release; startup refuses a mismatch.
       - "CONTACTS_DB=${CONTACTS_DB:-}"
       - "CONTACTS_VERSION=${CONTACTS_VERSION:-}"
       - "CONTACTS_SAMPLES=${CONTACTS_SAMPLES:-}"
-      # Optional override for the Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder
+      # Calder subcompartment parquets; empty = DATA_ROOT/parquet_calder.
       - "SUB_PQ=${SUB_PQ:-}"
-      # Live metadata root; empty = DATA_ROOT/hv_metadata. Set it to pin the pre-reorg
-      # DATA_ROOT/metadata layout. Must match celery-worker — both read the same tables.
+      # Metadata root; empty = DATA_ROOT/hv_metadata. Must match celery-worker.
       - "META_DIR=${META_DIR:-}"
-      # Release metadata (sample table + .mcool manifest) from the object store, e.g.
-      # s3://<bucket>/releases/r2.0/metadata; backup copy in META_CACHE_DIR (default /data/meta_cache).
-      # Empty = the previous META_DIR files. See chromapi/core/release_meta.py.
+      # Release metadata from the object store (e.g. s3://<bucket>/releases/<release>/metadata),
+      # cached in META_CACHE_DIR (default /data/meta_cache). Empty = META_DIR files.
       - "META_URI=${META_URI:-}"
       - "META_CACHE_DIR=${META_CACHE_DIR:-}"
       - "REDIS_URL=redis://redis:6379/0"
-      # Response cache + rate limiter (separate Redis instance — see redis-cache below).
+      # Response cache + rate limiter (separate Redis instance, see redis-cache).
       - "CACHE_REDIS_URL=${CACHE_REDIS_URL:-redis://redis-cache:6379/0}"
       - "CACHE_ENABLED=${CACHE_ENABLED:-true}"
       - "DATA_VERSION=${DATA_VERSION:-1}"
@@ -150,43 +104,33 @@ services:
       - "TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}"
       # Per-query cap for metadata-selected pixel exports (UI reads it via /exports/limits).
       - "MAX_PIXEL_EXPORT_SAMPLES=${MAX_PIXEL_EXPORT_SAMPLES:-200}"
-      # Per-resolution pixel-export caps. config.py calls these env-overridable and the
-      # UI advertises them via /exports/limits, but they were never forwarded — so the
-      # documented override silently did nothing. Empty = the config.py defaults
-      # (794 / 400 / 200).
+      # Per-resolution pixel-export caps; empty = config.py defaults (794 / 400 / 200).
       - "PIXEL_EXPORT_LIMIT_100KBP=${PIXEL_EXPORT_LIMIT_100KBP:-}"
       - "PIXEL_EXPORT_LIMIT_50KBP=${PIXEL_EXPORT_LIMIT_50KBP:-}"
       - "PIXEL_EXPORT_LIMIT_10KBP=${PIXEL_EXPORT_LIMIT_10KBP:-}"
-      # BEDPE upload ceiling (bytes). Keep at or below the Traefik hv-bodylimit above,
-      # or the edge rejects with 413 before the app's own message is reached.
+      # BEDPE upload ceiling (bytes). Keep at or below HV_MAX_BODY_BYTES, or the edge
+      # answers 413 before the app's own message.
       - "MAX_BEDPE_BYTES=${MAX_BEDPE_BYTES:-}"
       # Response-cache TTL in seconds; empty = 900.
       - "CACHE_TTL_DEFAULT=${CACHE_TTL_DEFAULT:-}"
-      # Home-page updates feed. Empty = META_DIR/updates.json.
+      # Home-page updates feed; empty = META_DIR/updates.json.
       - "UPDATES_FILE=${UPDATES_FILE:-}"
-      # mcool file-attribute table. deploy_release2_to_vm.org tells you to set this on the
-      # VM to silence the "FILE_ATT stays None" startup warning — advice that did nothing
-      # until now, because the variable never reached the container.
+      # .mcool file-attribute table (optional).
       - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
-      # Prefix the .mcool objects live under, keyed by AtlasID.
-      # Empty = cold/v2/mcool/ (routers/files.py). "Empty" is exactly what the container
-      # receives when this is unset in .env — compose substitutes "", it does not omit the
-      # variable — so the reader treats "" as unset rather than as a prefix.
+      # Object-store prefixes for .mcool maps and subcompartment BEDs, keyed by AtlasID.
+      # Empty (as compose passes an unset variable) = cold/v2/mcool/ and cold/v2/subcomp/.
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
-      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
       - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
       - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R}"
-      # Sample submission system (all optional; empty ANTHROPIC_API_KEY disables the
-      # "Complete with AI" endpoint but the rest of the submission flow still works).
+      # Sample submissions (all optional; empty ANTHROPIC_API_KEY disables only
+      # "Complete with AI"). COMPLETION_DRY_RUN returns a canned result without a key.
       - "SUBMISSIONS_DB=${SUBMISSIONS_DB:-}"
       - "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}"
       - "COMPLETION_MODEL=${COMPLETION_MODEL:-}"
       - "COMPLETION_DAILY_LIMIT=${COMPLETION_DAILY_LIMIT:-}"
-      # Exercise the completion flow without an Anthropic key (and without spending
-      # anything): is_available() returns true and a canned result is returned.
       - "COMPLETION_DRY_RUN=${COMPLETION_DRY_RUN:-}"
       # Per-IP daily caps, Redis-backed so they survive restarts (core/ratelimit.py).
       - "COMPLETION_PER_IP_DAILY=${COMPLETION_PER_IP_DAILY:-20}"
@@ -195,15 +139,11 @@ services:
       - "NCBI_EMAIL=${NCBI_EMAIL:-}"
       - "CURATOR_API_KEY=${CURATOR_API_KEY:-}"
     restart: unless-stopped
-    # Runaway guardrail, not a tight cap. Measured: ~550 MB idle, ~4.2 GB at the
-    # capped concurrency of 2 (HEAVY_QUERY_LIMIT). Generous headroom on a 128 GB
-    # host while still preventing one process from taking the machine.
+    # Runaway guardrail, not a tight cap (~0.5 GB idle, ~4 GB at HEAVY_QUERY_LIMIT=2).
     mem_limit: ${CHROMAPI_MEM_LIMIT:-16g}
-    # restart:unless-stopped only reacts to a process *exit*. A wedged uvicorn stays
-    # "up" and serves nothing, so probe the health endpoint and let Docker restart it.
+    # /ready also fails when the contact table or sample lookup could not be loaded,
+    # so a wedged process or broken store shows as unhealthy and gets restarted.
     healthcheck:
-      # /api/v1/ready, not /api/v1: also fails when the contact table or its sample lookup could not be
-      # read at startup (state.load() only warns), so a broken store shows as unhealthy, not as 500s.
       test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:12000/api/v1/ready', timeout=20).status==200 else 1)\""]
       interval: 30s
       timeout: 25s
@@ -215,19 +155,14 @@ services:
       - "traefik.http.routers.chromapi.entrypoints=web"
       - "traefik.http.routers.chromapi.priority=10"
       - "traefik.http.services.chromapi.loadbalancer.server.port=12000"
-      # gzip middleware definition (shared; also referenced by the frontend router).
+      # Shared middlewares (also used by the frontend and /hg routers).
       - "traefik.http.middlewares.hv-compress.compress=true"
-      # Edge rate-limit + in-flight cap, per client IP (Traefik is the edge, so remoteAddr
-      # is the real client). Anti-abuse backstop — generous enough for normal HiGlass tile
-      # bursts and UI query fan-out; also protects chromapi whose per-process semaphores
-      # don't survive multi-worker scaling. Shared by the /api and /hg routers.
+      # Per-client-IP rate limit and in-flight cap: an anti-abuse backstop, generous
+      # enough for HiGlass tile bursts.
       - "traefik.http.middlewares.hv-ratelimit.ratelimit.average=${HV_RATELIMIT_AVG:-50}"
       - "traefik.http.middlewares.hv-ratelimit.ratelimit.burst=${HV_RATELIMIT_BURST:-100}"
       - "traefik.http.middlewares.hv-inflight.inflightreq.amount=${HV_INFLIGHT:-60}"
-      # Body-size ceiling at the edge. Nothing else in the stack bounded a request body:
-      # nginx only serves the SPA, uvicorn has no limit, and the one upload endpoint read
-      # the whole multipart body into memory before validating it. memRequestBodyBytes=0
-      # streams to disk rather than buffering in Traefik's own memory.
+      # Request-body ceiling (32 MB default); bodies above memRequestBodyBytes=0 stream to disk.
       - "traefik.http.middlewares.hv-bodylimit.buffering.maxRequestBodyBytes=${HV_MAX_BODY_BYTES:-33554432}"
       - "traefik.http.middlewares.hv-bodylimit.buffering.memRequestBodyBytes=0"
       - "traefik.http.routers.chromapi.middlewares=hv-compress,hv-ratelimit,hv-inflight,hv-bodylimit"
@@ -239,9 +174,7 @@ services:
     image: redis:7-alpine
     container_name: hicverse-redis
     restart: unless-stopped
-    # Bound broker memory so a backlog of queued jobs/results can't OOM-kill Redis
-    # and take the whole queue with it. noeviction = refuse new writes rather than
-    # silently dropping queued tasks (never use allkeys-lru for a Celery broker).
+    # Celery broker: bounded memory, noeviction (refuse writes rather than drop queued tasks).
     command: >
       redis-server
       --maxmemory ${REDIS_MAXMEMORY:-2gb}
@@ -259,10 +192,8 @@ services:
     image: redis:7-alpine
     container_name: hicverse-redis-cache
     restart: unless-stopped
-    # Response cache + rate-limit counters — SEPARATE from the broker above. This one
-    # is evictable (allkeys-lru): a full cache silently drops cold entries instead of
-    # refusing writes. Never point the Celery broker (REDIS_URL) at this instance, and
-    # never point the cache (CACHE_REDIS_URL) at the noeviction broker.
+    # Response cache + rate-limit counters, evictable (allkeys-lru). Keep separate from the
+    # broker: never point REDIS_URL here or CACHE_REDIS_URL at the broker.
     command: >
       redis-server
       --maxmemory ${REDIS_CACHE_MAXMEMORY:-512mb}
@@ -282,10 +213,8 @@ services:
     container_name: hicverse-celery
     logging: *default-logging
     working_dir: /app
-    # -B runs beat inside the worker, which schedules the hourly JOBS_DIR retention
-    # sweep (worker.py beat_schedule). Embedded beat is only correct with a single
-    # worker container: scaling this service out would give every replica its own
-    # scheduler. Move beat to a dedicated service before adding replicas.
+    # -B embeds beat (hourly JOBS_DIR retention sweep). Correct only with a single
+    # replica; move beat to its own service before scaling out.
     command: >
       celery -A worker:celery_app worker
       --loglevel=INFO
@@ -295,9 +224,7 @@ services:
       --schedule=/tmp/celerybeat-schedule
     # Chromosome exports are the largest single-task memory consumers.
     mem_limit: ${CELERY_MEM_LIMIT:-16g}
-    # Celery has no HTTP endpoint, so probe the worker over the broker. Targets this
-    # worker by node name so a wedged worker fails even if others would answer.
-    # Interval is generous — inspect ping is a broker round-trip, not a cheap check.
+    # No HTTP endpoint: ping this worker by node name over the broker.
     healthcheck:
       test: ["CMD-SHELL", "celery -A worker:celery_app inspect ping -d celery@$$HOSTNAME -t 10 || exit 1"]
       interval: 60s
@@ -306,53 +233,31 @@ services:
       start_period: 180s
     volumes:
       - "./data:/data"
-      # Job outputs (exports, interactive jobs) can be large: an optional separate host dir keeps
-      # them off the disk that holds the code and .env (prod: HV_JOBS_HOST_DIR=/srv/hvdata/jobs).
-      # Default: the same place as before, ./data/jobs.
       - "${HV_JOBS_HOST_DIR:-./data/jobs}:/data/jobs"
-      # Read-only: the worker executes this code, it has no reason to write it. Mounted
-      # read-write, a write primitive in the worker could rewrite its own source on the
-      # host — code execution that survives a rebuild. Safe to pin now because the beat
-      # schedule file was moved to /tmp (see the -B flag above); nothing else writes here.
+      # Code is read-only (the beat schedule lives in /tmp).
       - "./chromapi:/app:ro"
-      # See the chromapi service for why this is not ${HOME}/.aws.
       - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
     environment:
       - "PYTHONPATH=/app"
       - "REDIS_URL=redis://redis:6379/0"
       - "DATA_ROOT=${DATA_ROOT:-/data}"
       - "JOBS_DIR=${JOBS_DIR:-/data/jobs}"
-      # Must match chromapi: the worker reads the same table and version, so a divergence
-      # here exports one release while the API serves another.
+      # Data and metadata settings must match chromapi, or exports come from a
+      # different release than the API serves.
       - "CONTACTS_DB=${CONTACTS_DB:-}"
       - "CONTACTS_VERSION=${CONTACTS_VERSION:-}"
       - "CONTACTS_SAMPLES=${CONTACTS_SAMPLES:-}"
       - "SUB_PQ=${SUB_PQ:-}"
-      # Export retention, applied by the hourly sweep. Age reclaims ordinary finished
-      # exports; the size cap is what bounds deliberate abuse, since the TTL window is
-      # long enough to fill a disk.
+      # Export retention (hourly sweep): age limit plus a total size cap.
       - "JOBS_TTL_HOURS=${JOBS_TTL_HOURS:-24}"
       - "JOBS_MAX_GB=${JOBS_MAX_GB:-50}"
-      # Must match chromapi — the worker reads the same metadata tables. state.load()
-      # runs in each worker process (worker.py), so a divergence here means the API and
-      # the worker disagree about which atlas they are serving.
       - "META_DIR=${META_DIR:-}"
-      # Release metadata (sample table + .mcool manifest) from the object store, e.g.
-      # s3://<bucket>/releases/r2.0/metadata; backup copy in META_CACHE_DIR (default /data/meta_cache).
-      # Empty = the previous META_DIR files. See chromapi/core/release_meta.py.
       - "META_URI=${META_URI:-}"
       - "META_CACHE_DIR=${META_CACHE_DIR:-}"
       - "MCOOL_FILE_ATT=${MCOOL_FILE_ATT:-}"
-      # Prefix the .mcool objects live under, keyed by AtlasID.
-      # Empty = cold/v2/mcool/ (routers/files.py). "Empty" is exactly what the container
-      # receives when this is unset in .env — compose substitutes "", it does not omit the
-      # variable — so the reader treats "" as unset rather than as a prefix.
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
-      # Same for the Calder subcompartment BEDs. Empty = cold/v2/subcomp/.
       - "SUBCOMP_PREFIX=${SUBCOMP_PREFIX:-}"
       - "POLARS_MAX_THREADS=${POLARS_MAX_THREADS:-4}"
-      # S3 access for chromosome/pixel export tasks — must match chromapi, or the
-      # worker falls back to the (empty) local /data/pq_db_ice.
       - "USE_S3=${USE_S3:-0}"
       - "S3HV_BUCKET=${S3HV_BUCKET}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT}"
@@ -361,11 +266,9 @@ services:
       - redis
     restart: unless-stopped
 
-  # Interactive query jobs (chromapi/core/jobs.py): compare_groups and the promoter heatmap
-  # when the browser asks for job=1. Its own queue and worker, so these never wait behind a
-  # chromosome export on the worker above. Prefork pool, not threads: cancelling a job
-  # (DELETE /api/v1/jobs/{id}) terminates its process, which a thread pool cannot do.
-  # No -B: the beat schedule stays on the single export worker.
+  # Interactive query jobs (chromapi/core/jobs.py) on their own queue, so they never wait
+  # behind an export. Prefork, not threads: cancelling a job terminates its process.
+  # No -B: beat stays on the export worker.
   celery-interactive:
     extends:
       service: celery-worker
@@ -388,9 +291,7 @@ services:
       - redis
       - redis-cache
 
-  # Slim HiGlass tile server — API only, no React frontend, no internal nginx.
-  # Served at /hg/api/v1/... — Traefik strips /hg before forwarding to Django.
-  # Angular HiCverse component calls /hg/api/v1/tiles/ etc.
+  # HiGlass tile server (API only), served at /hg/api/v1/...; Traefik strips /hg.
   higlass-api:
     build:
       context: ./hgapi
@@ -398,121 +299,61 @@ services:
     container_name: hicverse-higlass-api
     logging: *default-logging
     volumes:
-      # Two mounts, split by writability — NOT one.
-      #
-      # /data  = tile datafiles (media/uploads/...). Large, read-only, lives on the
-      #          UNIL NAS, which is exported read-only over CIFS. Mounted :ro so an
-      #          accidental write fails here rather than corrupting the share.
-      #   Dev default: ./hgapi/data. Prod: point HG_DATA_DIR at the NAS, e.g.
-      #   HG_DATA_DIR=/path/to/nas/higlass_db/prod_db/data
-      #
-      # /state = db.sqlite3 + log/. Small, mutable, MUST be local disk. Django opens
-      #          SQLite read-write (even SELECT writes a -journal/-wal), and the
-      #          entrypoint runs `migrate` on every start, so this cannot live on the
-      #          read-only NAS. Keeping SQLite off CIFS also avoids SMB's unreliable
-      #          file locking, which corrupts SQLite rather than failing cleanly.
+      # /data: tile datafiles, read-only. /state: db.sqlite3 + log/, writable and on
+      # local disk (SQLite writes even on reads; `migrate` runs at start).
       - "${HG_DATA_DIR:-./hgapi/data}:/data:ro"
       - "${HG_STATE_DIR:-./hgapi/state}:/state"
-      # Block cache for .mcool served from S3 (tilesets/s3_cooler.py): local disk, one folder
-      # per gunicorn worker, ~30 MB per browsed sample. Unused unless HG_MCOOL_FROM_S3=yes.
-      # Prod: a folder on the VM's data disk, e.g. HG_S3_CACHE_HOST_DIR=/srv/hvdata/hg_s3_cache
+      # Block cache for .mcool read from S3 (HG_MCOOL_FROM_S3=yes), ~30 MB per browsed sample.
       - "${HG_S3_CACHE_HOST_DIR:-./hgapi/s3_cache}:/cache"
-      # Read-only S3 profile for HG_MCOOL_FROM_S3, the same mount chromapi uses (point
-      # AWS_PROFILE_DIR at a directory holding ONLY the read-only profile).
+      # Read-only S3 profile, the same mount as chromapi.
       - "${AWS_PROFILE_DIR:-${HOME}/.aws}:/root/.aws:ro"
-      # beddb tracks from local disk, mounted OVER the /data mount's media/beddb, so the rest of
-      # /data (release-1 uploads/ on the NAS) keeps coming from HG_DATA_DIR. Filled from S3 by
-      # scripts/vm/hg_tracks_sync.sh. Prod: HG_BEDDB_HOST_DIR=/srv/hvdata/hg_media/beddb.
-      # Default = the same folder inside HG_DATA_DIR, i.e. no change.
+      # beddb tracks from local disk, overlaid on /data/media/beddb (filled by
+      # scripts/vm/hg_tracks_sync.sh). Default: the folder inside HG_DATA_DIR.
       - "${HG_BEDDB_HOST_DIR:-${HG_DATA_DIR:-./hgapi/data}/media/beddb}:/data/media/beddb:ro"
     environment:
-      # BASE_DIR drives db.sqlite3, log/hgs.log and config.json -> writable /state.
+      # BASE_DIR (db.sqlite3, logs, config.json) -> writable /state; media stays on /data.
       - "HIGLASS_SERVER_BASE_DIR=/state"
-      # MEDIA_ROOT would otherwise default to BASE_DIR/media and follow it onto /state,
-      # where the tile files are not. Pin it back to the read-only NAS explicitly.
       - "HIGLASS_MEDIA_ROOT=/data/media"
       - "WORKERS=${HG_WORKERS:-4}"
-      # Traefik routes /hg here and strips the prefix (strip-hg), so Django sees
-      # /api/v1/... and has no idea it is mounted under one. Every absolute URL it
-      # generates therefore omits /hg — including the APPEND_SLASH redirect, which is
-      # the one that breaks the viewer:
-      #
-      #   GET /hg/api/v1/tileset_info?d=X   ->  301 Location: /api/v1/tileset_info/?d=X
-      #                                          ^ no /hg, so the browser follows it to
-      #                                            chromapi's router and gets a 404.
-      #
-      # FORCE_SCRIPT_NAME (set from APP_BASEPATH in settings.py) is exactly the knob for
-      # living behind a prefix-stripping proxy: URL *resolution* still uses the stripped
-      # path, while generated URLs and redirects get the prefix back.
+      # Django sits behind the /hg prefix strip; APP_BASEPATH sets FORCE_SCRIPT_NAME so
+      # generated URLs and APPEND_SLASH redirects keep /hg.
       - "APP_BASEPATH=${HG_BASEPATH:-/hg}"
-      # Required — settings.py refuses to start without it. It used to default to a
-      # random per-process value, so each of the WORKERS gunicorn processes signed with
-      # a different key. Any value works as long as it is stable; generate once with
+      # Required and stable across workers; generate once with
       #   python -c "import secrets; print(secrets.token_urlsafe(50))"
       - "SECRET_KEY=${HG_SECRET_KEY:-}"
-      # Comma-separated public hostnames. localhost/127.0.0.1/higlass-api are always
-      # appended in settings.py for healthchecks and the internal Prometheus scrape,
-      # so this only needs the public name (e.g. hicverse.unil.ch).
+      # Public hostname(s), comma-separated; localhost and higlass-api are added in settings.py.
       - "ALLOWED_HOSTS=${HG_ALLOWED_HOSTS:-}"
-      # Cross-origin embedders to allow (comma-separated). Empty = same-origin only
-      # (the frontend loads tiles same-origin, so it needs no entry here).
+      # Cross-origin embedders (comma-separated); empty = same-origin only.
       - "HG_CORS_ALLOWED_ORIGINS=${HG_CORS_ALLOWED_ORIGINS:-}"
-      # Secure flag on session/CSRF cookies. Default True; dev serves plain HTTP on
-      # :8080, where a Secure cookie is never stored — set SECURE_COOKIES=False there
-      # if you need a working local login.
+      # Secure session/CSRF cookies; set False for a plain-HTTP dev login.
       - "SECURE_COOKIES=${SECURE_COOKIES:-True}"
-      # .mcool straight from S3, no FUSE mount (tilesets/s3_cooler.py). HG_MCOOL_FROM_S3 is
-      # HiGlass's own switch (default no = tiles from /data/media as before); everything else is
-      # chromAPI's S3 config, read from the same env file: a registered datafile
-      # mcool/<AtlasID>.mcool is read from s3://$S3HV_BUCKET/$MCOOL_PREFIX<AtlasID>.mcool with
-      # the read-only profile $AWS_HV_PROFILE_R (credentials: the AWS_PROFILE_DIR mount).
+      # Serve .mcool straight from S3 (tilesets/s3_cooler.py; default no = /data/media).
+      # Uses chromapi's S3 settings: s3://$S3HV_BUCKET/$MCOOL_PREFIX<AtlasID>.mcool.
       - "HG_MCOOL_FROM_S3=${HG_MCOOL_FROM_S3:-no}"
       - "S3HV_BUCKET=${S3HV_BUCKET:-}"
       - "S3HV_ENDPOINT=${S3HV_ENDPOINT:-}"
       - "MCOOL_PREFIX=${MCOOL_PREFIX:-}"
       - "AWS_HV_PROFILE_R=${AWS_HV_PROFILE_R:-}"
       - "HG_S3_CACHE_DIR=/cache/mcool"
-      # Per-worker cache cap (real disk use): over it, a worker closes its S3 maps and empties its
-      # folder. Total cache <= WORKERS x this. Flushes are logged to /state/log/hgs.log.
+      # Per-worker cache cap; total cache <= WORKERS x this.
       - "HG_S3_CACHE_MAX_GB=${HG_S3_CACHE_MAX_GB:-20}"
-    # Bounded so cAdvisor reports a spec limit for the tile server — this makes the
-    # "Memory vs limit (%)" panel and the ContainerMemoryNearLimit alert (both keyed
-    # on container_spec_memory_limit_bytes > 0) apply to higlass, not just chromapi.
     mem_limit: ${HIGLASS_MEM_LIMIT:-8g}
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      # Exclude /hg/metrics from the public edge — Prometheus scrapes the container
-      # directly (higlass-api:8000), so app metrics never need to be publicly routed.
-      # /hg/admin and /hg/api/v1/api-auth are excluded the same way /metrics is: the
-      # Django URLconf mounts admin.site.urls (hgapi/higlass_server/urls.py) and DRF's
-      # session-login view, and the registry DB carries a real superuser. Through the
-      # admin, that account can edit or delete every Tileset/ViewConf/Project — the rows
-      # that map HiGlass to the .mcool files. UPLOAD_ENABLED=False does NOT cover this:
-      # that gate is on the DRF write views, and admin model deletion is a separate path.
-      # Tile reads are unaffected.
+      # Not public: /hg/metrics (Prometheus scrapes the container directly), Django admin
+      # and DRF login (admin can edit tileset records). Tile reads are unaffected.
       - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`) && !PathPrefix(`/hg/admin`) && !PathPrefix(`/hg/api/v1/api-auth`)"
       - "traefik.http.routers.higlass-api.entrypoints=web"
       - "traefik.http.routers.higlass-api.priority=15"
       - "traefik.http.routers.higlass-api.middlewares=strip-hg,hv-ratelimit,hv-inflight"
       - "traefik.http.services.higlass-api.loadbalancer.server.port=8000"
-      # Strip /hg prefix — Django sees /api/v1/tiles/ etc., no conflict with chromapi /api/
       - "traefik.http.middlewares.strip-hg.stripprefix.prefixes=/hg"
 
-  # ────────────────────────────────────────────────────────────────────────
-  # Observability stack — opt-in via `--profile monitoring`.
-  # Grafana + Prometheus bind to 127.0.0.1 only; reach them over an SSH tunnel
-  # (same model as :8080). Nothing here is on the public domain / Traefik.
-  #
-  # Images pinned 2026-08-12; these five were on :latest, i.e. re-resolving on every pull.
-  # Two carry state in named volumes — grafana_data (dashboard DB) and prometheus_data
-  # (TSDB) — and a Grafana major upgrade migrates the dashboard DB one way only. Pinning
-  # does not itself upgrade anything, but the first recreate after this change will move
-  # them from whatever :latest last resolved to, to the tags below. Back grafana_data up
-  # before that recreate if the dashboards matter:
-  #   docker run --rm -v hicverse_grafana_data:/d -v "$PWD":/b alpine \
-  #     tar czf /b/grafana_data.tgz -C /d .
-  # ────────────────────────────────────────────────────────────────────────
+  # ── Monitoring (opt-in: --profile monitoring) ─────────────────────────────
+  # Prometheus and Grafana bind to 127.0.0.1 only (reach them over an SSH tunnel);
+  # nothing here is routed by Traefik. Images are pinned: back up the grafana_data
+  # volume before a Grafana major upgrade (its DB migration is one-way).
   prometheus:
     image: prom/prometheus:v3.13.2
     container_name: hicverse-prometheus
@@ -520,9 +361,7 @@ services:
     restart: unless-stopped
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
-      # Two years, not the 15-day ops default: the per-endpoint counters are also the
-      # usage record for reporting, and a series that was not kept cannot be back-filled.
-      # Aggregated series only — this stack stays well under a GB at that horizon.
+      # Long retention: the per-endpoint counters double as the usage record.
       - "--storage.tsdb.retention.time=2y"
     volumes:
       - "./monitoring/prometheus:/etc/prometheus:ro"
