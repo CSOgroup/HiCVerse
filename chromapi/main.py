@@ -121,6 +121,10 @@ app.middleware("http")(reject_retired_params)
 from fastapi import Depends  # noqa: E402
 from core.strict_query import reject_unknown_query_params  # noqa: E402
 STRICT_QUERY = [Depends(reject_unknown_query_params)]
+# Scan watch (core/scan_watch.py): registered before the access log so it sits inside it;
+# it only observes successful data requests and never changes a response.
+from core.scan_watch import scan_watch_middleware  # noqa: E402
+app.middleware("http")(scan_watch_middleware)
 app.middleware("http")(access_log_middleware)
 
 # Metadata, bin tables, and file downloads
