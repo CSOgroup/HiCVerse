@@ -1173,10 +1173,12 @@ export class VisualizationComponent implements OnInit, OnDestroy {
       },
       {
         label: 'MMP cluster — cardiomyocyte vs fibroblast',
-        note: 'The first preset to split on cell type rather than lineage: both sides are '
-            + 'cardiac tissue, so the contrast is cell identity within an tissue. The MMP '
-            + 'cluster at 11q22 is fibroblast-associated, which is the side expected to '
-            + 'differ. 52 cardiomyocyte against 12 fibroblast samples.',
+        note: 'The first preset to split on cell type rather than lineage. The cardiomyocytes '
+            + 'come from heart and the fibroblasts from lung, skin and placenta, so the contrast '
+            + 'is cell identity across tissues, not within one. The MMP cluster at 11q22 is '
+            + 'fibroblast-associated: it sits in the active compartment in fibroblasts and the '
+            + 'inactive one in cardiomyocytes. 52 cardiomyocyte against 20 fibroblast samples '
+            + '(2 of them progeria); a minimum of 1e8 cis contacts leaves 51 against 15, all healthy.',
         chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp',
         a: { cellType: 'Cardiomyocyte', label: 'Cardiomyocyte' },
         b: { cellType: 'Fibroblast',    label: 'Fibroblast' },
