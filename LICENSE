@@ -19,10 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-The code in hgapi/ is derived from higlass-server (https://github.com/higlass/higlass-server),
-Copyright (c) 2016 the President and Fellows of Harvard College, MIT License; its original
-licence text is kept in hgapi/LICENSE. The data served by HiCVerse is licensed separately
-(CC BY 4.0, see https://hicverse.unil.ch).

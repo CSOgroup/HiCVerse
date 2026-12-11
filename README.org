@@ -147,7 +147,7 @@ Please cite the original studies alongside HiCVerse when you use their maps.
 
 * License
 
-Code: [[file:LICENSE][MIT]]. The =hgapi/= directory is derived from
+Code: [[file:LICENSE][MIT]] (see also [[file:NOTICE][NOTICE]]). The =hgapi/= directory is derived from
 [[https://github.com/higlass/higlass-server][higlass-server]] (MIT, Copyright (c) 2016 the President and
 Fellows of Harvard College); see [[file:hgapi/LICENSE][hgapi/LICENSE]].
 Data served by the platform: CC BY 4.0 (see [[https://hicverse.unil.ch][hicverse.unil.ch]]).
