@@ -22,6 +22,15 @@ JOBS_DIR = Path(os.environ["JOBS_DIR"])
 ACCESS_LOG_DIR = Path(os.environ.get("ACCESS_LOG_DIR") or (DATA_ROOT / "logs"))
 ACCESS_LOG_KEEP_DAYS = int(os.environ.get("ACCESS_LOG_KEEP_DAYS") or "400")
 
+# Scan watch (core/scan_watch.py): flag a client that covers much of a chromosome, or of the
+# genome, through the data endpoints within one session (no pause longer than WINDOW_S).
+# Nothing is blocked; Grafana alerts on the hv_scan_coverage gauge.
+SCAN_WATCH_ENABLED = (os.environ.get("SCAN_WATCH_ENABLED") or "1") not in ("0", "false", "no")
+SCAN_WATCH_WINDOW_S = int(os.environ.get("SCAN_WATCH_WINDOW_S") or "3600")
+SCAN_WATCH_CHROM_FRACTION = float(os.environ.get("SCAN_WATCH_CHROM_FRACTION") or "0.5")
+SCAN_WATCH_GENOME_MB = int(os.environ.get("SCAN_WATCH_GENOME_MB") or "1000")
+SCAN_WATCH_KEEP_S = int(os.environ.get("SCAN_WATCH_KEEP_S") or "86400")
+
 # Reference annotations (genes, cytobands) shipped *with the code* rather than in
 # DATA_ROOT: they are identical on every host and change only when the asset is
 # rebuilt, so keeping them in the image means there is no extra plane to provision
