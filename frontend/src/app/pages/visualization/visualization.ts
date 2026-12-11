@@ -637,7 +637,9 @@ export class VisualizationComponent implements OnInit, OnDestroy {
         // -230 kb, downstream in gene orientation since HOXA1 is minus-strand — and they
         // sit at the same height in every lineage measured: log2 OE +1.88 lymphoid,
         // +1.64 cardiac, +1.89 neural, +1.90 epithelial at -410 kb. A regulatory contact
-        // would vary between lineages; one that does not is architectural.
+        // would vary between lineages; one that does not is architectural. (The -230 kb
+        // peak varies more: in the healthy compare_groups medians, 11 Dec 2026, it is about
+        // 1.6x higher in epithelial than in lymphoid maps.)
         //
         // Because the values are observed/expected, distance decay is already divided
         // out, so a peak here is contact above what separation alone predicts rather
@@ -1124,9 +1126,9 @@ export class VisualizationComponent implements OnInit, OnDestroy {
      *
      * Group values are the literal metadata strings and are capitalised accordingly
      * ('Lymphoid', not 'lymphoid'); a mismatch matches nothing and fails silently, so
-     * they were taken from the live values rather than written from memory. Sizes at the
-     * time of writing: Lymphoid+Healthy 86, Epithelial+Healthy 91 — both comfortably
-     * inside the 600-sample group cap.
+     * they were taken from the live values rather than written from memory. Sizes on
+     * 11 Dec 2026: Lymphoid+Healthy 99, Epithelial+Healthy 103 (86 and 89 with >= 1e8 cis
+     * contacts) — both comfortably inside the group cap.
      */
     readonly COMPARISON_PRESETS: {
       label: string;
@@ -1164,19 +1166,22 @@ export class VisualizationComponent implements OnInit, OnDestroy {
       {
         label: 'MMP9 — lymphoid vs myeloid (healthy)',
         note: 'MMP9 is a neutrophil/macrophage gene, so myeloid is the side expected to '
-            + 'differ. Healthy myeloid is the smallest group in any preset at 7 samples — '
-            + 'read it as indicative. Restricted to healthy on measurement, not habit: '
-            + 'pooling disease states drops the mean absolute difference from 0.37 to 0.16.',
+            + 'differ. Healthy myeloid is a small group (14 samples, mostly blood monocytes and '
+            + 'macrophages) — read it as indicative. Restricted to healthy so that both sides are '
+            + 'normal cells; without it the lymphoid side grows to 293 samples, most of them '
+            + 'leukaemia and lymphoma.',
         chrom: 'chr20', start: 45_800_000, end: 46_400_000, resolution: '10kbp',
         a: { lineage: 'Myeloid',  disease: 'Healthy', label: 'Myeloid / healthy' },
         b: { lineage: 'Lymphoid', disease: 'Healthy', label: 'Lymphoid / healthy' },
       },
       {
         label: 'MMP cluster — cardiomyocyte vs fibroblast',
-        note: 'The first preset to split on cell type rather than lineage: both sides are '
-            + 'cardiac tissue, so the contrast is cell identity within an tissue. The MMP '
-            + 'cluster at 11q22 is fibroblast-associated, which is the side expected to '
-            + 'differ. 52 cardiomyocyte against 12 fibroblast samples.',
+        note: 'The first preset to split on cell type rather than lineage. The cardiomyocytes '
+            + 'come from heart and the fibroblasts from lung, skin and placenta, so the contrast '
+            + 'is cell identity across tissues, not within one. The MMP cluster at 11q22 is '
+            + 'fibroblast-associated: it sits in the active compartment in fibroblasts and the '
+            + 'inactive one in cardiomyocytes. 52 cardiomyocyte against 20 fibroblast samples '
+            + '(2 of them progeria); a minimum of 1e8 cis contacts leaves 51 against 15, all healthy.',
         chrom: 'chr11', start: 102_040_000, end: 103_000_000, resolution: '10kbp',
         a: { cellType: 'Cardiomyocyte', label: 'Cardiomyocyte' },
         b: { cellType: 'Fibroblast',    label: 'Fibroblast' },
@@ -1184,8 +1189,8 @@ export class VisualizationComponent implements OnInit, OnDestroy {
       {
         label: 'DCDC2 — neural vs lymphoid (healthy)',
         note: 'DCDC2 is a neuronal-migration gene at 6p22, so the neural lineage is the '
-            + 'side expected to differ. Neural/healthy is the smallest preset group at 23 '
-            + 'samples, against 86 lymphoid — read the difference with that asymmetry in mind.',
+            + 'side expected to differ. Neural/healthy has 28 samples, mostly brain neurons, '
+            + 'against 99 lymphoid — read the difference with that asymmetry in mind.',
         // DCDC2 is chr6:24,171,754-24,383,292 in the shipped annotation — 211 kb, the
         // largest of the preset genes, so the window is 1.4 Mb rather than 1.2 to keep a
         // comparable flank on either side. Still inside the 2 Mb cap at 10 kbp.
@@ -1207,18 +1212,22 @@ export class VisualizationComponent implements OnInit, OnDestroy {
       },
       {
         label: 'HOXA1 loops — lymphoid vs epithelial (healthy)',
-        note: 'Expect NO difference at the anchors: the HOXA1 promoter contacts around '
-            + '26.69 and 26.87 Mb are the same height in every lineage measured, which is '
-            + 'what makes them architectural rather than regulatory. Both panels showing '
-            + 'the same off-diagonal contacts is the result here, not a null one — these '
-            + 'are the two most biologically distant well-powered lineages in the cohort.',
+        note: 'Expect the same contacts on both sides: the HOXA1 promoter contacts around '
+            + '26.69 and 26.87 Mb, far outside the cluster, are present in every healthy '
+            + 'lineage at two to seven times the expected level. Their height is not fixed: '
+            + 'the 26.69 Mb contact is similar in lymphoid and epithelial maps, while the '
+            + '26.87 Mb one is about 1.6 times stronger in epithelial maps. Shared presence '
+            + 'with a quantitative difference, not a contact that one lineage lacks.',
         chrom: 'chr7', start: 26_500_000, end: 27_500_000, resolution: '10kbp',
         a: { lineage: 'Lymphoid',   disease: 'Healthy', label: 'Lymphoid / healthy' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
       },
       {
         label: 'TP53 — epithelial cancer vs healthy',
-        note: 'Same lineage on both sides, so the contrast is disease state rather than cell type.',
+        note: 'Same lineage on both sides, but not the same tissues: the cancer side is mostly '
+            + 'prostate (96 of 232) and breast, while healthy epithelium has only 2 prostate '
+            + 'samples. Tissue therefore differs along with disease state; for a like-for-like '
+            + 'contrast, set a tissue on both sides (colon, breast and lung have both).',
         chrom: 'chr17', start: 6_800_000, end: 8_600_000, resolution: '10kbp',
         a: { lineage: 'Epithelial', disease: 'Cancer',  label: 'Epithelial / cancer' },
         b: { lineage: 'Epithelial', disease: 'Healthy', label: 'Epithelial / healthy' },
