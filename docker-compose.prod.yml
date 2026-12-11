@@ -1,28 +1,16 @@
-# Production overlay — TLS and security headers.
+# Production overlay: HTTPS, the HTTP->HTTPS redirect and security headers.
 #
-#   docker compose --env-file .env.prod \
-#     -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#   docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml \
+#     --profile monitoring up --build -d
 #
-# (deploy-prod.sh does this for you.)
+# Kept separate because dev runs the same base file on plain HTTP without certificates.
 #
-# WHY THIS FILE EXISTS
-#
-# The VM ran its own docker-compose.prod.yml. When the branches were reconciled and main
-# became the trunk, the dev and prod composes were consolidated into one file and the
-# production half — HTTPS, certificates, the HTTP→HTTPS redirect, and the secure-headers
-# middleware — was lost. The base compose serves plain HTTP on :80 only, which is correct
-# for dev and would be a serious regression in production: traefik/dynamic/headers.yml sets
-# stsSeconds 31536000 with forceSTSHeader, so every browser that has visited the site in the
-# past year holds an HSTS pin and will refuse plain HTTP outright. HSTS cannot be revoked
-# remotely.
-#
-# It is an overlay rather than an edit to the base file because dev runs that same base on
-# :8080 with no certificates on disk — hard-coding cert mounts there would break it.
-#
-# NOTE ON MIDDLEWARE LABELS: Traefik labels are keys, not lists. Repeating
-# `routers.X.middlewares` REPLACES the earlier value rather than appending to it, so each
-# router below restates its base middlewares followed by secure-headers@file. If you change
-# a router's middlewares in docker-compose.yml, change it here too.
+# Merge rules to keep in mind when editing:
+#   - `command` is REPLACED, so the full Traefik command is restated below.
+#   - Labels override per key, so each router restates its full middleware chain
+#     (base chain + secure-headers@file). If you change Traefik flags or a router's
+#     middlewares in docker-compose.yml, change them here too.
+#   - `ports` and `volumes` are APPENDED: list only what the base does not have.
 
 services:
   traefik:
@@ -30,21 +18,11 @@ services:
       - "--api.dashboard=${TRAEFIK_DASHBOARD:-false}"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
-      # The base compose does not set this; the dynamic directory is what supplies
-      # secure-headers and the TLS store.
+      # Dynamic config: secure-headers and the TLS store. watch=true so an edited
+      # headers.yml / tls.yml is picked up without recreating Traefik.
       - "--providers.file.directory=/etc/traefik/dynamic"
-      # watch defaults to FALSE, which quietly breaks the deploy path for anything in
-      # that directory. deploy-prod.sh runs `up --build -d`; the frontend gets rebuilt
-      # and recreated, but traefik's image and command are unchanged and compose does
-      # not recreate a container just because a bind-mounted file changed. So an edit
-      # to headers.yml or tls.yml is pulled by git, appears correct on disk, and is
-      # never read — you redeploy, verify the file, and see the old policy still being
-      # served. Watching the directory makes the file the source of truth it is meant
-      # to be, and costs one inotify watch.
       - "--providers.file.watch=true"
-      # Access log — must be restated here. `command` is REPLACED across compose files,
-      # not merged, so anything added to the base command is silently dropped in
-      # production unless it also appears in this list. See the note above.
+      # Restated from the base (see merge rules above).
       - "--accesslog=true"
       - "--accesslog.format=json"
       - "--accesslog.fields.headers.defaultmode=drop"
@@ -53,7 +31,7 @@ services:
       - "--accesslog.fields.headers.names.X-Forwarded-For=keep"
       - "--entrypoints.web.address=:80"
       - "--entrypoints.websecure.address=:443"
-      # Everything on :80 is redirected, so the only plain-HTTP response is the redirect.
+      # Everything on :80 is redirected to HTTPS.
       - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.metrics.address=:8082"
@@ -61,10 +39,7 @@ services:
       - "--metrics.prometheus.entrypoint=metrics"
       - "--metrics.prometheus.addEntryPointsLabels=true"
       - "--metrics.prometheus.addServicesLabels=true"
-    # ports and volumes are SEQUENCES: Compose appends them across files rather than
-    # replacing, so list only what the base does not already have. Repeating the base's
-    # "80:80" here would try to bind it twice. (`command` is the opposite — it is replaced,
-    # which is why the full command is restated above.)
+    # Appended to the base ports/volumes.
     ports:
       - "${TRAEFIK_HTTPS_PORT:-443}:443"
     volumes:
@@ -96,8 +71,7 @@ services:
   higlass-api:
     labels:
       - "traefik.enable=true"
-      # Must stay in sync with docker-compose.yml — see the rationale there. The rule is
-      # restated in full because a label is a key, not an append.
+      # Same rule as docker-compose.yml (see the rationale there).
       - "traefik.http.routers.higlass-api.rule=PathPrefix(`/hg`) && !PathPrefix(`/hg/metrics`) && !PathPrefix(`/hg/admin`) && !PathPrefix(`/hg/api/v1/api-auth`)"
       - "traefik.http.routers.higlass-api.entrypoints=websecure"
       - "traefik.http.routers.higlass-api.tls=true"

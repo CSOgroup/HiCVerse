@@ -104,3 +104,13 @@ sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile m
 ```
 Rollback: remove the `HV_JOBS_HOST_DIR` line and recreate the same services. Once all is well, the old
 `~/HiCVerse/data/jobs` can be deleted.
+
+## Notes
+
+- **AWS profile directory.** `AWS_PROFILE_DIR` is mounted into chromAPI, the workers and hgapi. Point it at a
+  directory holding only the read-only profile (`AWS_HV_PROFILE_R`), not a full `~/.aws` with read-write keys.
+- **Traefik routes nothing (every request 404, no security headers).** Check the Traefik log for
+  `client version 1.24 is too old`: the image cannot talk to the Docker API and discovered no containers. Use
+  Traefik v3.1 or newer (`TRAEFIK_VERSION`).
+- **Never serve production without `docker-compose.prod.yml`.** The headers set a one-year HSTS policy, so
+  browsers that have visited the site refuse plain HTTP; the base file alone serves only HTTP.
