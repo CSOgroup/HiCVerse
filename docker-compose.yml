@@ -378,6 +378,12 @@ services:
       - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme}"
       - "GF_USERS_ALLOW_SIGN_UP=false"
       - "GF_AUTH_ANONYMOUS_ENABLED=false"
+      # Alert e-mail (provisioning/alerting/): SMTP relay and recipient from the env file.
+      - "GF_SMTP_ENABLED=${GF_SMTP_ENABLED:-false}"
+      - "GF_SMTP_HOST=${GF_SMTP_HOST:-}"
+      - "GF_SMTP_FROM_ADDRESS=${GF_SMTP_FROM_ADDRESS:-}"
+      - "GF_SMTP_FROM_NAME=HiCVerse alerts"
+      - "ALERT_EMAIL=${ALERT_EMAIL:-alerts@localhost}"
     volumes:
       - "./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro"
       - "./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro"

@@ -1,0 +1,61 @@
+# Grafana-managed alerting: e-mail when one client covers much of a chromosome (or of the
+# genome) through the data endpoints. The signal is chromAPI's hv_scan_coverage gauge
+# (chromapi/core/scan_watch.py); details of the client are in the access log, event
+# "scan_flagged". The recipient comes from ALERT_EMAIL in the env file, never from this repo.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: hicverse-email
+    receivers:
+      - uid: hicverse-email
+        type: email
+        settings:
+          addresses: ${ALERT_EMAIL}
+          singleEmail: true
+
+policies:
+  - orgId: 1
+    receiver: hicverse-email
+    group_by: ["alertname", "client"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 24h
+
+groups:
+  - orgId: 1
+    name: api-scans
+    folder: hicVerse
+    interval: 1m
+    rules:
+      - uid: hv-scan-flagged
+        title: API walk over a chromosome or the genome
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max by (client, scope, target, kind) (hv_scan_coverage)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        labels:
+          severity: info
+        annotations:
+          summary: "HiCVerse API: {{ $labels.client }} covered {{ $labels.target }} ({{ $labels.kind }})"
+          description: >-
+            Client {{ $labels.client }} has covered {{ $values.A }} of {{ $labels.target }}
+            (scope {{ $labels.scope }}: share of the chromosome, or Mb of the genome) through the
+            {{ $labels.kind }} endpoints within one session. Nothing was blocked. User-Agent and
+            API key owner: chromAPI access log, event "scan_flagged".

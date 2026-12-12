@@ -55,6 +55,16 @@ container memory > 80% of its limit, container restart, Redis memory > 80% of ma
 Celery backlog > 20. They evaluate in Prometheus (`:9090/alerts`); wire a notifier
 (Alertmanager / Grafana contact point) when you want delivery.
 
+## E-mail alert: API walks over a chromosome
+
+chromAPI's scan watch (`chromapi/core/scan_watch.py`) records, per client, which 1 Mb windows of each
+chromosome the data endpoints (`regionSlice`, `compare_groups`, `compartments/*`) have returned. When one
+client covers at least half of a chromosome (or 1,000 Mb of the genome) in one session, it sets the
+`hv_scan_coverage` gauge and writes a `scan_flagged` line to the access log. Nothing is blocked.
+Grafana alerts on the gauge (`grafana/provisioning/alerting/scan-alerts.yml`) and e-mails `ALERT_EMAIL`
+through `GF_SMTP_HOST`; set both in the env file. Thresholds: `SCAN_WATCH_*` in `.env.example`.
+Load tests that shift a window along a chromosome trigger it too.
+
 ## Notes
 
 - `/metrics` on chromapi is internal only — Traefik routes `/api`, so it isn't public.
