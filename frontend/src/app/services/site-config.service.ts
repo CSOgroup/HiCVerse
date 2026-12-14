@@ -6,6 +6,7 @@ interface SiteConfig {
   exports_embargo: boolean;
   embargo_notice: string;
   contact: string;
+  regions_enabled: boolean;
 }
 
 /** Shown when the API does not send its own wording. */
@@ -31,6 +32,8 @@ export class SiteConfigService {
   readonly downloadsEmbargo = signal(false);
   readonly exportsEmbargo = signal(false);
   readonly notice = signal(EMBARGO_NOTICE);
+  /** "Your regions" in Query & Export is live (REGIONS_ENABLED); otherwise shown as coming soon. */
+  readonly regionsEnabled = signal(false);
 
   async load(timeoutMs = 2500): Promise<void> {
     const ctrl = new AbortController();
@@ -42,6 +45,7 @@ export class SiteConfigService {
       this.downloadsEmbargo.set(!!cfg.downloads_embargo);
       this.exportsEmbargo.set(!!cfg.exports_embargo);
       if (cfg.embargo_notice) this.notice.set(cfg.embargo_notice);
+      this.regionsEnabled.set(!!cfg.regions_enabled);
     } catch {
       // Offline, slow or older API without the endpoint: keep the defaults (no embargo).
     } finally {

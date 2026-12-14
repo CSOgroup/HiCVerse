@@ -1,0 +1,72 @@
+/* Form controls as on the rest of Query & Export (pages/chromapi/chromapi.css). The page's CSS is scoped to
+   the page component, so a child component has to carry its own copy of the rules it relies on. */
+.muted { color: var(--text-2); line-height: 1.7; }
+.hint-list { color: var(--text-2); line-height: 1.6; padding-left: 1.2rem; }
+.form-grid label { color: var(--accent-orange); font-size: 1.035rem; font-weight: 800; letter-spacing: 0.02em; }
+.form-grid label.check { color: var(--text-1); font-size: 0.95rem; font-weight: 600; letter-spacing: 0; }
+input:not([type=checkbox]), select {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 0.62rem 0.8rem; border-radius: 12px;
+  border: 1px solid rgba(var(--fg-rgb), 0.08); color: var(--text-1); font-size: 1rem; outline: none;
+  background: linear-gradient(180deg, rgba(var(--surface-raised-rgb), 0.96), rgba(var(--surface-raised-rgb), 0.98));
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+input:not([type=checkbox]):focus, select:focus {
+  border-color: rgba(59, 130, 246, 0.72); box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+select option { background: var(--surface-solid); color: var(--text-1); }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: #2563eb; }
+button.primary {
+  appearance: none; border: none; border-radius: 10px; cursor: pointer; padding: 0.55rem 0.9rem;
+  font-size: 1.02rem; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; color: var(--text-on-accent);
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
+  box-shadow: 0 0 14px rgba(59, 130, 246, 0.35), inset 0 1px 0 rgba(var(--fg-rgb), 0.16);
+  transition: transform 0.18s ease, filter 0.22s ease;
+}
+button.primary:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+a.btn {
+  display: inline-block; padding: 0.5rem 0.8rem; border-radius: 10px; font-weight: 700; text-decoration: none;
+  color: var(--text-1); border: 1px solid rgba(var(--fg-rgb), 0.18); background: rgba(var(--fg-rgb), 0.04);
+}
+a.btn:hover { border-color: rgba(59, 130, 246, 0.6); }
+
+:host { display: block; padding-top: 1rem; }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 18px; margin: 14px 0; }
+.form-grid label { display: flex; flex-direction: column; gap: 6px; }
+.form-grid label.check { flex-direction: row; align-items: center; gap: 8px; align-self: end; padding-bottom: 0.6rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0; }
+.error { color: #ef4444; margin: 8px 0; }
+.credit { margin-top: 18px; font-size: 0.82rem; opacity: 0.75; }
+
+.result { margin-top: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stats div { border: 1px solid rgba(var(--fg-rgb), 0.12); border-radius: 12px; padding: 12px 14px; }
+.stats b { display: block; font-size: 1.5rem; }
+.stats span { font-size: 0.8rem; opacity: 0.75; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+figure { margin: 0; border: 1px solid rgba(var(--fg-rgb), 0.12); border-radius: 12px; padding: 12px 14px; }
+figcaption { font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; }
+svg { width: 100%; height: auto; }
+svg .axis { stroke: rgba(var(--fg-rgb), 0.35); }
+svg .tick { font-size: 10px; fill: currentColor; opacity: 0.7; }
+/* violet (B-like) → orange (A-like): the HiCVerse contact palette */
+.h0 { fill: #5b21b6; } .h1 { fill: #6d3cc1; } .h2 { fill: #8b62cf; } .h3 { fill: #ab8ddd; } .h4 { fill: #cfbdee; }
+.h5 { fill: #ffd0bc; } .h6 { fill: #ffaa85; } .h7 { fill: #ff8455; } .h8 { fill: #ff6329; } .h9 { fill: #ff4500; }
+
+.bars { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow: auto; }
+.bar-row { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 8px; font-size: 0.8rem; }
+.bar-row .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row .track { height: 10px; border-radius: 5px; background: rgba(91, 33, 182, 0.18); overflow: hidden; }
+.bar-row .fill { display: block; height: 100%; background: #ff4500; border-radius: 5px; }
+.bar-row .val { text-align: right; opacity: 0.8; }
+
+.levels { display: flex; height: 34px; border-radius: 8px; overflow: hidden; }
+.levels .lv { display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #fff;
+  background: #ff4500; min-width: 0; overflow: hidden; border-right: 1px solid rgba(255, 255, 255, 0.4); }
+.levels .lv:nth-child(2) { background: #ff6a2e; } .levels .lv:nth-child(3) { background: #ff8f5e; }
+.levels .lv:nth-child(4) { background: #ffb08c; color: #3b1d0f; }
+.levels .lv.b { background: #cfbdee; color: #2e1065; } .levels .lv:nth-child(6) { background: #a98add; }
+.levels .lv:nth-child(7) { background: #7c4ccb; color: #fff; } .levels .lv:nth-child(8) { background: #5b21b6; color: #fff; }
+.levels-legend { display: flex; justify-content: space-between; font-size: 0.72rem; opacity: 0.7; margin-top: 4px; }

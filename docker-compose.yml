@@ -95,6 +95,14 @@ services:
       - "DOWNLOADS_EMBARGO=${DOWNLOADS_EMBARGO:-}"
       - "EXPORTS_EMBARGO=${EXPORTS_EMBARGO:-}"
       - "SITE_CONTACT=${SITE_CONTACT:-}"
+      # "Your regions" (POST /exports/regions): off unless REGIONS_ENABLED; then the web app shows the tool.
+      # REGIONS_DOMAINS: the domains table (scripts/utils/build_domains_table.py); empty = the release default.
+      - "REGIONS_ENABLED=${REGIONS_ENABLED:-}"
+      - "REGIONS_DOMAINS=${REGIONS_DOMAINS:-}"
+      - "REGIONS_MAX=${REGIONS_MAX:-}"
+      - "REGIONS_MAX_WIDTH=${REGIONS_MAX_WIDTH:-}"
+      - "REGIONS_MIN_GROUP=${REGIONS_MIN_GROUP:-}"
+      - "MAX_BED_BYTES=${MAX_BED_BYTES:-}"
       # Export API-key gating. Empty EXPORT_API_KEYS => gating off (endpoints open).
       # Same-origin web-UI traffic is always exempt; keys apply to external callers.
       - "EXPORT_API_KEYS=${EXPORT_API_KEYS:-}"
@@ -248,6 +256,9 @@ services:
       - "CONTACTS_VERSION=${CONTACTS_VERSION:-}"
       - "CONTACTS_SAMPLES=${CONTACTS_SAMPLES:-}"
       - "SUB_PQ=${SUB_PQ:-}"
+      - "REGIONS_DOMAINS=${REGIONS_DOMAINS:-}"
+      - "REGIONS_MAX=${REGIONS_MAX:-}"
+      - "REGIONS_MAX_WIDTH=${REGIONS_MAX_WIDTH:-}"
       # Export retention (hourly sweep): age limit plus a total size cap.
       - "JOBS_TTL_HOURS=${JOBS_TTL_HOURS:-24}"
       - "JOBS_MAX_GB=${JOBS_MAX_GB:-50}"

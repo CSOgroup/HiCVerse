@@ -7,6 +7,9 @@ WORKDIR /chromapi
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# polars-bio for POST /exports/regions, without its pyarrow<25 pin (see requirements-regions.txt)
+COPY requirements-regions.txt .
+RUN pip install --no-cache-dir --no-deps -r requirements-regions.txt
 
 COPY . .
 

@@ -66,4 +66,5 @@ def site_config() -> dict:
         "exports_embargo": bool(config.EXPORTS_EMBARGO),
         "embargo_notice": NOTICE if config.DOWNLOADS_EMBARGO else "",
         "contact": config.SITE_CONTACT,
+        "regions_enabled": bool(getattr(config, "REGIONS_ENABLED", False)),
     }

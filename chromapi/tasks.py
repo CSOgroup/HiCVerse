@@ -124,6 +124,30 @@ def pixel_loop_export_task(
     }
 
 
+@celery_app.task(name="tasks.region_annotation_task")
+def region_annotation_task(job_id: str, input_path: str, atlas_ids: list[str], min_group: int) -> dict:
+    """Annotate an uploaded BED against the domains of the selected maps (services/region_annotation.py)."""
+    import json
+
+    from config import JOBS_DIR, POLARS_S3_OPTIONS, REGIONS_DOMAINS, REGIONS_MAX, REGIONS_MAX_WIDTH
+    from services.common import ensure_metadata_loaded
+    from services.region_annotation import annotate, read_bed
+    from state import state
+
+    job_dir = Path(JOBS_DIR) / job_id
+    ensure_metadata_loaded()
+    meta = state.M_main.select("AtlasID", "AtlasCellLineage")
+    lineage_of = {a: l for a, l in zip(meta["AtlasID"], meta["AtlasCellLineage"]) if a in set(atlas_ids)}
+    regions, notes = read_bed(Path(input_path).read_bytes(), REGIONS_MAX, REGIONS_MAX_WIDTH)
+    opts = POLARS_S3_OPTIONS if str(REGIONS_DOMAINS).startswith("s3://") else None
+    res, summary = annotate(regions, lineage_of, str(REGIONS_DOMAINS), opts, min_group=min_group)
+    res.write_parquet(job_dir / "regions.parquet")
+    summary = {**summary, **notes}
+    (job_dir / "summary.json").write_text(json.dumps(summary))
+    logger.info("Finished region annotation job_id=%s regions=%d maps=%d", job_id, summary["n_regions"], len(lineage_of))
+    return {"job_id": job_id, "mode": "regions", "n_rows": res.height, "summary": summary, "file": "regions.parquet"}
+
+
 @celery_app.task(name="tasks.query_job_task", bind=True)
 def query_job_task(self, name: str, params: dict, cache_key: str) -> dict:
     """An interactive heavy query (core/jobs.py). The result goes into the response cache under

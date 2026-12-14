@@ -19,6 +19,14 @@ describe('SiteConfigService', () => {
     expect(site.notice()).toBe('Held until publication.');
   });
 
+  it('reads whether "Your regions" is live, off by default', async () => {
+    const site = TestBed.inject(SiteConfigService);
+    expect(site.regionsEnabled()).toBe(false);
+    mockFetch({ downloads_embargo: false, exports_embargo: false, regions_enabled: true });
+    await site.load();
+    expect(site.regionsEnabled()).toBe(true);
+  });
+
   it('fails open when the API errors', async () => {
     mockFetch({}, false);
     const site = TestBed.inject(SiteConfigService);

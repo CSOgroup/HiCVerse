@@ -1,0 +1,110 @@
+<p class="muted">
+  Upload a BED file (chrom, start, end, optional name; plain or gzip) and choose a cohort. For every region
+  you get the share of maps in which it lies in the A or B compartment and in each CALDER sub-compartment,
+  and the share of maps in which it lies inside a TAD, overall and per lineage.
+</p>
+<ul class="hint-list">
+  <li>Up to 50,000 regions of at most 10 Mb each, hg38, chr1–22 and chrX.</li>
+  <li>A region spanning several domains of a map takes the label covering most of it.</li>
+  @if (site.downloadsEmbargo()) {
+    <li>Results are summaries over maps; lineages with fewer than 10 maps are not shown until publication.</li>
+  }
+</ul>
+
+<div class="form-grid">
+  <label>BED file
+    <input type="file" accept=".bed,.bed.gz,.txt,.tsv,.gz" (change)="onFile($event)" />
+  </label>
+  <label>Lineage
+    <select [ngModel]="lineage()" (ngModelChange)="lineage.set($event)">
+      <option value="">all lineages</option>
+      @for (l of lineages(); track l) { <option [value]="l">{{ l }}</option> }
+    </select>
+  </label>
+  <label>Disease
+    <select [ngModel]="disease()" (ngModelChange)="disease.set($event)">
+      <option value="Healthy">healthy</option>
+      <option value="Cancer">cancer</option>
+      <option value="">all</option>
+    </select>
+  </label>
+  <label class="check">
+    <input type="checkbox" [ngModel]="deepOnly()" (ngModelChange)="deepOnly.set($event)" />
+    deep maps only (≥ 10⁸ cis contacts)
+  </label>
+</div>
+
+<div class="actions">
+  <button type="button" class="primary" (click)="submit()" [disabled]="submitting() || running() || !file()">
+    {{ submitting() ? 'Uploading…' : running() ? 'Annotating…' : 'Annotate regions' }}
+  </button>
+  @if (queued(); as q) {
+    <span class="muted">{{ q.n_regions.toLocaleString() }} regions × {{ q.n_maps }} maps
+      @if (q.skipped_other_chromosomes) { · {{ q.skipped_other_chromosomes }} on other chromosomes skipped }
+    </span>
+  }
+</div>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+@if (summary(); as s) {
+  <div class="result">
+    <div class="stats">
+      <div><b>{{ s.n_regions_annotated.toLocaleString() }}</b><span>regions annotated</span></div>
+      <div><b>{{ s.n_maps }}</b><span>maps</span></div>
+      <div><b>{{ pct(s.median_frac_A) }}</b><span>median share of maps in A</span></div>
+      <div><b>{{ pct(s.median_frac_in_tad) }}</b><span>median share of maps inside a TAD</span></div>
+    </div>
+
+    <div class="charts">
+      <figure>
+        <figcaption>Regions by the share of maps in which they lie in A</figcaption>
+        <svg viewBox="0 0 320 150" role="img" aria-label="Histogram of the share of maps in A per region">
+          @for (n of s.frac_A_histogram; track $index) {
+            <rect [attr.x]="10 + $index * 30" [attr.y]="120 - (n / histMax()) * 105" width="26"
+                  [attr.height]="(n / histMax()) * 105" [attr.class]="'h' + $index">
+              <title>{{ $index * 10 }}–{{ $index * 10 + 10 }}% of maps in A: {{ n }} regions</title>
+            </rect>
+          }
+          <line x1="8" y1="120" x2="312" y2="120" class="axis" />
+          <text x="10" y="138" class="tick">0%</text>
+          <text x="160" y="138" class="tick" text-anchor="middle">50%</text>
+          <text x="312" y="138" class="tick" text-anchor="end">100% of maps in A</text>
+        </svg>
+      </figure>
+
+      <figure>
+        <figcaption>Mean share of maps in A, by lineage</figcaption>
+        <div class="bars">
+          @for (l of s.by_lineage; track l.lineage) {
+            <div class="bar-row" [title]="l.n_maps + ' maps'">
+              <span class="lab">{{ l.lineage }}</span>
+              <span class="track"><span class="fill" [style.width.%]="l.mean_frac_A * 100"></span></span>
+              <span class="val">{{ pct(l.mean_frac_A) }}</span>
+            </div>
+          } @empty { <p class="muted">No lineage with enough maps in this cohort.</p> }
+        </div>
+      </figure>
+
+      <figure>
+        <figcaption>Mean share per CALDER sub-compartment</figcaption>
+        <div class="levels">
+          @for (lv of LEVELS; track lv) {
+            <span class="lv" [class.b]="lv.startsWith('B')"
+                  [style.flex-grow]="(s.level_share[lv] ?? 0) * 100 + 0.01"
+                  [title]="lv + ': ' + pct(s.level_share[lv])">{{ (s.level_share[lv] ?? 0) > 0.07 ? lv : '' }}</span>
+          }
+        </div>
+        <div class="levels-legend"><span>A.1.1 (most active)</span><span>B.2.2 (most inactive)</span></div>
+      </figure>
+    </div>
+
+    <div class="actions">
+      <a class="btn" [href]="download('tsv')">Download TSV</a>
+      <a class="btn" [href]="download('parquet')">Download Parquet</a>
+      <span class="muted">one row per region and group ("all", then each lineage)</span>
+    </div>
+  </div>
+}
+
+<p class="credit">Interval operations powered by
+  <a href="https://github.com/biodatageeks/polars-bio" target="_blank" rel="noopener">polars-bio</a>.</p>
