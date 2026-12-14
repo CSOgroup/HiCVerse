@@ -34,7 +34,12 @@ from models.responses import HealthResponse
 async def lifespan(app: FastAPI):
     state.load()
     submissions_service.init_db()
+    # Scan watch: drop old flagged series on a timer so each flag yields one alert e-mail.
+    import asyncio
+    from core.scan_watch import expire_loop
+    expiry = asyncio.create_task(expire_loop())
     yield
+    expiry.cancel()
 
 app = FastAPI(
     lifespan=lifespan,
