@@ -15,8 +15,12 @@
         class="tool-card"
         *ngFor="let tool of TOOLS"
         type="button"
+        [class.soon]="isSoon(tool.key)"
+        [disabled]="isSoon(tool.key)"
+        [attr.aria-disabled]="isSoon(tool.key)"
         (click)="openTool(tool.key)"
       >
+        <span *ngIf="isSoon(tool.key)" class="soon-badge">Coming soon</span>
         <span class="tool-mini" aria-hidden="true" [ngSwitch]="tool.key">
 
           <!-- Chromosome export: an ideogram with bands and a centromere -->
@@ -58,6 +62,21 @@
             <line x1="34" y1="8" x2="106" y2="72" stroke-width="1" style="stroke: rgba(var(--fg-rgb), 0.45)"></line>
           </svg>
 
+          <!-- Your regions: BED intervals over an A/B compartment track -->
+          <svg *ngSwitchCase="'regions'" viewBox="0 0 140 80">
+            <rect x="10" y="44" width="34" height="12" rx="2" fill="#ff4500"></rect>
+            <rect x="44" y="44" width="26" height="12" rx="2" fill="#5b21b6"></rect>
+            <rect x="70" y="44" width="40" height="12" rx="2" fill="#ff8455"></rect>
+            <rect x="110" y="44" width="20" height="12" rx="2" fill="#8b62cf"></rect>
+            <rect x="22" y="22" width="12" height="10" rx="2" style="fill: var(--text-strong)"></rect>
+            <rect x="52" y="22" width="8" height="10" rx="2" style="fill: var(--text-strong)"></rect>
+            <rect x="84" y="22" width="16" height="10" rx="2" style="fill: var(--text-strong)"></rect>
+            <line x1="28" y1="32" x2="28" y2="44" stroke-width="1" stroke-dasharray="2 2" style="stroke: rgba(var(--fg-rgb), 0.5)"></line>
+            <line x1="56" y1="32" x2="56" y2="44" stroke-width="1" stroke-dasharray="2 2" style="stroke: rgba(var(--fg-rgb), 0.5)"></line>
+            <line x1="92" y1="32" x2="92" y2="44" stroke-width="1" stroke-dasharray="2 2" style="stroke: rgba(var(--fg-rgb), 0.5)"></line>
+            <line x1="10" y1="66" x2="130" y2="66" stroke-width="1" style="stroke: rgba(var(--fg-rgb), 0.25)"></line>
+          </svg>
+
         </span>
         <span class="tool-title">{{ tool.title }}</span>
         <span class="tool-desc">{{ tool.description }}</span>
@@ -71,6 +90,21 @@
       type="button"
       (click)="closeTool()"
     >← All tools</button>
+
+    <!-- YOUR REGIONS -->
+    <div *ngIf="activeTool() === 'regions'">
+    <section class="card tool-panel">
+      <details open>
+        <summary>
+          <span>Your regions</span>
+          <small>Where do your regions sit in the 3D genome of every map?</small>
+        </summary>
+        <div class="tool-body">
+          <app-region-annotation />
+        </div>
+      </details>
+    </section>
+    </div>
 
     <!-- PIXEL EXPORT -->
     <div *ngIf="activeTool() === 'loops'">

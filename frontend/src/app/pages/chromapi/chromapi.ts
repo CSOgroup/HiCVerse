@@ -3,6 +3,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectorRef, signal, computed, link
 import { MetadataService } from '../../services/metadata.service';
 import { SiteConfigService } from '../../services/site-config.service';
 import { EmbargoBannerComponent } from '../../components/shared/embargo-banner';
+import { RegionAnnotationComponent } from '../../components/region-annotation/region-annotation';
 import { CoordUnit, COORD_UNITS, DEFAULT_COORD_UNIT, toBp, fromBp, stepFor }
   from '../../components/shared/coord-units';
 import { QUERY_CHROMOSOMES } from '../../components/shared/genome';
@@ -86,7 +87,7 @@ type ExportLimits = {
 @Component({
   selector: 'app-chromapi',
   standalone: true,
-  imports: [CommonModule, FormsModule, HttpClientModule, EmbargoBannerComponent],
+  imports: [CommonModule, FormsModule, HttpClientModule, EmbargoBannerComponent, RegionAnnotationComponent],
   templateUrl: './chromapi.html',
     styleUrl: './chromapi.css',
 })
@@ -96,9 +97,9 @@ export class ChromapiComponent implements OnDestroy {
     /** Bulk exports can be held back until publication (EXPORTS_EMBARGO); off by default. */
     readonly site = inject(SiteConfigService);
     // Which tool is open. null = show the gallery.
-    activeTool = signal<'export' | 'loops' | null>(null);
+    activeTool = signal<'export' | 'loops' | 'regions' | null>(null);
 
-    readonly TOOLS: { key: 'export' | 'loops'; title: string; description: string }[] = [
+    readonly TOOLS: { key: 'export' | 'loops' | 'regions'; title: string; description: string }[] = [
       {
         key: 'export',
         title: 'Chromosome Export',
@@ -109,9 +110,20 @@ export class ChromapiComponent implements OnDestroy {
         title: 'Pixel export',
         description: 'Extract contacts for given pixels (e.g. loop anchors).',
       },
+      {
+        key: 'regions',
+        title: 'Your regions',
+        description: 'Annotate a BED file against the compartments and TADs of every map.',
+      },
     ];
 
-    openTool(tool: 'export' | 'loops') {
+    /** A tool that is announced but not live on this deployment (REGIONS_ENABLED off). */
+    isSoon(key: 'export' | 'loops' | 'regions'): boolean {
+      return key === 'regions' && !this.site.regionsEnabled();
+    }
+
+    openTool(tool: 'export' | 'loops' | 'regions') {
+      if (this.isSoon(tool)) return;
       this.activeTool.set(tool);
     }
 

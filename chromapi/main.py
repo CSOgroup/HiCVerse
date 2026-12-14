@@ -153,6 +153,8 @@ app.include_router(regions.router, prefix=f"{API_PREFIX}/regions", tags=["region
 # /loops (BEDPE). Sibling of chromosome export under /exports. The internal module is
 # still named `loops` for historical reasons.
 app.include_router(loops.router, prefix=f"{API_PREFIX}/exports/pixels", tags=["exports"], dependencies=STRICT_QUERY)
+from routers import region_annotation as region_annotation_router  # noqa: E402
+app.include_router(region_annotation_router.router, prefix=f"{API_PREFIX}/exports/regions", tags=["exports"], dependencies=STRICT_QUERY)
 app.include_router(transposable.router, prefix=f"{API_PREFIX}/transposable", tags=["transposable"], dependencies=STRICT_QUERY)
 
 # Community sample submissions (SQLite-backed; curator-reviewed)

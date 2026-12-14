@@ -301,6 +301,24 @@ MAX_REGION_SIZE = 50_000_000
 # hundred kB, so this is ~50x headroom.
 MAX_BEDPE_BYTES = int(os.environ.get("MAX_BEDPE_BYTES") or str(16 * 1024 * 1024))
 
+# --- Your regions (POST /exports/regions, services/region_annotation.py) ---------------------------
+# Annotate a user's BED against the domains of every selected map. Off unless REGIONS_ENABLED is set:
+# the web app then shows the section as "coming soon". REGIONS_DOMAINS is the domains table built by
+# scripts/utils/build_domains_table.py (local path or s3://). With DOWNLOADS_EMBARGO on, a group needs
+# REGIONS_MIN_GROUP maps to be reported (only aggregates over maps are ever returned).
+REGIONS_ENABLED = (os.environ.get("REGIONS_ENABLED") or "").strip().lower() in ("1", "true", "yes", "on")
+_regions_env = os.environ.get("REGIONS_DOMAINS")
+if _regions_env:
+    REGIONS_DOMAINS = _regions_env if _regions_env.startswith("s3://") else Path(_regions_env)
+elif USE_S3:
+    REGIONS_DOMAINS = f"s3://{S3HV_BUCKET}/releases/r2.0/annotation/domains/domains.parquet"
+else:
+    REGIONS_DOMAINS = DATA_ROOT / "annotation" / "domains.parquet"
+REGIONS_MAX = int(os.environ.get("REGIONS_MAX") or "50000")
+REGIONS_MAX_WIDTH = int(os.environ.get("REGIONS_MAX_WIDTH") or "10000000")
+REGIONS_MIN_GROUP = int(os.environ.get("REGIONS_MIN_GROUP") or "10")
+MAX_BED_BYTES = int(os.environ.get("MAX_BED_BYTES") or str(16 * 1024 * 1024))
+
 # Export retention. Nothing used to delete finished exports: Celery's result_expires
 # drops the *result record* from Redis, not the Parquet file on disk, so JOBS_DIR grew
 # without bound. The sweep is age-based, with a size backstop — a TTL alone does not

@@ -1528,3 +1528,11 @@ code {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* A tool announced but not live on this deployment ("Coming soon"). */
+.tool-card.soon, .tool-card.soon:disabled { position: relative; cursor: not-allowed; opacity: 1; }
+.tool-card.soon > :not(.soon-badge) { opacity: 0.5; filter: grayscale(0.7); }
+.tool-card.soon:hover { transform: none; box-shadow: none; border-color: inherit; }
+.soon-badge { position: absolute; top: 12px; right: 12px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+  padding: 4px 10px; border-radius: 999px; background: #ff4500; color: #fff;
+  box-shadow: 0 2px 10px rgba(255, 69, 0, 0.35); z-index: 1; }
