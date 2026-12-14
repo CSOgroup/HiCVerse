@@ -127,6 +127,19 @@ def test_middleware_flags_a_whole_chromosome_walk_and_sets_the_gauge(monkeypatch
     assert v >= 0.5
 
 
+def test_old_flagged_series_are_dropped_by_the_expiry(monkeypatch):
+    monkeypatch.setattr(sw, "SCAN_WATCH_KEEP_S", 100)
+    labels = ("7.7.7.7", "chromosome", "chr22", "contacts")
+    sw.scan_coverage.labels(*labels).set(0.6)
+    sw._gauge_set_at[labels] = 1000.0
+    sw._expire_old_series(1050.0)
+    assert labels in sw._gauge_set_at                        # 50 s old: kept
+    sw._expire_old_series(1101.0)
+    assert labels not in sw._gauge_set_at                    # 101 s old: dropped
+    assert all(s.labels.get("client") != "7.7.7.7"
+               for m in sw.scan_coverage.collect() for s in m.samples)
+
+
 def test_unwatched_paths_are_ignored(monkeypatch):
     r = FakeRedis()
     c = _app(monkeypatch, r)

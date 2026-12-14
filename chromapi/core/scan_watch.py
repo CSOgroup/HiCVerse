@@ -17,10 +17,13 @@ nothing here runs before the response is produced.
 
 The gauge carries the client (API key owner, else IP) as a label so the alert can name it.
 Cardinality is bounded because only flagged clients get a series, and a series is
-dropped KEEP_S after it was set.
+dropped KEEP_S after it was set, by expire_loop() on a timer, not only when the next
+watched request happens to arrive. One flag therefore means one e-mail: the series
+disappears well before Grafana's repeat interval, and resolved messages are off.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -104,6 +107,16 @@ def _expire_old_series(now: float) -> None:
             except KeyError:
                 pass
             _gauge_set_at.pop(labels, None)
+
+
+async def expire_loop(every_s: int = 300) -> None:
+    """Drop flagged series older than KEEP_S on a timer (started from the app's lifespan)."""
+    while True:
+        await asyncio.sleep(every_s)
+        try:
+            _expire_old_series(time.time())
+        except Exception as e:  # noqa: BLE001 — never let the loop die
+            log.debug("scan watch expiry skipped: %s", e)
 
 
 async def record(client: str, kind: str, chrom: str, idx: range, redis=None) -> list[dict]:

@@ -13,6 +13,7 @@ contactPoints:
         settings:
           addresses: ${ALERT_EMAIL}
           singleEmail: true
+        disableResolveMessage: true          # one e-mail per flag, none when it clears
 
 policies:
   - orgId: 1
@@ -20,7 +21,7 @@ policies:
     group_by: ["alertname", "client"]
     group_wait: 30s
     group_interval: 5m
-    repeat_interval: 24h
+    repeat_interval: 168h                  # longer than a flag lives (6 h): never a reminder e-mail
 
 groups:
   - orgId: 1

@@ -63,6 +63,8 @@ client covers at least half of a chromosome (or 1,000 Mb of the genome) in one s
 `hv_scan_coverage` gauge and writes a `scan_flagged` line to the access log. Nothing is blocked.
 Grafana alerts on the gauge (`grafana/provisioning/alerting/scan-alerts.yml`) and e-mails `ALERT_EMAIL`
 through `GF_SMTP_HOST`; set both in the env file. Thresholds: `SCAN_WATCH_*` in `.env.example`.
+One flag sends one e-mail: the flag stays visible for 6 h (`SCAN_WATCH_KEEP_S`), shorter than
+Grafana's repeat interval, and no message is sent when it clears.
 Load tests that shift a window along a chromosome trigger it too.
 
 ## Notes
